@@ -40,6 +40,26 @@ public:
   std::function<void(const cuedeck::cues::PadDefinition&)> onPadTriggered;
   std::function<void(int pageIndex)> onPageChanged;
 
+  // Test access
+  int getPadCount() const noexcept { return kPadCount; }
+  std::vector<cuedeck::cues::PadDefinition> getVisiblePads() const
+  {
+    std::vector<cuedeck::cues::PadDefinition> visible;
+    for (int i = 0; i < kPadCount; ++i)
+      if (pads[i].hasPad())
+        visible.push_back(pads[i].getPad());
+    return visible;
+  }
+  void simulatePadClick(int number)
+  {
+    for (int i = 0; i < kPadCount; ++i)
+      if (pads[i].hasPad() && pads[i].getPad().number == number)
+      {
+        pads[i].trigger();
+        return;
+      }
+  }
+
 private:
   class PadCell final : public juce::Component,
                         public juce::TooltipClient
@@ -52,6 +72,9 @@ private:
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent&) override;
     juce::String getTooltip() override;
+    void trigger() { if (hasPad_ && onTriggered) onTriggered(); }
+    bool hasPad() const noexcept { return hasPad_; }
+    const cuedeck::cues::PadDefinition& getPad() const noexcept { return pad; }
 
     std::function<void()> onTriggered;
 
@@ -60,7 +83,7 @@ private:
     bool isPlaying = false;
     float playProgress = 0.0f;
     bool isHighlighted = false;
-    bool hasPad = false;
+    bool hasPad_ = false;
   };
 
 public:
