@@ -4,19 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `f31dab6` — religar media + relatório portátil.
+**HEAD:** `9e44d5c` — manifesto fonte + religar + media report.
 
 Build Release + **28/28** CTest OK. Sem certificação de hardware.
 
 ### Continuação overnight (esta sessão)
 
-Clock OUT persistido; guardar atómico/backups; Espetáculo (devices + anti-sleep); WiX `.wxs`; autosave; clock-loss; MSC Sound; recentes; diagnóstico; path-traversal; preflight media; relatório media portátil; religar media.
+Clock OUT persistido · guardar atómico/backups · Espetáculo (devices + anti-sleep) · WiX `.wxs` · autosave · clock-loss · MSC Sound · recentes · diagnóstico · path-traversal · preflight media · relatório media portátil · religar media · manifesto reprodutibilidade.
 
 ### Ainda por fazer
 
-ASRC duas placas; VST OOP; LTC/MTC físico; Stems; 128 vozes + 4 h; MSI VM + assinatura; MSC Q_number.
-
-Coordenador a solo; push em `main` privado.
+ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128 vozes + 4 h · MSI VM + assinatura · MSC Q_number.
 
 ## Build
 
