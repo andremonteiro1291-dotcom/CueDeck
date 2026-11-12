@@ -1236,9 +1236,12 @@ void MainComponent::onSaveAs()
     return;
   }
 
+  const auto startDir = session.demoProjectPath().getParentDirectory().exists()
+                          ? session.demoProjectPath().getParentDirectory()
+                          : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
   auto chooser = std::make_shared<juce::FileChooser>(
     cuedeck::u8s(u8"Guardar projecto CueDeck como…"),
-    juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+    startDir.getChildFile(session.demoProjectPath().getFileName()),
     "*.json");
   constexpr auto browserFlags = juce::FileBrowserComponent::saveMode
                               | juce::FileBrowserComponent::canSelectFiles
@@ -1268,9 +1271,12 @@ void MainComponent::onLoad()
     return;
   }
 
+  const auto startDir = session.demoProjectPath().getParentDirectory().exists()
+                          ? session.demoProjectPath().getParentDirectory()
+                          : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
   auto chooser = std::make_shared<juce::FileChooser>(
     cuedeck::u8s(u8"Reabrir projecto CueDeck"),
-    juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+    startDir,
     "*.json");
   constexpr auto browserFlags = juce::FileBrowserComponent::openMode
                               | juce::FileBrowserComponent::canSelectFiles;
