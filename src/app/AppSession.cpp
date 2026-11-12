@@ -25,6 +25,8 @@ void AppSession::initialise()
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
   commands.bind(scheduler, audioEngine, projectStore);
+  midiRouter.applyDefaultBindings();
+  midiRouter.bindArmStandby(40);
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
@@ -362,5 +364,20 @@ bool AppSession::isMasterRecording() const noexcept
 juce::String AppSession::masterRecordingStatus() const
 {
   return audioEngine.masterRecordingStatus();
+}
+
+void AppSession::handleMidiMessage(const juce::MidiMessage& message)
+{
+  const auto route = midiRouter.routeMessage(message);
+  if (route.armStandby)
+  {
+    const int next = scheduler.standbyIndex() + 1;
+    if (next < scheduler.cueCount())
+      scheduler.armStandby(next);
+    return;
+  }
+  if (! route.command.has_value())
+    return;
+  commands.dispatch(*route.command);
 }
 }

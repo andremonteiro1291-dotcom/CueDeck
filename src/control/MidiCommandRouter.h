@@ -6,13 +6,22 @@
 
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace cuedeck::control
 {
 /**
  * Mapeia NoteOn / Control Change para comandos lógicos (sem hardware).
- * Pause → PauseAll, Stop → StopAll.
+ * Note On com velocidade 1–127 é a pressão. Note On com velocidade 0 e Note Off
+ * são o soltar e não disparam. Outra pressão da mesma nota, antes de soltar, também não.
+ * Pause → PauseAll, Stop → StopAll. Armar a standby não toca.
  */
+struct MidiRoute
+{
+  std::optional<Command> command;
+  bool armStandby = false;
+};
+
 class MidiCommandRouter
 {
 public:
@@ -23,13 +32,20 @@ public:
   /** NoteOn (velocity > 0). channel 1–16, ou 0 = qualquer canal. */
   void bindNoteOn(int noteNumber, Command command, int channel = 0);
 
+  /** A nota avança a standby uma cue e não toca. channel 0 = qualquer canal. */
+  void bindArmStandby(int noteNumber, int channel = 0);
+
   /** CC com valor > 0 dispara o comando. channel 0 = qualquer. */
   void bindControlChange(int controller, Command command, int channel = 0);
 
-  /** Ligações por defeito CueDeck (testáveis sem device). */
+  /** Ligações por defeito CueDeck (testáveis sem device). Sem nota de fábrica para a standby. */
   void applyDefaultBindings();
 
+  /** Comando da pressão. Soltar e velocidade 0 devolvem vazio. */
   std::optional<Command> processIncomingMessage(const juce::MidiMessage& message) const;
+
+  /** Igual a processIncomingMessage, e indica se a pressão arma a standby. */
+  MidiRoute routeMessage(const juce::MidiMessage& message) const;
 
 private:
   struct Key
@@ -53,7 +69,10 @@ private:
   };
 
   std::optional<Command> lookup(int type, int number, int channel) const;
+  static int holdId(int channel, int noteNumber) noexcept;
 
   std::unordered_map<Key, Command, KeyHash> bindings;
+  std::unordered_set<Key, KeyHash> armNotes;
+  mutable std::unordered_set<int> heldNotes;
 };
 }

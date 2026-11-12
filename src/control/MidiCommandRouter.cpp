@@ -10,11 +10,20 @@ MidiCommandRouter::MidiCommandRouter()
 void MidiCommandRouter::clearBindings()
 {
   bindings.clear();
+  armNotes.clear();
+  heldNotes.clear();
 }
 
 void MidiCommandRouter::bindNoteOn(int noteNumber, Command command, int channel)
 {
+  armNotes.erase(Key { 1, noteNumber, channel });
   bindings.insert_or_assign(Key { 1, noteNumber, channel }, command);
+}
+
+void MidiCommandRouter::bindArmStandby(int noteNumber, int channel)
+{
+  bindings.erase(Key { 1, noteNumber, channel });
+  armNotes.insert(Key { 1, noteNumber, channel });
 }
 
 void MidiCommandRouter::bindControlChange(int controller, Command command, int channel)
@@ -25,7 +34,8 @@ void MidiCommandRouter::bindControlChange(int controller, Command command, int c
 void MidiCommandRouter::applyDefaultBindings()
 {
   clearBindings();
-  // NoteOn (canal qualquer): C1–D#1 → Go / Stop / Panic / Pause
+  // NoteOn (canal qualquer): C1–D#1 → Go / Stop / Panic / Pause.
+  // A standby não tem nota de fábrica: liga-se com bindArmStandby.
   bindNoteOn(36, Command::Go);
   bindNoteOn(37, Command::StopAll);
   bindNoteOn(38, Command::Panic);
@@ -49,14 +59,54 @@ std::optional<Command> MidiCommandRouter::lookup(int type, int number, int chann
   return std::nullopt;
 }
 
-std::optional<Command> MidiCommandRouter::processIncomingMessage(const juce::MidiMessage& message) const
+int MidiCommandRouter::holdId(int channel, int noteNumber) noexcept
 {
+  return channel * 128 + noteNumber;
+}
+
+MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message) const
+{
+  MidiRoute result;
+
+  // Note On com velocidade 0 é Note Off. O soltar não é comando.
+  const bool zeroVelocity = message.isNoteOn(true) && message.getVelocity() <= 0;
+  if (message.isNoteOff() || zeroVelocity)
+  {
+    heldNotes.erase(holdId(message.getChannel(), message.getNoteNumber()));
+    return result;
+  }
+
   if (message.isNoteOn() && message.getVelocity() > 0)
-    return lookup(1, message.getNoteNumber(), message.getChannel());
+  {
+    const int id = holdId(message.getChannel(), message.getNoteNumber());
+    if (! heldNotes.insert(id).second)
+      return result;
+
+    const int note = message.getNoteNumber();
+    const int channel = message.getChannel();
+    const bool exactArm = armNotes.find(Key { 1, note, channel }) != armNotes.end();
+    const bool wildcardArm = channel != 0 && armNotes.find(Key { 1, note, 0 }) != armNotes.end();
+    const bool exactCommand = bindings.find(Key { 1, note, channel }) != bindings.end();
+    if (exactArm || (wildcardArm && ! exactCommand))
+    {
+      result.armStandby = true;
+      return result;
+    }
+
+    result.command = lookup(1, note, channel);
+    if (! result.command.has_value())
+      heldNotes.erase(id);
+    return result;
+  }
 
   if (message.isController() && message.getControllerValue() > 0)
-    return lookup(2, message.getControllerNumber(), message.getChannel());
+    result.command = lookup(2, message.getControllerNumber(), message.getChannel());
 
-  return std::nullopt;
+  return result;
+}
+
+std::optional<Command> MidiCommandRouter::processIncomingMessage(const juce::MidiMessage& message) const
+{
+  return routeMessage(message).command;
 }
 }

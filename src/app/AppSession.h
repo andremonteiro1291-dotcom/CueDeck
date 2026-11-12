@@ -81,6 +81,9 @@ public:
 
   void tick(double deltaSec);
 
+  /** Aplica Note On mapeados (Go/Stop/Panic/Pause). Velocity 0 e Note Off não disparam. */
+  void handleMidiMessage(const juce::MidiMessage& message);
+
 private:
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
