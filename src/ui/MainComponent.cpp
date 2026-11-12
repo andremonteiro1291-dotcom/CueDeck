@@ -1182,8 +1182,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     onPanic();
     return true;
   }
+  if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0))
+  {
+    onSave();
+    return true;
+  }
   if (juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 's'
-      && session.currentView() == cuedeck::app::AppView::Timeline)
+      && session.currentView() == cuedeck::app::AppView::Timeline
+      && ! key.getModifiers().isAnyModifierKeyDown())
   {
     timelineView.splitSelectedClip();
     return true;
