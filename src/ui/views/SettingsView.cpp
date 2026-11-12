@@ -215,7 +215,8 @@ SettingsView::SettingsView()
   addAndMakeVisible(snapshotCountLabel);
   pruneOrphansButton.setColour(juce::TextButton::buttonColourId, surface);
   pruneOrphansButton.setColour(juce::TextButton::textColourOffId, text);
-  pruneOrphansButton.setTooltip(cuedeck::u8s(u8"Remove snapshots sem cue Snapshot a apontar-lhes"));
+  pruneOrphansButton.setTooltip(cuedeck::u8s(
+      u8"Remove referências a cues inexistentes em Group/Playlist — bloqueado em Espetáculo; não apaga snapshots"));
   pruneOrphansButton.onClick = [this]
   {
     if (onPruneOrphanChildren)
@@ -333,6 +334,8 @@ SettingsView::SettingsView()
   midiLearnStartButton.setColour(juce::TextButton::textColourOffId, text);
   midiLearnCancelButton.setColour(juce::TextButton::buttonColourId, surface);
   midiLearnCancelButton.setColour(juce::TextButton::textColourOffId, text);
+  midiLearnStartButton.setTooltip(cuedeck::u8s(u8"Armar Learn — próximo note/cc MIDI (bloqueado em Espetáculo)"));
+  midiLearnCancelButton.setTooltip(cuedeck::u8s(u8"Cancelar Learn activo"));
   midiLearnStartButton.onClick = [this]
   {
     if (onMidiLearnStart)
@@ -377,6 +380,9 @@ SettingsView::SettingsView()
   midiClockOutContinueButton.setColour(juce::TextButton::textColourOffId, text);
   midiClockOutStopButton.setColour(juce::TextButton::buttonColourId, surface);
   midiClockOutStopButton.setColour(juce::TextButton::textColourOffId, text);
+  midiClockOutStartButton.setTooltip(cuedeck::u8s(u8"MIDI Clock Start sintético (não é LTC/MTC HW)"));
+  midiClockOutContinueButton.setTooltip(cuedeck::u8s(u8"MIDI Clock Continue sintético"));
+  midiClockOutStopButton.setTooltip(cuedeck::u8s(u8"MIDI Clock Stop sintético"));
   midiClockOutStartButton.onClick = [this]
   {
     if (onMidiClockOutStart)
@@ -459,6 +465,9 @@ SettingsView::SettingsView()
   stopMasterRecordButton.setColour(juce::TextButton::textColourOffId, text);
   cancelMasterRecordButton.setColour(juce::TextButton::buttonColourId, surface);
   cancelMasterRecordButton.setColour(juce::TextButton::textColourOffId, text);
+  startMasterRecordButton.setTooltip(cuedeck::u8s(u8"Gravar master PA para WAV (software; não é certificação de interface)"));
+  stopMasterRecordButton.setTooltip(cuedeck::u8s(u8"Parar e fechar a gravação master"));
+  cancelMasterRecordButton.setTooltip(cuedeck::u8s(u8"Cancelar gravação sem guardar o ficheiro"));
   addAndMakeVisible(startMasterRecordButton);
   addAndMakeVisible(stopMasterRecordButton);
   addAndMakeVisible(cancelMasterRecordButton);
@@ -561,6 +570,8 @@ SettingsView::SettingsView()
   cancelButton.setColour(juce::TextButton::textColourOffId, text);
   applyButton.setColour(juce::TextButton::buttonColourId, accent);
   applyButton.setColour(juce::TextButton::textColourOffId, background);
+  cancelButton.setTooltip(cuedeck::u8s(u8"Descartar alterações de dispositivos desta vista"));
+  applyButton.setTooltip(cuedeck::u8s(u8"Aplicar dispositivos/buffer (bloqueado em Espetáculo)"));
   addAndMakeVisible(cancelButton);
   addAndMakeVisible(applyButton);
 
