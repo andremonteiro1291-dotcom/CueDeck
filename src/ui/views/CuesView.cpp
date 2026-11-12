@@ -161,6 +161,18 @@ void CuesView::rebuildVisibleRows()
     if (hay.contains(q.toLowerCase()))
       visibleRows.push_back(i);
   }
+
+  if (q.isEmpty())
+  {
+    titleLabel.setText(cuedeck::u8s(u8"Cues — Operação de espetáculo"), juce::dontSendNotification);
+  }
+  else
+  {
+    titleLabel.setText(cuedeck::u8s(u8"Cues — filtro: ")
+                         + juce::String((int) visibleRows.size()) + "/"
+                         + juce::String((int) cues.size()),
+                       juce::dontSendNotification);
+  }
 }
 
 int CuesView::cueIndexForRow(int visibleRow) const
@@ -504,6 +516,31 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     filterEditor.clear();
     filterEditor.onTextChange();
     list.grabKeyboardFocus();
+    return true;
+  }
+  if (key == juce::KeyPress('j', juce::ModifierKeys::ctrlModifier, 0)
+      || key == juce::KeyPress(juce::KeyPress::homeKey, juce::ModifierKeys::ctrlModifier, 0))
+  {
+    // Ir à standby (índice real). Se o filtro a esconde, limpa o filtro.
+    if (standbyIndex < 0 || standbyIndex >= (int) cues.size())
+      return true;
+    if (rowForCueIndex(standbyIndex) < 0)
+    {
+      filterEditor.clear();
+      rebuildVisibleRows();
+      list.updateContent();
+    }
+    const int row = rowForCueIndex(standbyIndex);
+    if (row >= 0)
+    {
+      suppressCallback = true;
+      list.selectRow(row, true, true);
+      suppressCallback = false;
+      selectedIndex = standbyIndex;
+      if (onCueSelected)
+        onCueSelected(standbyIndex);
+      list.scrollToEnsureRowIsOnscreen(row);
+    }
     return true;
   }
   if (selectedIndex < 0 || selectedIndex >= (int) cues.size())
