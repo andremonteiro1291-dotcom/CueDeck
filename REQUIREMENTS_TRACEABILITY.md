@@ -46,6 +46,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Reabertura após falha parada | `SessionLock` | aviso status; sem autoplay | feito |
 | Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
 | MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
+| Timecode cue | `CommandDispatcher` + `TimecodeClock` | `timecode_cue` | feito (posiciona TC interno; sem LTC OUT) |
+| Recall de snapshots | — | — | pendente |
 
 ## Próxima fatia exacta
 

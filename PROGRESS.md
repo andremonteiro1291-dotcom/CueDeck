@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `f0de142` — MidiSend + SessionLock + M7 overnight.
+**HEAD:** `6865e94` — Timecode cue + MidiSend + M7 overnight.
 
-Build Release + **29/29** CTest OK. Sem certificação de hardware.
+Build Release + **30/30** CTest OK. Sem certificação de hardware.
 
-### Continuação overnight
+### Continuação overnight (resumo)
 
-Persistência atómica/autosave/clock · Espetáculo devices+anti-sleep · MSC · MidiSend · OSC stub · WiX · media-report · religar · diagnóstico · recentes · path-safety · SessionLock · stopAllFadeSec · manifesto fonte.
+Persistência atómica/autosave/clock-loss/stopAllFade · Espetáculo (devices + anti-sleep) · MSC Sound · MidiSend · Timecode cue · OSC stub · SessionLock · WiX `.wxs` · media-report · source-manifest · religar · diagnóstico · recentes · path-safety · preflight media.
 
 ### Ainda por fazer
 
-ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128+4h · MSI VM · MSC Q_number · OSC real · OSC Send cue
+ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128+4h · MSI VM · MSC Q_number · OSC real · Recall snapshots
 
 ## Build
 
