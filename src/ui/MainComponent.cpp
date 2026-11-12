@@ -662,6 +662,7 @@ void MainComponent::refreshAll()
     settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: inactivo."), false);
   }
   settingsView.setMidiClockStatus(session.midiClockStatus());
+  settingsView.setMtcStatus(session.mtcStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
     const auto preflight = session.runPreflight();

@@ -6,6 +6,7 @@
 #include "control/CommandDispatcher.h"
 #include "control/MidiClockReceiver.h"
 #include "control/MidiCommandRouter.h"
+#include "control/MtcQuarterFrameDecoder.h"
 #include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
 #include "cues/PadBank.h"
@@ -53,6 +54,7 @@ public:
   cuedeck::control::MidiCommandRouter& midi() noexcept { return midiRouter; }
   cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
   juce::String midiClockStatus() const { return midiClockIn.statusText(); }
+  juce::String mtcStatus() const { return mtcDecoder.statusText(); }
 
   AppView currentView() const noexcept { return view; }
   void setView(AppView v) noexcept { view = v; }
@@ -126,6 +128,7 @@ private:
   cuedeck::control::TimecodeClock tcClock;
   cuedeck::control::MidiCommandRouter midiRouter;
   cuedeck::control::MidiClockReceiver midiClockIn;
+  cuedeck::control::MtcQuarterFrameDecoder mtcDecoder;
   std::unique_ptr<juce::MidiInput> midiInput;
   juce::String midiStatus;
   juce::String openMidiDeviceId;

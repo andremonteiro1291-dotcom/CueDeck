@@ -542,6 +542,12 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
   if (midiClockIn.handleMessage(message, hostSec))
     return; // Clock/transporte MIDI não dispara comandos de espectáculo.
 
+  if (auto mtc = mtcDecoder.handleMessage(message))
+  {
+    tcClock.setFromLtcFrame(*mtc);
+    return;
+  }
+
   const bool wasLearning = midiRouter.isLearning();
   const auto route = midiRouter.routeMessage(message);
   if (wasLearning && ! midiRouter.isLearning())

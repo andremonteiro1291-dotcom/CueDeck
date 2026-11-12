@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-HEAD a actualizar após MIDI Clock IN. Build Release e CTest (≥19).
+HEAD a actualizar após MTC QF IN sintético. Build Release e CTest (≥20).
 
 **Feito nesta noite (continuação):**
 
@@ -19,8 +19,9 @@ HEAD a actualizar após MIDI Clock IN. Build Release e CTest (≥19).
 - PA: `audioDeviceStopped` marca dispositivo perdido, libera vozes, pára gravação, sem fallback; preflight bloqueia; `playFile` recusa.
 - MIDI Learn para GO/Stop/Panic/Pause; bindings em `midiBindings` no JSON; a pressão que ensina não dispara.
 - MIDI Clock IN (`MidiClockReceiver`): Start/Continue/Stop/F8/SPP, BPM estimado; **não comanda o áudio**.
+- MTC Quarter Frame IN sintético → `TimecodeClock` locked; **não é certificação de hardware**.
 
-**Ainda por fazer:** laço ASRC medido com duas placas (qualidade > linear); VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; Clock a comandar transporte musical quando medido; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
+**Ainda por fazer:** laço ASRC medido com duas placas; VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; Clock a comandar transporte musical; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
 
 Os chats fixos esgotaram o limite de uso; o coordenador continua sozinho com a mesma identidade nos commits.
 
@@ -36,4 +37,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-MTC quarter-frame IN sintético (sem afirmar hardware); ou feedback MIDI de estado GO.
+Feedback MIDI de estado (Note On de echo do GO) com prevenção de loop; ou Full Frame MTC SysEx.

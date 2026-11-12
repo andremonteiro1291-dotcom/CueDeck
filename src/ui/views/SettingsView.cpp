@@ -130,6 +130,14 @@ SettingsView::SettingsView()
                                juce::dontSendNotification);
   addAndMakeVisible(midiClockStatusLabel);
 
+  mtcStatusLabel.setFont(segoe(12.0f));
+  mtcStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  mtcStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  mtcStatusLabel.setMinimumHorizontalScale(0.6f);
+  mtcStatusLabel.setText(cuedeck::u8s(u8"MTC: à espera de quarter-frames (sintético; não é hardware)."),
+                         juce::dontSendNotification);
+  addAndMakeVisible(mtcStatusLabel);
+
   preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
   preflightToggle.setWantsKeyboardFocus(false);
   preflightToggle.setMouseClickGrabsKeyboardFocus(false);
@@ -361,6 +369,8 @@ void SettingsView::resized()
     midiLearnStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(2);
     midiClockStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(2);
+    mtcStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
     content.removeFromTop(4);
@@ -500,6 +510,14 @@ void SettingsView::setMidiClockStatus(const juce::String& status)
                                juce::dontSendNotification);
 }
 
+void SettingsView::setMtcStatus(const juce::String& status)
+{
+  mtcStatusLabel.setText(status.isNotEmpty()
+                           ? status
+                           : cuedeck::u8s(u8"MTC: à espera de quarter-frames (sintético; não é hardware)."),
+                         juce::dontSendNotification);
+}
+
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
 {
   masterRecordStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"Sem gravação."),
@@ -592,6 +610,7 @@ void SettingsView::updateSectionVisibility()
   midiLearnCancelButton.setVisible(audio);
   midiLearnStatusLabel.setVisible(audio);
   midiClockStatusLabel.setVisible(audio);
+  mtcStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);
