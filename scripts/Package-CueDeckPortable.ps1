@@ -56,6 +56,8 @@ CueDeck — pacote portátil (desenvolvimento)
 - ASIO só existe se o driver da placa já estiver instalado no Windows.
 - Ver media-report.md e source-manifest.md neste folder.
 - OSC e Stream Deck/Companion ainda não estão implementados.
+- Folha de cues / diagnóstico: Configurações → Geral (Documentos\CueDeck).
+- Lista de cues: Ctrl+F filtrar, Enter no Nº arma standby, Ctrl+J ir à standby.
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8
 

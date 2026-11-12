@@ -19,7 +19,7 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "## Áudio\n\n";
   text << "- Sample rate: " << snap.sampleRate << "\n";
   text << "- Buffer: " << snap.bufferSize << "\n";
-  text << "- Tecto de vozes (compilado): " << snap.maxVoices << "\n";
+  text << "- Vozes activas / tecto: " << snap.activeVoices << " / " << snap.maxVoices << "\n";
   text << "- PA aberto: " << (snap.primaryOpen ? "sim" : "não") << "\n";
   text << "- PA: " << snap.deviceStatus << "\n";
   text << "- Secundária: " << snap.secondaryStatus << "\n\n";

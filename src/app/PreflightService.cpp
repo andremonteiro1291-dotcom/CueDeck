@@ -91,6 +91,12 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
 {
   std::vector<PreflightItem> items;
 
+  if (project.name.trim().isEmpty())
+  {
+    addItem(items, PreflightSeverity::Warn, "project.empty-name",
+            cuedeck::u8s(u8"O projecto não tem nome. Defina-o em Configurações → Geral."));
+  }
+
   if (engine.isPanicked())
   {
     addItem(items, PreflightSeverity::Block, "panic.rearm",

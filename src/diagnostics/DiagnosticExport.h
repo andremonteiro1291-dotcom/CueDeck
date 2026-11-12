@@ -13,6 +13,7 @@ struct DiagnosticSnapshot
   juce::String sessionMode;
   int cueCount = 0;
   int snapshotCount = 0;
+  int activeVoices = 0;
   juce::String deviceStatus;
   juce::String secondaryStatus;
   juce::String midiInputStatus;

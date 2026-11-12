@@ -1169,6 +1169,7 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
   snap.sampleRate = audioEngine.sampleRate();
   snap.bufferSize = audioEngine.bufferSize();
   snap.maxVoices = cuedeck::audio::AudioEngine::kMaxVoices;
+  snap.activeVoices = audioEngine.activeVoiceCount();
   snap.primaryOpen = audioEngine.isPrimaryDeviceOpen();
 
   const auto preflight = runPreflight();
