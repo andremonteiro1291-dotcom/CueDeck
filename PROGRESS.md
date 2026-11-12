@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar no commit desta fatia (base: `aebbb6b`).
+**HEAD:** $h — autosave + clock loss.
 
 Build Release + **23/23** CTest OK. Sem certificação de hardware.
 
