@@ -15,8 +15,12 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << cuedeck::u8s(u8"Projecto: ") << (snap.projectName.isNotEmpty() ? snap.projectName : "(sem nome)") << "\n";
   text << "Modo: " << (snap.sessionMode.isNotEmpty() ? snap.sessionMode : "?") << "\n";
   text << "Cues: " << snap.cueCount << "\n";
-  text << "Snapshots: " << snap.snapshotCount << "\n\n";
-  text << "## Áudio\n\n";
+  text << "Snapshots: " << snap.snapshotCount << "\n";
+  if (! snap.snapshotNames.isEmpty())
+  {
+    text << cuedeck::u8s(u8"Nomes: ") << snap.snapshotNames.joinIntoString(", ") << "\n";
+  }
+  text << "\n## Áudio\n\n";
   text << "- Sample rate: " << snap.sampleRate << "\n";
   text << "- Buffer: " << snap.bufferSize << "\n";
   text << "- Vozes activas / tecto: " << snap.activeVoices << " / " << snap.maxVoices << "\n";

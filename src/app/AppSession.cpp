@@ -1162,6 +1162,8 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
     snap.projectName = project.name;
     snap.cueCount = (int) project.cues.size();
     snap.snapshotCount = (int) project.snapshots.size();
+    for (const auto& snapItem : project.snapshots)
+      snap.snapshotNames.add(snapItem.name.isNotEmpty() ? snapItem.name : snapItem.id);
   }
   switch (sessionMode)
   {
