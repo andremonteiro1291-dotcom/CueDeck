@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cuedeck.local/schemas/project.schema.json",
+  "title": "CueDeckProject",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "sampleRate", "cues", "buses", "routing"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "format": "uuid" },
+    "name": { "type": "string", "minLength": 1 },
+    "sampleRate": { "type": "integer", "enum": [44100, 48000, 88200, 96000] },
+    "cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "number", "name", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "number": { "type": "string" },
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["Audio", "Group", "Wait", "Fade", "Stop", "Pause", "Resume", "Playlist", "Marker"]
+          },
+          "mediaPath": { "type": ["string", "null"] },
+          "busSends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["busId", "gainDb"],
+              "properties": {
+                "busId": { "type": "string" },
+                "gainDb": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "buses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "role": {
+            "type": "string",
+            "enum": ["PA", "Palco", "Click", "Broadcast", "Preview", "Custom"]
+          },
+          "gainDb": { "type": "number" },
+          "muted": { "type": "boolean" }
+        }
+      }
+    },
+    "routing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["busId", "deviceEndpointId", "channels"],
+        "properties": {
+          "busId": { "type": "string" },
+          "deviceEndpointId": { "type": "string" },
+          "channels": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}
