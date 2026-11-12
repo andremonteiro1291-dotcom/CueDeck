@@ -24,7 +24,9 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 - **GO** dispara a cue em standby.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
+- O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: atalhos de GO conforme a pesquisa de teclado; MIDI Note On 36=GO (mapa de fábrica).
+- **OSC** ainda **não** está implementado (aviso nas Definições).
 
 ## MIDI
 
