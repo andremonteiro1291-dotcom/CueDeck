@@ -827,6 +827,7 @@ CueInspector::CueInspector()
   notesEditor.setColour(juce::TextEditor::textColourId, tokens::text);
   notesEditor.setColour(juce::TextEditor::outlineColourId, tokens::border);
   notesEditor.setColour(juce::TextEditor::focusedOutlineColourId, tokens::accent);
+  notesEditor.setTooltip(cuedeck::u8s(u8"Notas de ensaio — persistidas; não afectam o GO"));
   notesEditor.onFocusLost = [this] { commitCueNotes(); };
   addAndMakeVisible(notesEditor);
   addAndMakeVisible(startLabel);
@@ -868,12 +869,14 @@ CueInspector::CueInspector()
   };
   styleNameLikeEditor(numberEditor);
   numberEditor.setInputRestrictions(16, "0123456789.");
+  numberEditor.setTooltip(cuedeck::u8s(u8"Número da cue (MSC Q_number). Preflight avisa duplicados."));
   numberEditor.setJustification(juce::Justification::centred);
   numberEditor.onReturnKey = [this] { commitCueNumber(); };
   numberEditor.onFocusLost = [this] { commitCueNumber(); };
   addAndMakeVisible(numberEditor);
 
   styleNameLikeEditor(nameEditor);
+  nameEditor.setTooltip(cuedeck::u8s(u8"Nome da cue — visível na lista e no filtro Ctrl+F"));
   nameEditor.onReturnKey = [this] { commitCueName(); };
   nameEditor.onFocusLost = [this] { commitCueName(); };
   addAndMakeVisible(nameEditor);
