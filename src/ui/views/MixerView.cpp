@@ -24,6 +24,14 @@ MixerView::MixerView()
   titleLabel.setColour(juce::Label::textColourId, accent);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(titleLabel);
+
+  clockNote.setText(cuedeck::u8s(u8"Dois relógios independentes não estão sincronizados à amostra."),
+                    juce::dontSendNotification);
+  clockNote.setFont(segoe(11.0f));
+  clockNote.setColour(juce::Label::textColourId, textSecondary);
+  clockNote.setJustificationType(juce::Justification::centredLeft);
+  clockNote.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(clockNote);
 }
 
 void MixerView::paint(juce::Graphics& g)
@@ -39,8 +47,9 @@ void MixerView::paint(juce::Graphics& g)
 void MixerView::resized()
 {
   auto area = getLocalBounds().reduced(12);
-  titleLabel.setBounds(area.removeFromTop(26));
-  area.removeFromTop(8);
+  titleLabel.setBounds(area.removeFromTop(22));
+  clockNote.setBounds(area.removeFromTop(18));
+  area.removeFromTop(6);
 
   if (strips.isEmpty())
     return;

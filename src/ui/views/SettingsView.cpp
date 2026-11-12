@@ -48,6 +48,14 @@ SettingsView::SettingsView()
   bufferBox.setSelectedId(256, juce::dontSendNotification);
   addAndMakeVisible(bufferBox);
 
+  clockNote.setText(cuedeck::u8s(u8"Dois relógios independentes não estão sincronizados à amostra."),
+                    juce::dontSendNotification);
+  clockNote.setFont(segoe(12.0f));
+  clockNote.setColour(juce::Label::textColourId, textSecondary);
+  clockNote.setJustificationType(juce::Justification::centredLeft);
+  clockNote.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(clockNote);
+
   devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio disponíveis"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
   devicesCaption.setColour(juce::Label::textColourId, text);
@@ -193,8 +201,10 @@ void SettingsView::resized()
     bufferBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
     content.removeFromTop(14);
     devicesCaption.setBounds(content.removeFromTop(20));
-    deviceList.setBounds(content.removeFromTop(juce::jmin(120, content.getHeight() / 2)));
-    content.removeFromTop(12);
+    deviceList.setBounds(content.removeFromTop(juce::jmin(100, content.getHeight() / 3)));
+    content.removeFromTop(6);
+    clockNote.setBounds(content.removeFromTop(32));
+    content.removeFromTop(8);
 
     syncBounds = content.removeFromTop(120);
     auto sync = syncBounds.reduced(12);
@@ -295,6 +305,7 @@ void SettingsView::updateSectionVisibility()
   bufferBox.setVisible(audio);
   devicesCaption.setVisible(audio);
   deviceList.setVisible(audio);
+  clockNote.setVisible(audio);
   syncCaption.setVisible(audio);
   syncSourceCaption.setVisible(audio);
   syncSourceBox.setVisible(audio);

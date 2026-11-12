@@ -49,6 +49,7 @@ private:
   juce::ComboBox bufferBox;
   juce::Label devicesCaption;
   juce::ListBox deviceList { "Dispositivos" };
+  juce::Label clockNote;
 
   juce::Label syncCaption;
   juce::Label syncSourceCaption;
