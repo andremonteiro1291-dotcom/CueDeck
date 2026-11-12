@@ -136,6 +136,16 @@ int main()
   if (! expectCommand(router, juce::MidiMessage::noteOn(1, 72, (juce::uint8) 90), Command::Panic, "Learn Panic"))
     return EXIT_FAILURE;
 
+  {
+    const auto exported = router.exportBindings();
+    cuedeck::control::MidiCommandRouter restored;
+    restored.applyBindings(exported);
+    if (! expectNone(restored, juce::MidiMessage::noteOff(1, 72), "export NoteOff"))
+      return EXIT_FAILURE;
+    if (! expectCommand(restored, juce::MidiMessage::noteOn(1, 72, (juce::uint8) 80), Command::Panic, "export/import Panic"))
+      return EXIT_FAILURE;
+  }
+
   std::cout << "midi_router_ok\n";
   return EXIT_SUCCESS;
 }

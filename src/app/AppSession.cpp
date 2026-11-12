@@ -25,8 +25,15 @@ void AppSession::initialise()
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
   commands.bind(scheduler, audioEngine, projectStore);
-  midiRouter.applyDefaultBindings();
-  midiRouter.bindArmStandby(40);
+  if (project.midiBindings.empty())
+  {
+    midiRouter.applyDefaultBindings();
+    midiRouter.bindArmStandby(40);
+  }
+  else
+  {
+    midiRouter.applyBindings(project.midiBindings);
+  }
   openMidiInputFromPreference();
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
@@ -209,6 +216,7 @@ juce::File AppSession::resolveMedia(const juce::String& relativeOrAbsolute) cons
 bool AppSession::saveProject(juce::String& error)
 {
   projectStore.getProjectMutable().editor = editDocument;
+  projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
   if (! projectStore.saveToFile(demoProject, error))
     return false;
   statusMessage = "Projecto guardado.";
@@ -224,6 +232,7 @@ bool AppSession::loadProject(juce::String& error)
   scheduler.setCues(projectStore.getProject().cues);
   audioEngine.setBuses(projectStore.getProject().buses);
   editDocument = projectStore.getProject().editor;
+  midiRouter.applyBindings(projectStore.getProject().midiBindings);
   openMidiInputFromPreference();
   statusMessage = "Projecto reaberto (sem autoplay).";
   return true;
@@ -520,9 +529,20 @@ juce::String AppSession::masterRecordingStatus() const
   return audioEngine.masterRecordingStatus();
 }
 
+void AppSession::persistMidiBindings()
+{
+  projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
+  projectStore.markDirty();
+  statusMessage = cuedeck::u8s(u8"Ligações MIDI actualizadas no projecto.");
+}
+
 void AppSession::handleMidiMessage(const juce::MidiMessage& message)
 {
+  const bool wasLearning = midiRouter.isLearning();
   const auto route = midiRouter.routeMessage(message);
+  if (wasLearning && ! midiRouter.isLearning())
+    persistMidiBindings();
+
   if (route.armStandby)
   {
     const int next = scheduler.standbyIndex() + 1;

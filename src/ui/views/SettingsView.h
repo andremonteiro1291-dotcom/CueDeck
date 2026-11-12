@@ -23,8 +23,9 @@ public:
   std::function<void()> onStartMasterRecording;
   std::function<void()> onStopMasterRecording;
   std::function<void()> onCancelMasterRecording;
-  std::function<void()> onMidiLearnGo;
+  std::function<void(int commandId)> onMidiLearnStart; // 1=Go 2=Stop 3=Panic 4=Pause
   std::function<void()> onMidiLearnCancel;
+  int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
   void setMidiInputDevices(const juce::StringArray& names,
@@ -74,7 +75,9 @@ private:
   juce::StringArray midiInputIds;
   juce::StringArray midiInputNames;
   juce::Label midiInputStatusLabel;
-  juce::TextButton midiLearnGoButton { cuedeck::u8s(u8"Aprender GO") };
+  juce::Label midiLearnCaption;
+  juce::ComboBox midiLearnCommandBox;
+  juce::TextButton midiLearnStartButton { cuedeck::u8s(u8"Aprender") };
   juce::TextButton midiLearnCancelButton { cuedeck::u8s(u8"Cancelar Learn") };
   juce::Label midiLearnStatusLabel;
   juce::TextButton preflightToggle;

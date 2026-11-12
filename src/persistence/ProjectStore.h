@@ -59,6 +59,15 @@ struct RoutingEntry
   std::vector<int> channels;
 };
 
+/** Ligação MIDI persistida. kind: note | cc | armStandby. command: Go|StopAll|Panic|PauseAll. */
+struct MidiBinding
+{
+  juce::String kind { "note" };
+  int number = 0;
+  int channel = 0;
+  juce::String command { "Go" };
+};
+
 struct Project
 {
   int schemaVersion = 1;
@@ -70,6 +79,8 @@ struct Project
   juce::String midiInputDeviceId;
   /** Nome legível da entrada MIDI preferida (só para UI e diagnósticos). */
   juce::String midiInputDeviceName;
+  /** Bindings MIDI do perfil. Vazio no JSON = usar defaults de fábrica. */
+  std::vector<MidiBinding> midiBindings;
   std::vector<CueDefinition> cues;
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;

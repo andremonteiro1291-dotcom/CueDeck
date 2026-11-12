@@ -1,12 +1,14 @@
 #pragma once
 
 #include "control/CommandDispatcher.h"
+#include "persistence/ProjectStore.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace cuedeck::control
 {
@@ -46,6 +48,10 @@ public:
   void cancelLearn() noexcept;
   bool isLearning() const noexcept { return learnArmed; }
   std::optional<Command> learnTarget() const noexcept;
+
+  /** Substitui as ligações por uma lista persistida. Lista vazia → defaults. */
+  void applyBindings(const std::vector<cuedeck::persistence::MidiBinding>& bindings);
+  std::vector<cuedeck::persistence::MidiBinding> exportBindings() const;
 
   /** Comando da pressão. Soltar e velocidade 0 devolvem vazio. */
   std::optional<Command> processIncomingMessage(const juce::MidiMessage& message);

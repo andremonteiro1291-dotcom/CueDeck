@@ -66,6 +66,82 @@ std::optional<Command> MidiCommandRouter::learnTarget() const noexcept
   return learnCommand;
 }
 
+namespace
+{
+juce::String commandToString(Command c)
+{
+  switch (c)
+  {
+    case Command::Go: return "Go";
+    case Command::StopAll: return "StopAll";
+    case Command::Panic: return "Panic";
+    case Command::PauseAll: return "PauseAll";
+    case Command::SelectCue: return "SelectCue";
+  }
+  return "Go";
+}
+
+std::optional<Command> commandFromString(const juce::String& s)
+{
+  if (s.equalsIgnoreCase("Go")) return Command::Go;
+  if (s.equalsIgnoreCase("StopAll")) return Command::StopAll;
+  if (s.equalsIgnoreCase("Panic")) return Command::Panic;
+  if (s.equalsIgnoreCase("PauseAll")) return Command::PauseAll;
+  return std::nullopt;
+}
+}
+
+void MidiCommandRouter::applyBindings(const std::vector<cuedeck::persistence::MidiBinding>& nextBindings)
+{
+  if (nextBindings.empty())
+  {
+    applyDefaultBindings();
+    return;
+  }
+
+  clearBindings();
+  cancelLearn();
+  for (const auto& b : nextBindings)
+  {
+    if (b.kind.equalsIgnoreCase("armStandby"))
+    {
+      bindArmStandby(b.number, b.channel);
+      continue;
+    }
+    const auto cmd = commandFromString(b.command);
+    if (! cmd.has_value())
+      continue;
+    if (b.kind.equalsIgnoreCase("cc"))
+      bindControlChange(b.number, *cmd, b.channel);
+    else
+      bindNoteOn(b.number, *cmd, b.channel);
+  }
+}
+
+std::vector<cuedeck::persistence::MidiBinding> MidiCommandRouter::exportBindings() const
+{
+  std::vector<cuedeck::persistence::MidiBinding> out;
+  for (const auto& [key, cmd] : bindings)
+  {
+    cuedeck::persistence::MidiBinding b;
+    b.kind = key.type == 2 ? "cc" : "note";
+    b.number = key.number;
+    b.channel = key.channel;
+    b.command = commandToString(cmd);
+    out.push_back(b);
+  }
+  for (const auto& key : armNotes)
+  {
+    cuedeck::persistence::MidiBinding b;
+    b.kind = "armStandby";
+    b.number = key.number;
+    b.channel = key.channel;
+    b.command = {};
+    out.push_back(b);
+  }
+  return out;
+}
+
 std::optional<Command> MidiCommandRouter::lookup(int type, int number, int channel) const
 {
   if (auto it = bindings.find(Key { type, number, channel }); it != bindings.end())

@@ -98,6 +98,9 @@ public:
   /** Aplica Note On mapeados (Go/Stop/Panic/Pause). Velocity 0 e Note Off não disparam. */
   void handleMidiMessage(const juce::MidiMessage& message);
 
+  /** Grava no projecto as ligações MIDI actuais (após Learn). */
+  void persistMidiBindings();
+
 private:
   void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
   void openMidiInputFromPreference();

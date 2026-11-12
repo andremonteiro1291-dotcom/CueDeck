@@ -372,9 +372,14 @@ void MainComponent::wireCallbacks()
     session.cancelMasterRecording();
     refreshAll();
   };
-  settingsView.onMidiLearnGo = [this]
+  settingsView.onMidiLearnStart = [this](int commandId)
   {
-    session.midi().beginLearn(cuedeck::control::Command::Go);
+    using cuedeck::control::Command;
+    Command cmd = Command::Go;
+    if (commandId == 2) cmd = Command::StopAll;
+    else if (commandId == 3) cmd = Command::Panic;
+    else if (commandId == 4) cmd = Command::PauseAll;
+    session.midi().beginLearn(cmd);
     refreshAll();
   };
   settingsView.onMidiLearnCancel = [this]
@@ -639,9 +644,23 @@ void MainComponent::refreshAll()
   }
   settingsView.setMidiInputStatus(session.midiInputStatus());
   if (session.midi().isLearning())
-    settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: prima uma nota ou CC para o GO."), true);
+  {
+    juce::String target = "GO";
+    if (auto t = session.midi().learnTarget())
+    {
+      using cuedeck::control::Command;
+      if (*t == Command::StopAll) target = "Stop";
+      else if (*t == Command::Panic) target = "Panic";
+      else if (*t == Command::PauseAll) target = "Pause";
+    }
+    settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: prima uma nota ou CC para ")
+                                      + target + ".",
+                                    true);
+  }
   else
+  {
     settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: inactivo."), false);
+  }
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
     const auto preflight = session.runPreflight();

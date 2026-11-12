@@ -185,6 +185,19 @@ juce::var ProjectStore::toVar() const
   root->setProperty("bufferSize", project.bufferSize);
   root->setProperty("midiInputDeviceId", project.midiInputDeviceId);
   root->setProperty("midiInputDeviceName", project.midiInputDeviceName);
+  {
+    juce::Array<juce::var> midi;
+    for (const auto& b : project.midiBindings)
+    {
+      auto* o = new juce::DynamicObject();
+      o->setProperty("kind", b.kind);
+      o->setProperty("number", b.number);
+      o->setProperty("channel", b.channel);
+      o->setProperty("command", b.command);
+      midi.add(juce::var(o));
+    }
+    root->setProperty("midiBindings", juce::var(midi));
+  }
 
   juce::Array<juce::var> cues;
   for (const auto& c : project.cues)
@@ -279,6 +292,19 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
   next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
   next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
+  if (auto* midi = root["midiBindings"].getArray())
+  {
+    for (const auto& item : *midi)
+    {
+      MidiBinding b;
+      b.kind = item.getProperty("kind", "note").toString();
+      b.number = (int) item.getProperty("number", 0);
+      b.channel = (int) item.getProperty("channel", 0);
+      b.command = item.getProperty("command", "Go").toString();
+      if (b.kind.isNotEmpty() && b.number >= 0)
+        next.midiBindings.push_back(b);
+    }
+  }
   if (next.id.isEmpty() || next.name.isEmpty() || next.sampleRate <= 0)
   {
     error = cuedeck::u8s(u8"Campos obrigatórios em falta.");

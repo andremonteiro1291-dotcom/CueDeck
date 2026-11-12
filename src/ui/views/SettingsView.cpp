@@ -86,21 +86,33 @@ SettingsView::SettingsView()
   midiInputStatusLabel.setText(cuedeck::u8s(u8"MIDI: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(midiInputStatusLabel);
 
-  midiLearnGoButton.setColour(juce::TextButton::buttonColourId, surface);
-  midiLearnGoButton.setColour(juce::TextButton::textColourOffId, text);
+  midiLearnCaption.setText(cuedeck::u8s(u8"MIDI Learn"), juce::dontSendNotification);
+  midiLearnCaption.setFont(segoe(12.0f));
+  midiLearnCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(midiLearnCaption);
+
+  midiLearnCommandBox.addItem("GO", 1);
+  midiLearnCommandBox.addItem("Stop", 2);
+  midiLearnCommandBox.addItem("Panic", 3);
+  midiLearnCommandBox.addItem("Pause", 4);
+  midiLearnCommandBox.setSelectedId(1, juce::dontSendNotification);
+  addAndMakeVisible(midiLearnCommandBox);
+
+  midiLearnStartButton.setColour(juce::TextButton::buttonColourId, surface);
+  midiLearnStartButton.setColour(juce::TextButton::textColourOffId, text);
   midiLearnCancelButton.setColour(juce::TextButton::buttonColourId, surface);
   midiLearnCancelButton.setColour(juce::TextButton::textColourOffId, text);
-  midiLearnGoButton.onClick = [this]
+  midiLearnStartButton.onClick = [this]
   {
-    if (onMidiLearnGo)
-      onMidiLearnGo();
+    if (onMidiLearnStart)
+      onMidiLearnStart(getMidiLearnCommandId());
   };
   midiLearnCancelButton.onClick = [this]
   {
     if (onMidiLearnCancel)
       onMidiLearnCancel();
   };
-  addAndMakeVisible(midiLearnGoButton);
+  addAndMakeVisible(midiLearnStartButton);
   addAndMakeVisible(midiLearnCancelButton);
 
   midiLearnStatusLabel.setFont(segoe(12.0f));
@@ -330,8 +342,11 @@ void SettingsView::resized()
     content.removeFromTop(4);
     midiInputStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
+    midiLearnCaption.setBounds(content.removeFromTop(18));
     auto learnRow = content.removeFromTop(28);
-    midiLearnGoButton.setBounds(learnRow.removeFromLeft(120));
+    midiLearnCommandBox.setBounds(learnRow.removeFromLeft(110));
+    learnRow.removeFromLeft(8);
+    midiLearnStartButton.setBounds(learnRow.removeFromLeft(100));
     learnRow.removeFromLeft(8);
     midiLearnCancelButton.setBounds(learnRow.removeFromLeft(130));
     content.removeFromTop(4);
@@ -457,8 +472,14 @@ void SettingsView::setMidiLearnStatus(const juce::String& status, bool learning)
 {
   midiLearnStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI Learn: inactivo."),
                                juce::dontSendNotification);
-  midiLearnGoButton.setEnabled(! learning);
+  midiLearnCommandBox.setEnabled(! learning);
+  midiLearnStartButton.setEnabled(! learning);
   midiLearnCancelButton.setEnabled(learning);
+}
+
+int SettingsView::getMidiLearnCommandId() const
+{
+  return midiLearnCommandBox.getSelectedId();
 }
 
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
@@ -547,7 +568,9 @@ void SettingsView::updateSectionVisibility()
   midiInputCaption.setVisible(audio);
   midiInputBox.setVisible(audio);
   midiInputStatusLabel.setVisible(audio);
-  midiLearnGoButton.setVisible(audio);
+  midiLearnCaption.setVisible(audio);
+  midiLearnCommandBox.setVisible(audio);
+  midiLearnStartButton.setVisible(audio);
   midiLearnCancelButton.setVisible(audio);
   midiLearnStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);

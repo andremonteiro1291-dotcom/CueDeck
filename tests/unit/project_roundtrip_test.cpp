@@ -9,6 +9,8 @@ int main()
   store.getProjectMutable().editor.setEditMode("ripple");
   store.getProjectMutable().midiInputDeviceId = "midi.test.device";
   store.getProjectMutable().midiInputDeviceName = "Teclado de teste";
+  store.getProjectMutable().midiBindings.push_back({ "note", 72, 0, "Panic" });
+  store.getProjectMutable().midiBindings.push_back({ "cc", 20, 1, "Go" });
 
   const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
                       .getChildFile("cuedeck_roundtrip_test.json");
@@ -52,6 +54,18 @@ int main()
       || b.midiInputDeviceName != "Teclado de teste")
   {
     std::cerr << "A preferência MIDI não sobreviveu ao save/load\n";
+    return 1;
+  }
+
+  if (b.midiBindings.size() != 2
+      || b.midiBindings[0].kind != "note"
+      || b.midiBindings[0].number != 72
+      || b.midiBindings[0].command != "Panic"
+      || b.midiBindings[1].kind != "cc"
+      || b.midiBindings[1].number != 20
+      || b.midiBindings[1].channel != 1)
+  {
+    std::cerr << "midiBindings não sobreviveram ao save/load\n";
     return 1;
   }
 
