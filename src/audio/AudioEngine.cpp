@@ -96,7 +96,9 @@ void AudioEngine::freeVoice(Voice& v)
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
   v.label = {};
+  v.cueId = {};
   v.lengthSec = 0.0;
+  v.targetVoiceGain.store(1.0f);
 }
 
 bool AudioEngine::playFile(const juce::File& file,
@@ -104,13 +106,34 @@ bool AudioEngine::playFile(const juce::File& file,
                            const juce::String& label,
                            juce::String& error)
 {
-  return playFile(file, busId, label, 0.0, error);
+  return playFile(file, busId, label, 0.0, {}, error);
 }
 
 bool AudioEngine::playFile(const juce::File& file,
                            const juce::String& busId,
                            const juce::String& label,
                            double gainDb,
+                           juce::String& error)
+{
+  return playFile(file, busId, label, gainDb, {}, error);
+}
+
+void AudioEngine::setLiveCueGainDb(const juce::String& cueId, double gainDb)
+{
+  if (cueId.isEmpty())
+    return;
+  const float linear = (float) std::pow(10.0, gainDb / 20.0);
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+    if (v.inUse && v.cueId == cueId)
+      v.targetVoiceGain.store(linear);
+}
+
+bool AudioEngine::playFile(const juce::File& file,
+                           const juce::String& busId,
+                           const juce::String& label,
+                           double gainDb,
+                           const juce::String& cueId,
                            juce::String& error)
 {
   if (panicked.load())
@@ -144,11 +167,13 @@ bool AudioEngine::playFile(const juce::File& file,
   v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
   v.busId = busId;
   v.label = label;
+  v.cueId = cueId;
   v.lengthSec = lengthSec;
   v.inUse = true;
   v.paused = false;
   v.stopping = false;
   v.voiceGain = voiceGainLin;
+  v.targetVoiceGain.store(voiceGainLin);
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
   v.transport.setPosition(0.0);
@@ -402,7 +427,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
         v.fadeGain += v.fadeStep;
         if (v.fadeGain <= 0.0f) v.fadeGain = 0.0f;
       }
-      const float g = v.fadeGain;
+      const float target = v.targetVoiceGain.load();
+      const float step = 0.0008f;
+      if (v.voiceGain < target)
+        v.voiceGain = juce::jmin(target, v.voiceGain + step);
+      else if (v.voiceGain > target)
+        v.voiceGain = juce::jmax(target, v.voiceGain - step);
+      const float g = v.fadeGain * v.voiceGain;
       for (int ch = 0; ch < temp.getNumChannels(); ++ch)
         temp.getWritePointer(ch)[i] *= g;
     }
@@ -421,7 +452,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       continue;
     }
 
-    const float gain = busGainLinear(v.busId) * v.voiceGain;
+    const float gain = busGainLinear(v.busId);
     const int outCh = juce::jmin(2, numOutputChannels);
 
     size_t busIndex = 0;

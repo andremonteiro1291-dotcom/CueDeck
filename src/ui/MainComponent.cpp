@@ -41,6 +41,26 @@ MainComponent::MainComponent()
   addAndMakeVisible(pluginButton);
   addAndMakeVisible(statusBar);
 
+  masterLabel.setText("Volume PA", juce::dontSendNotification);
+  masterLabel.setColour(juce::Label::textColourId, tokens::textSecondary);
+  masterSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+  masterSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 56, 20);
+  masterSlider.setRange(-60.0, 12.0, 0.1);
+  masterSlider.setValue(0.0);
+  masterSlider.setColour(juce::Slider::thumbColourId, tokens::text);
+  masterSlider.setColour(juce::Slider::trackColourId, tokens::accent);
+  masterSlider.onValueChange = [this]
+  {
+    const double db = masterSlider.getValue();
+    session.engine().setBusGainDb("bus.pa", db);
+    for (auto& b : session.store().getProjectMutable().buses)
+      if (b.id == "bus.pa") { b.gainDb = db; break; }
+    session.store().markDirty();
+  };
+  addAndMakeVisible(masterLabel);
+  addAndMakeVisible(masterSlider);
+  setWantsKeyboardFocus(true);
+
   wireCallbacks();
   showView(cuedeck::app::AppView::Cues);
   setSize(1440, 900);
@@ -77,6 +97,7 @@ void MainComponent::wireCallbacks()
   cueInspector.onGainFadeChanged = [this](const juce::String& cueId, double gain, double fade)
   {
     session.store().updateSelectedCueGainFade(cueId, gain, fade);
+    session.engine().setLiveCueGainDb(cueId, gain);
   };
   cueInspector.onFileDropped = [this](const juce::File& file)
   {
@@ -161,6 +182,9 @@ void MainComponent::resized()
   utility.removeFromLeft(6);
   pluginButton.setBounds(utility.removeFromLeft(130));
   utility.removeFromLeft(12);
+  masterLabel.setBounds(utility.removeFromLeft(78));
+  masterSlider.setBounds(utility.removeFromLeft(180));
+  utility.removeFromLeft(8);
   statusBar.setBounds(utility);
 
   sideNav.setBounds(area.removeFromLeft(112));
@@ -251,6 +275,21 @@ void MainComponent::refreshAll()
                        session.engine().getAvailableDeviceNames());
   settingsView.setSyncLocked(session.timecode().isLocked());
   statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+}
+
+bool MainComponent::keyPressed(const juce::KeyPress& key)
+{
+  if (key == juce::KeyPress::spaceKey)
+  {
+    onGo();
+    return true;
+  }
+  if (key == juce::KeyPress::escapeKey)
+  {
+    onPanic();
+    return true;
+  }
+  return false;
 }
 
 void MainComponent::onGo()

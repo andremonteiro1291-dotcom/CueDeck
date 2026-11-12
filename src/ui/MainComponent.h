@@ -24,6 +24,7 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  bool keyPressed(const juce::KeyPress& key) override;
 
 private:
   void timerCallback() override;
@@ -59,6 +60,8 @@ private:
   juce::TextButton importButton { "Ficheiro da cue" };
   juce::TextButton pluginButton { "Editor plugin" };
   juce::Label statusBar;
+  juce::Label masterLabel;
+  juce::Slider masterSlider;
 
   juce::Component* activeCentre { nullptr };
   double timelineClockSec { 0.0 };

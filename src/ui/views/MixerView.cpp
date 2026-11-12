@@ -52,6 +52,7 @@ void MixerView::resized()
 void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& buses,
                         const std::vector<cuedeck::audio::BusMeter>& meters)
 {
+  const bool countChanged = strips.size() != (int) buses.size();
   while (strips.size() > (int) buses.size())
     strips.removeLast();
 
@@ -78,7 +79,8 @@ void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& 
     strips[i]->apply(bus, peakL, peakR);
   }
 
-  resized();
+  if (countChanged)
+    resized();
   repaint();
 }
 
@@ -182,8 +184,11 @@ void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& b
   accent = tokens::fromHex(bus.accentHex);
   nameLabel.setText(bus.name, juce::dontSendNotification);
   deviceLabel.setText("Saída: " + bus.deviceLabel, juce::dontSendNotification);
-  fader.setValue(bus.gainDb, juce::dontSendNotification);
-  gainLabel.setText(juce::String(bus.gainDb, 1) + " dB", juce::dontSendNotification);
+  if (! fader.isMouseButtonDown())
+  {
+    fader.setValue(bus.gainDb, juce::dontSendNotification);
+    gainLabel.setText(juce::String(bus.gainDb, 1) + " dB", juce::dontSendNotification);
+  }
 
   muted = bus.muted;
   solo = bus.solo;

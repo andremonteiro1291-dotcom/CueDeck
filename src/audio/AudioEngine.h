@@ -55,6 +55,15 @@ public:
                 const juce::String& label,
                 double gainDb,
                 juce::String& error);
+  bool playFile(const juce::File& file,
+                const juce::String& busId,
+                const juce::String& label,
+                double gainDb,
+                const juce::String& cueId,
+                juce::String& error);
+
+  /** Altera o ganho de uma cue que já está a tocar, sem a reiniciar. */
+  void setLiveCueGainDb(const juce::String& cueId, double gainDb);
   bool applyDeviceSetup(int sampleRate,
                         int bufferSize,
                         const juce::String& preferredDeviceName,
@@ -86,10 +95,12 @@ private:
     juce::AudioTransportSource transport;
     juce::String busId;
     juce::String label;
+    juce::String cueId;
     double lengthSec = 0.0;
     bool inUse = false;
     bool paused = false;
-    float voiceGain = 1.0f; // ganho linear da cue (gainDb)
+    float voiceGain = 1.0f;
+    std::atomic<float> targetVoiceGain { 1.0f };
     float fadeGain = 1.0f;
     float fadeStep = 0.0f;
     bool stopping = false;

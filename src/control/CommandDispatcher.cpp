@@ -69,7 +69,7 @@ void CommandDispatcher::dispatch(Command command)
 
         juce::String error;
         const auto& label = req->label.isNotEmpty() ? req->label : req->cueId;
-        if (! engine->playFile(path, req->busId, label, req->gainDb, error))
+        if (! engine->playFile(path, req->busId, label, req->gainDb, req->cueId, error))
           lastError = error.isNotEmpty() ? error : juce::String("Falha ao reproduzir o ficheiro.");
         else
           lastError.clear();
