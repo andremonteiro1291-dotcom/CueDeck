@@ -249,6 +249,38 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" cue(s) de áudio com ficheiro em falta. Religar media antes do ensaio."));
   }
 
+  int missingSnapshots = 0;
+  for (const auto& cue : project.cues)
+  {
+    const auto type = cue.type.trim();
+    if (! type.equalsIgnoreCase("Snapshot")
+        && ! type.equalsIgnoreCase("Recall")
+        && ! type.equalsIgnoreCase("SnapshotRecall"))
+      continue;
+    if (cue.mediaPath.isEmpty())
+    {
+      ++missingSnapshots;
+      continue;
+    }
+    bool found = false;
+    for (const auto& snap : project.snapshots)
+    {
+      if (snap.id == cue.mediaPath || snap.name.equalsIgnoreCase(cue.mediaPath))
+      {
+        found = true;
+        break;
+      }
+    }
+    if (! found)
+      ++missingSnapshots;
+  }
+  if (missingSnapshots > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "snapshot.missing",
+            cuedeck::u8s(u8"Há ") + juce::String(missingSnapshots)
+              + cuedeck::u8s(u8" cue(s) Snapshot com id/nome em falta. O GO avança sem alterar gains."));
+  }
+
   return items;
 }
 }
