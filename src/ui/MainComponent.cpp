@@ -1062,8 +1062,24 @@ void MainComponent::refreshAll()
 
   if (const auto* next = session.cues().standbyCue())
   {
-    // Nº primeiro — leitura rápida no GO (show).
-    transportBar.setNextCueText(next->number + cuedeck::u8s(u8" — ") + next->name);
+    // Nº + tipo + nome — leitura rápida no GO (show).
+    const auto typeLabel = [&]() -> juce::String
+    {
+      const auto t = next->type.trim();
+      if (t.isEmpty() || t.equalsIgnoreCase("Audio") || t.equalsIgnoreCase(cuedeck::u8s(u8"Áudio")))
+        return cuedeck::u8s(u8"Áudio");
+      if (t.equalsIgnoreCase("Wait")) return "Wait";
+      if (t.equalsIgnoreCase("Group")) return "Group";
+      if (t.equalsIgnoreCase("Playlist")) return "Playlist";
+      if (t.equalsIgnoreCase("Fade")) return "Fade";
+      if (t.equalsIgnoreCase("Snapshot") || t.equalsIgnoreCase("Recall")) return "Snapshot";
+      if (t.equalsIgnoreCase("MidiSend")) return "MIDI";
+      if (t.equalsIgnoreCase("Timecode")) return "TC";
+      if (t.equalsIgnoreCase("Marker") || t.equalsIgnoreCase("Note")) return "Marcador";
+      return t;
+    }();
+    transportBar.setNextCueText(next->number + " · " + typeLabel
+                                + cuedeck::u8s(u8" — ") + next->name);
     double left = next->durationSec;
     for (const auto& voice : voices)
     {
