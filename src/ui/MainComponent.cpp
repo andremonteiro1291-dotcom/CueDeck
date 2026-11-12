@@ -1304,21 +1304,24 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     return true;
   }
   // Ctrl+1…6: vistas (Cues → Pads → Timeline → Mixer → Routing → Configurações).
-  if (key.getModifiers().isCommandDown() && ! key.getModifiers().isShiftDown())
+  // Comparar KeyPress completo: com Ctrl, getTextCharacter() pode ser 0 no Windows.
   {
-    const auto ch = key.getTextCharacter();
     cuedeck::app::AppView view = session.currentView();
     bool switchView = true;
-    switch (ch)
-    {
-      case '1': view = cuedeck::app::AppView::Cues; break;
-      case '2': view = cuedeck::app::AppView::Pads; break;
-      case '3': view = cuedeck::app::AppView::Timeline; break;
-      case '4': view = cuedeck::app::AppView::Mixer; break;
-      case '5': view = cuedeck::app::AppView::Routing; break;
-      case '6': view = cuedeck::app::AppView::Settings; break;
-      default: switchView = false; break;
-    }
+    if (key == juce::KeyPress('1', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Cues;
+    else if (key == juce::KeyPress('2', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Pads;
+    else if (key == juce::KeyPress('3', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Timeline;
+    else if (key == juce::KeyPress('4', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Mixer;
+    else if (key == juce::KeyPress('5', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Routing;
+    else if (key == juce::KeyPress('6', juce::ModifierKeys::ctrlModifier, 0))
+      view = cuedeck::app::AppView::Settings;
+    else
+      switchView = false;
     if (switchView)
     {
       showView(view);
