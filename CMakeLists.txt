@@ -123,6 +123,8 @@ target_sources(CueDeck PRIVATE
   src/media/MediaLibrary.h
   src/media/MediaImporter.cpp
   src/media/MediaImporter.h
+  src/media/PathSafety.cpp
+  src/media/PathSafety.h
   src/media/ClipRegion.cpp
   src/media/ClipRegion.h
   src/media/EditDocument.cpp
@@ -477,6 +479,14 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_core
   )
   add_test(NAME diagnostic_export COMMAND cuedeck_diag_test)
+
+  add_executable(cuedeck_path_safety_test
+    tests/unit/path_safety_test.cpp
+    src/media/PathSafety.cpp
+  )
+  target_include_directories(cuedeck_path_safety_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_path_safety_test PRIVATE juce::juce_core)
+  add_test(NAME path_safety COMMAND cuedeck_path_safety_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE

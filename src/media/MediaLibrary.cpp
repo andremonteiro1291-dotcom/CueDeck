@@ -1,4 +1,5 @@
 #include "media/MediaLibrary.h"
+#include "media/PathSafety.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -91,7 +92,14 @@ juce::File MediaLibrary::resolvePath(const juce::String& relativeOrAbsolute)
   if (juce::File::isAbsolutePath(relativeOrAbsolute))
     return juce::File(relativeOrAbsolute);
 
-  return juce::File(CUEDECK_SOURCE_DIR).getChildFile(relativeOrAbsolute);
+  if (! isSafeRelativeMediaPath(relativeOrAbsolute))
+    return {};
+
+  const auto root = juce::File(CUEDECK_SOURCE_DIR);
+  const auto resolved = root.getChildFile(relativeOrAbsolute);
+  if (! resolved.isAChildOf(root) && resolved != root)
+    return {};
+  return resolved;
 }
 
 bool MediaLibrary::probeReadable(const juce::File& file, double& durationSec, juce::String& error)
