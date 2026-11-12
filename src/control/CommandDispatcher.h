@@ -35,6 +35,8 @@ public:
   std::function<void(const juce::MidiMessage&)> onMidiSendMessage;
   /** Cue Timecode: posiciona o TC interno (mediaPath HH:MM:SS:FF). */
   std::function<void(const cuedeck::sync::TimecodeFrame&)> onTimecodeCue;
+  /** Cue Snapshot: aplica gains de bus (mediaPath = id ou nome do snapshot). */
+  std::function<bool(const juce::String& snapshotIdOrName, juce::String& error)> onSnapshotRecall;
 
   void dispatch(Command command);
   void selectCue(const juce::String& cueId);

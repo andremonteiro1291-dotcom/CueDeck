@@ -1,25 +1,28 @@
 # Práticas Recall de snapshots — CueDeck
 
-Data: 2026-11-12
+Data: 2026-11-12 (actualizado overnight)
 
-O prompt lista Recall de snapshots na versão completa, em fase explícita. Overnight: GO de cues `Snapshot` / `Recall` / `SnapshotRecall` **avança a standby** e regista erro honesto — não altera gains/plugins.
+## Estado actual
+
+GO de cues `Snapshot` / `Recall` / `SnapshotRecall` aplica **só gains de bus** do documento JSON (`snapshots[]`). `mediaPath` = id ou nome. Sem plugins/VST nesta fase. Standby avança mesmo se o snapshot faltar (erro em `lastError`).
 
 ## Decisões
 
 ### Adoptar
 
-- Snapshot futuro: estado de masters/buses (+ inserts VST quando existirem) com UUID.
-- Recall: aplicar estado sem autoplay de cues.
+- Snapshot com UUID + nome; payload mínimo `busGains[{busId,gainDb}]`.
+- Recall: aplica estado sem autoplay de cues.
 
 ### Adaptar
 
 - Primeiro só gains de bus; depois plugins com compensação de latência.
+- Captura a partir dos buses actuais = próxima fatia (comando CaptureSnapshot).
 
 ### Rejeitar
 
-- Fingir recall que muda UI sem persistência.
-- Aplicar snapshot em Espetáculo sem confirmação (política a definir).
+- Fingir recall de plugins inexistentes.
+- Prometer paridade QLab/SFX nesta fase.
 
 ## Encaminhamento
 
-Backend: recusa actual em `CommandDispatcher`. Próxima fatia: estrutura `SnapshotDocument` no JSON.
+`ProjectStore` serializa `snapshots`; `CommandDispatcher` → `onSnapshotRecall`; `AppSession` aplica via `AudioEngine::setBusGainDb` e actualiza `Project.buses`.

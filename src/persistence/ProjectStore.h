@@ -68,6 +68,20 @@ struct MidiBinding
   juce::String command { "Go" };
 };
 
+/** Snapshot mínimo: só gains de bus (sem plugins nesta fase). */
+struct BusGainSnapshot
+{
+  juce::String busId;
+  double gainDb = 0.0;
+};
+
+struct SnapshotDefinition
+{
+  juce::String id;
+  juce::String name;
+  std::vector<BusGainSnapshot> busGains;
+};
+
 struct Project
 {
   int schemaVersion = 1;
@@ -97,6 +111,7 @@ struct Project
   std::vector<CueDefinition> cues;
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;
+  std::vector<SnapshotDefinition> snapshots;
   /** Edição não destrutiva. O GO não lê este documento. */
   cuedeck::media::EditDocument editor;
 };

@@ -378,8 +378,14 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
         || cueType.equalsIgnoreCase("Recall")
         || cueType.equalsIgnoreCase("SnapshotRecall"))
     {
-      lastError = cuedeck::u8s(
-        u8"Recall de snapshots ainda não implementado. A cue avançou sem alterar gains/plugins.");
+      juce::String snapError;
+      const bool ok = onSnapshotRecall && onSnapshotRecall(mediaPath, snapError);
+      if (ok)
+        lastError.clear();
+      else
+        lastError = snapError.isNotEmpty()
+                      ? snapError
+                      : cuedeck::u8s(u8"Snapshot em falta ou recall sem handler (só gains de bus nesta fase).");
       if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
         fireStandbyCue(autoContinueDepth + 1);
       return;

@@ -540,6 +540,25 @@ if(CUEDECK_BUILD_TESTS)
   target_link_libraries(cuedeck_timecode_cue_test PRIVATE juce::juce_core)
   add_test(NAME timecode_cue COMMAND cuedeck_timecode_cue_test)
 
+  juce_add_console_app(cuedeck_snapshot_test PRODUCT_NAME "cuedeck_snapshot_test")
+  target_sources(cuedeck_snapshot_test PRIVATE
+    tests/unit/snapshot_recall_test.cpp
+    src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
+  )
+  target_include_directories(cuedeck_snapshot_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_snapshot_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_snapshot_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME snapshot_recall COMMAND cuedeck_snapshot_test)
+
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE
     tests/unit/project_roundtrip_test.cpp

@@ -55,6 +55,25 @@ Project ProjectStore::makeDemoProject()
   p.routing.push_back({ "bus.click", "dev.wasapi.default", "WASAPI default", { 0 } });
   p.routing.push_back({ "bus.broadcast", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
   p.routing.push_back({ "bus.preview", "dev.wasapi.default", "Auscultadores", { 0, 1 } });
+
+  SnapshotDefinition snap;
+  snap.id = "snap.demo.quiet";
+  snap.name = cuedeck::u8s(u8"Demo quieto");
+  snap.busGains.push_back({ "bus.pa", -6.0 });
+  snap.busGains.push_back({ "bus.click", -12.0 });
+  p.snapshots.push_back(snap);
+
+  {
+    CueDefinition c;
+    c.id = newId();
+    c.number = "09";
+    c.name = cuedeck::u8s(u8"Recall quieto");
+    c.type = "Snapshot";
+    c.mediaPath = "snap.demo.quiet";
+    c.durationSec = 0.0;
+    c.colourHex = "A78BFA";
+    p.cues.push_back(c);
+  }
   return p;
 }
 
@@ -204,6 +223,26 @@ juce::var ProjectStore::toVar() const
     }
     root->setProperty("midiBindings", juce::var(midi));
   }
+  {
+    juce::Array<juce::var> snaps;
+    for (const auto& s : project.snapshots)
+    {
+      auto* o = new juce::DynamicObject();
+      o->setProperty("id", s.id);
+      o->setProperty("name", s.name);
+      juce::Array<juce::var> gains;
+      for (const auto& g : s.busGains)
+      {
+        auto* gg = new juce::DynamicObject();
+        gg->setProperty("busId", g.busId);
+        gg->setProperty("gainDb", g.gainDb);
+        gains.add(juce::var(gg));
+      }
+      o->setProperty("busGains", juce::var(gains));
+      snaps.add(juce::var(o));
+    }
+    root->setProperty("snapshots", juce::var(snaps));
+  }
 
   juce::Array<juce::var> cues;
   for (const auto& c : project.cues)
@@ -317,6 +356,28 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       b.command = item.getProperty("command", "Go").toString();
       if (b.kind.isNotEmpty() && b.number >= 0)
         next.midiBindings.push_back(b);
+    }
+  }
+  if (auto* snaps = root["snapshots"].getArray())
+  {
+    for (const auto& item : *snaps)
+    {
+      SnapshotDefinition s;
+      s.id = item.getProperty("id", {}).toString();
+      s.name = item.getProperty("name", {}).toString();
+      if (auto* gains = item["busGains"].getArray())
+      {
+        for (const auto& g : *gains)
+        {
+          BusGainSnapshot bg;
+          bg.busId = g.getProperty("busId", {}).toString();
+          bg.gainDb = (double) g.getProperty("gainDb", 0.0);
+          if (bg.busId.isNotEmpty())
+            s.busGains.push_back(bg);
+        }
+      }
+      if (s.id.isNotEmpty())
+        next.snapshots.push_back(std::move(s));
     }
   }
   if (next.id.isEmpty() || next.name.isEmpty() || next.sampleRate <= 0)

@@ -16,6 +16,14 @@ int main()
   store.getProjectMutable().midiClockOutBpm = 128.0;
   store.getProjectMutable().primaryClockLossPolicy = "StopAll";
   store.getProjectMutable().stopAllFadeSec = 0.25;
+  {
+    store.getProjectMutable().snapshots.clear();
+    cuedeck::persistence::SnapshotDefinition snap;
+    snap.id = "snap.test";
+    snap.name = "Teste";
+    snap.busGains.push_back({ "bus.pa", -3.0 });
+    store.getProjectMutable().snapshots.push_back(snap);
+  }
   store.getProjectMutable().midiBindings.push_back({ "note", 72, 0, "Panic" });
   store.getProjectMutable().midiBindings.push_back({ "cc", 20, 1, "Go" });
 
@@ -79,6 +87,15 @@ int main()
       || b.midiBindings[1].channel != 1)
   {
     std::cerr << "midiBindings não sobreviveram ao save/load\n";
+    return 1;
+  }
+
+  if (b.snapshots.size() != 1
+      || b.snapshots[0].id != "snap.test"
+      || b.snapshots[0].busGains.size() != 1
+      || b.snapshots[0].busGains[0].busId != "bus.pa")
+  {
+    std::cerr << "snapshots não sobreviveram ao save/load\n";
     return 1;
   }
 

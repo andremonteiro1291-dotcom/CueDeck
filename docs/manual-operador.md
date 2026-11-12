@@ -41,6 +41,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
 - **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético. Não cobre Lighting nem cues numeradas.
 - Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware).
+- Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 
 ## Sincronização

@@ -60,6 +60,34 @@ void AppSession::initialise()
     statusMessage = cuedeck::u8s(u8"Timecode posicionado: ")
                     + juce::String(tcClock.getDisplayString());
   };
+  commands.onSnapshotRecall = [this](const juce::String& idOrName, juce::String& error) -> bool
+  {
+    const auto& snaps = projectStore.getProject().snapshots;
+    const cuedeck::persistence::SnapshotDefinition* found = nullptr;
+    for (const auto& s : snaps)
+    {
+      if (s.id == idOrName || s.name.equalsIgnoreCase(idOrName))
+      {
+        found = &s;
+        break;
+      }
+    }
+    if (found == nullptr)
+    {
+      error = cuedeck::u8s(u8"Snapshot «") + idOrName + cuedeck::u8s(u8"» não encontrado.");
+      return false;
+    }
+    for (const auto& g : found->busGains)
+    {
+      audioEngine.setBusGainDb(g.busId, g.gainDb);
+      for (auto& bus : projectStore.getProjectMutable().buses)
+        if (bus.id == g.busId)
+          bus.gainDb = g.gainDb;
+    }
+    projectStore.markDirty();
+    statusMessage = cuedeck::u8s(u8"Snapshot aplicado (só gains de bus): ") + found->name;
+    return true;
+  };
   if (project.midiBindings.empty())
   {
     midiRouter.applyDefaultBindings();

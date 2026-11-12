@@ -47,10 +47,12 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
 | MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
 | Timecode cue | `CommandDispatcher` + `TimecodeClock` | `timecode_cue` | feito (posiciona TC interno; sem LTC OUT) |
-| Recall de snapshots | — | — | pendente |
+| Recall de snapshots | `ProjectStore.snapshots` + `onSnapshotRecall` | `project_roundtrip`, `snapshot_recall` | parcial (só gains de bus; sem plugins) |
+| Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 
 ## Próxima fatia exacta
 
-1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
-2. Isolamento VST fora de processo quando o host OOP existir de verdade.
-3. MSC com Q_number / cue lists; LTC/MTC físico; Stems cursor.
+1. Captura de snapshot a partir dos buses actuais (CaptureSnapshot).
+2. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
+3. Isolamento VST fora de processo quando o host OOP existir de verdade.
+4. MSC com Q_number / cue lists; LTC/MTC físico; Stems cursor.
