@@ -76,6 +76,7 @@ SettingsView::SettingsView()
   projectNameEditor.setColour(juce::TextEditor::backgroundColourId, surface);
   projectNameEditor.setColour(juce::TextEditor::textColourId, text);
   projectNameEditor.setColour(juce::TextEditor::outlineColourId, border);
+  projectNameEditor.setTooltip(cuedeck::u8s(u8"Nome mostrado na TopBar e no título da janela"));
   projectNameEditor.onReturnKey = [this]
   {
     if (onProjectNameChanged)
@@ -122,6 +123,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(resetDemoButton);
   resetBlankButton.setColour(juce::TextButton::buttonColourId, surface);
   resetBlankButton.setColour(juce::TextButton::textColourOffId, text);
+  resetBlankButton.setTooltip(cuedeck::u8s(u8"Novo projecto em branco em memória — não apaga ficheiros no disco"));
   resetBlankButton.onClick = [this]
   {
     if (onResetBlankProject)
@@ -159,6 +161,8 @@ SettingsView::SettingsView()
   addAndMakeVisible(exportMidiMapButton);
   copyProjectPathButton.setColour(juce::TextButton::buttonColourId, surface);
   copyProjectPathButton.setColour(juce::TextButton::textColourOffId, text);
+  copyProjectPathButton.setTooltip(cuedeck::u8s(
+      u8"Copia o caminho absoluto do .json para a área de transferência — não guarda o projecto"));
   copyProjectPathButton.onClick = [this]
   {
     if (onCopyProjectPath)
@@ -175,6 +179,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(restoreBackupButton);
   relinkMediaButton.setColour(juce::TextButton::buttonColourId, surface);
   relinkMediaButton.setColour(juce::TextButton::textColourOffId, text);
+  relinkMediaButton.setTooltip(cuedeck::u8s(u8"Religar pelo mesmo nome de ficheiro numa pasta (Cancelar = só assets/demo); bloqueado em Espetáculo"));
   relinkMediaButton.onClick = [this]
   {
     if (onRelinkMedia)
