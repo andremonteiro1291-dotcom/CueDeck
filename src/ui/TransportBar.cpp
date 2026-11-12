@@ -29,7 +29,7 @@ TransportBar::TransportBar()
 
   styleButton(goButton, playing, background);
   goButton.setButtonText("   GO");
-  goButton.setTooltip(cuedeck::u8s(u8"GO — Space (sem modificadores)"));
+  goButton.setTooltip(cuedeck::u8s(u8"GO — dispara a cue em standby; Space (sem modificadores)"));
   goButton.onClick = [this]
   {
     if (onGo)
