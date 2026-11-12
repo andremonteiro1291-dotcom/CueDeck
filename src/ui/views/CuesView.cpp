@@ -444,6 +444,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertBlankCue();
     return true;
   }
+  if (key == juce::KeyPress('w', juce::ModifierKeys::ctrlModifier, 0) && onInsertWaitCue)
+  {
+    onInsertWaitCue();
+    return true;
+  }
   return false;
 }
 

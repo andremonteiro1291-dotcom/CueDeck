@@ -43,6 +43,8 @@ public:
   std::function<void(int)> onDuplicateCue;
   /** Ctrl+N: nova cue Áudio vazia. */
   std::function<void()> onInsertBlankCue;
+  /** Ctrl+W: nova Wait 1 s. */
+  std::function<void()> onInsertWaitCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

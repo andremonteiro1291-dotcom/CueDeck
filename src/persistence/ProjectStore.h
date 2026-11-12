@@ -172,6 +172,8 @@ public:
 
   /** Insere cue Áudio vazia após a seleccionada (ou no fim). Devolve o novo id. */
   juce::String insertBlankAudioCue(int afterIndex);
+  /** Insere Wait com duração em segundos (mínimo 0). Devolve o novo id. */
+  juce::String insertWaitCue(int afterIndex, double durationSec);
 
 private:
   Project project;

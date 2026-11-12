@@ -289,6 +289,25 @@ juce::String ProjectStore::insertBlankAudioCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+juce::String ProjectStore::insertWaitCue(int afterIndex, double durationSec)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Espera");
+  c.type = "Wait";
+  c.durationSec = juce::jmax(0.0, durationSec);
+  c.colourHex = "A9B5C4";
+  c.transition = "AutoContinue";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

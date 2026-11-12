@@ -603,6 +603,23 @@ juce::String AppSession::insertBlankAudioCue(juce::String& error)
   return id;
 }
 
+juce::String AppSession::insertWaitCue(juce::String& error, double durationSec)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertWaitCue(scheduler.selectedIndex(), durationSec);
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Wait inserida (") + juce::String(durationSec, 2)
+                  + cuedeck::u8s(u8" s).");
+  error.clear();
+  return id;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)
