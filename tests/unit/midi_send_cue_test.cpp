@@ -16,6 +16,12 @@ int main()
     std::cerr << "cc MidiSend falhou\n";
     return 1;
   }
+  auto noteOff = cuedeck::control::parseMidiSendPath("noteoff/36/1/0");
+  if (! noteOff || ! noteOff->isNoteOff() || noteOff->getNoteNumber() != 36)
+  {
+    std::cerr << "noteoff MidiSend falhou\n";
+    return 1;
+  }
   if (cuedeck::control::parseMidiSendPath("wav/foo"))
   {
     std::cerr << "path inválido aceite\n";

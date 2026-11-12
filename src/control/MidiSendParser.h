@@ -23,6 +23,12 @@ inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& pa
       return std::nullopt;
     return juce::MidiMessage::noteOn(channel, number, (juce::uint8) value);
   }
+  if (kind == "noteoff" || kind == "off")
+  {
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::noteOff(channel, number, (juce::uint8) value);
+  }
   if (kind == "cc" || kind == "control")
   {
     if (number < 0 || number > 127)

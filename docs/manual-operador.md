@@ -61,7 +61,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Número da cue**: campo Nº no inspector (MSC Q_number). Preflight avisa números repetidos. Bloqueado em Espetáculo.
 - **Nova Snapshot**: Ctrl+Shift+S (liga ao último snapshot capturado, se existir).
 - **Nova Fade**: Ctrl+Shift+F (PA −6 dB / 1 s).
-- **Nova MidiSend**: Ctrl+Shift+M (note/36/1/100).
+- **Nova MidiSend**: Ctrl+Shift+M (note/36/1/100). mediaPath: `note/N/ch/vel`, `noteoff/N/ch/vel`, `cc/N/ch/val`.
 - **Nova Timecode**: Ctrl+Shift+C (01:00:00:00).
 - **Snapshots**: Configurações → Capturar / Remover último (só gains de bus; bloqueado em Espetáculo).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
