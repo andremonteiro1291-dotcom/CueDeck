@@ -113,7 +113,7 @@ void TopBar::paint(juce::Graphics& g)
     g.fillEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f);
   }
 
-  // Ponto só quando há lock de fonte externa (nunca verde permanente).
+  // Ponto só com LOCK de frame LTC fixture (nunca verde permanente / sem HW).
   if (timecodeLocked)
   {
     const auto meta = timecodeMetaLabel.getBounds().toFloat();
