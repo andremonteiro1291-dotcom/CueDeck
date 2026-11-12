@@ -22,7 +22,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
-| VST3 probe honesto | `PluginHostController` | `vst3_probe_honest` | parcial (em processo; isolamento OOP pendente) |
+| VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `scripts/Package-CueDeckPortable.ps1` | docs/research/praticas-instalador-windows.md | parcial (folder portátil; MSI/assinatura pendente) |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1` | pendente (modelo; sem medição) |

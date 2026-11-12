@@ -16,6 +16,8 @@ struct PluginHostProbeResult
   Vst3HostState state = Vst3HostState::NotConfigured;
   std::string detail;
   bool canOpenEditorWindow = false;
+  /** Sempre falso até existir processo isolado medido (ADR / M4). */
+  bool outOfProcessHosting = false;
 };
 
 /**

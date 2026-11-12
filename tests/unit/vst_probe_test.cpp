@@ -21,6 +21,11 @@ int main()
     std::cerr << "Detail vazio\n";
     return EXIT_FAILURE;
   }
+  if (r.outOfProcessHosting)
+  {
+    std::cerr << "Não deve afirmar host fora de processo\n";
+    return EXIT_FAILURE;
+  }
 
   std::cout << "vst3_probe_honest_ok: " << r.detail << "\n";
   return EXIT_SUCCESS;

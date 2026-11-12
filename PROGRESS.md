@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `ca7949d` — AGPL no pacote portátil.
+**HEAD:** `4e35fe5` — preflight ASRC xrun + AGPL no portátil.
 
 Build Release + **21/21** CTest OK. Sem certificação de hardware.
 
