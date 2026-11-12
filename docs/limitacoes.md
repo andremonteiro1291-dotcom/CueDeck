@@ -1,5 +1,7 @@
 # Limitações honestas — CueDeck
 
+**Atualização Codex, 2026-11-12:** LTC/MTC desativados a pedido do utilizador; desenvolvimento suspenso até novo pedido. O ASRC parcial existente está ligado à saída secundária estéreo, sem certificação com duas interfaces. Cues suportam vários envios e configuração de nomes/dispositivo/canais em Saídas. As notas históricas abaixo devem ser lidas com estas atualizações.
+
 Data: 2026-11-12 (overnight). Esta lista descreve o que **não** está feito ou certificado. Não é marketing.
 
 ## Áudio e desempenho

@@ -1,5 +1,28 @@
 ﻿# Manual do operador — CueDeck
 
+## Operação de cues — revisão do layout
+
+- **Clique numa linha, incluindo o número:** seleciona para edição; não prepara nem reproduz. O fundo ciano discreto marca a seleção.
+- **Preparar GO** ou **Enter na lista:** define a próxima cue, marcada por um ponto âmbar. **GO/Espaço:** dispara essa cue. **Reproduzir:** dispara diretamente a seleção.
+- **Nova cue** cria; **Editar...** reúne Renomear, Duplicar, Mover e Eliminar. **F2** renomeia a seleção. A pesquisa não prepara cues.
+- No inspetor, escolha **Geral**, **Áudio**, **Saídas** ou **Notas**. Os campos confirmam a edição ao perder foco.
+- **Painéis** mostra/oculta Biblioteca, Mixer, Inspetor e Em reprodução. **Repor layout** regressa à lista com inspetor. O novo layout substitui a disposição anterior na primeira utilização.
+- Alterar ou reordenar cues preserva seleção e cue preparada pelos respetivos IDs. A seleção mantém-se ao avançar o GO.
+
+
+## Controlos atualizados — 12/11/2026
+
+- **Biblioteca → Importar áudio...** importa vários ficheiros sem criar nem reproduzir cues; também aceita ficheiros arrastados. Selecione um ficheiro e escolha **Criar cue** ou **Atribuir à cue**.
+- Na lista, use **Nova cue**, **Renomear**, **Duplicar**, **Reproduzir**, **Pausar / Retomar**, **Parar** e **Repetir**. Reproduzir dispara a cue selecionada; GO dispara a cue preparada.
+- **Repetir** altera a região da cue; em Espetáculo atua apenas nas instâncias em reprodução. **Parar** atua na cue selecionada; **Parar tudo** atua no transporte global.
+- Use **Biblioteca**, **Inspetor**, **Mixer** e **Em reprodução** para mostrar/ocultar painéis. Arraste as divisórias da biblioteca, inspetor e mixer. O layout fica guardado nesta máquina ao fechar a aplicação.
+- **Em reprodução** mostra todas as instâncias, incluindo pausadas, com scroll e tempos relativos à região. A cue preparada aparece separadamente no transporte.
+- Em **Saídas**, selecione a saída, altere o nome, escolha o endpoint/canais E/D e clique em **Aplicar saída**. O dispositivo principal é escolhido em Configurações → Áudio; o secundário é escolhido em Saídas. Canais começam em 1; o secundário suporta dois canais. Alterar canais pode reiniciar o dispositivo e interromper áudio em Preparação/Ensaio.
+- No inspetor, marque várias **Saídas da cue** e ajuste o nível de cada envio em dB. Os níveis aplicam-se no próximo disparo; o ganho geral desloca os envios preservando as diferenças. Tudo fica no projeto. Dispositivos indisponíveis bloqueiam o disparo sem escolher outro automaticamente.
+- **LTC/MTC desativados** até novo pedido: mensagens MTC ignoradas e cues Timecode bloqueadas. O controlo MIDI normal mantém-se disponível.
+
+## Notas anteriores
+
 Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 ## Arranque
