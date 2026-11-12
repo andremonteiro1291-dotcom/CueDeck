@@ -570,6 +570,14 @@ void AudioEngine::SecondaryOutputCallback::audioDeviceIOCallbackWithContext(cons
   engine.renderSecondaryOutput(outputChannelData, numOutputChannels, numSamples);
 }
 
+void AudioEngine::SecondaryOutputCallback::audioDeviceStopped()
+{
+  // O click deixa de ser alimentado. As vozes do PA ficam: não há stopAllImmediate.
+  engine.secondaryFeed.store(false, std::memory_order_release);
+  engine.secondaryOpen.store(false, std::memory_order_release);
+  engine.setSecondaryStatus(cuedeck::u8s(u8"Saída secundária parada. O click fica em silêncio."));
+}
+
 bool AudioEngine::startMasterRecording(const juce::File& directory,
                                        const juce::StringArray& busIds,
                                        int bitDepth,
@@ -901,8 +909,12 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 
 void AudioEngine::audioDeviceStopped()
 {
+  // Relógio do PA perdido: as vozes largam os recursos deste dispositivo.
+  // A paragem da saída secundária não passa por aqui.
   const juce::ScopedLock sl(lock);
-  for (auto& v : voices) v.transport.releaseResources();
+  for (auto& v : voices)
+    freeVoice(v);
+  activeWaits.clear();
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,

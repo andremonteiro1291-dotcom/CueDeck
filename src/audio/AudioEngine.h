@@ -225,7 +225,8 @@ private:
                                           int numSamples,
                                           const juce::AudioIODeviceCallbackContext& context) override;
     void audioDeviceAboutToStart(juce::AudioIODevice*) override {}
-    void audioDeviceStopped() override {}
+    /** O dispositivo secundário parou. Só fecha o feed e o estado; não toca nas vozes do PA. */
+    void audioDeviceStopped() override;
 
   private:
     AudioEngine& engine;
@@ -258,7 +259,9 @@ private:
   int currentBlockSize = 256;
   juce::String status { "inicializando" };
 
-  std::array<std::atomic<float>, 8> meterPeakL {};
-  std::array<std::atomic<float>, 8> meterPeakR {};
+  // Lugares de medidor para mais buses. O perfil de 32 masters ainda não foi medido.
+  static constexpr int kMeterSlots = 32;
+  std::array<std::atomic<float>, kMeterSlots> meterPeakL {};
+  std::array<std::atomic<float>, kMeterSlots> meterPeakR {};
 };
 }
