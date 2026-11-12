@@ -124,6 +124,8 @@ private:
     void resized() override;
 
     juce::Label title;
+    juce::TextButton upButton;
+    juce::TextButton downButton;
     juce::TextButton removeButton;
     juce::String childId;
   };

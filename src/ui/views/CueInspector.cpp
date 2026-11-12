@@ -188,7 +188,11 @@ CueInspector::~CueInspector()
   addMemberButton.onClick = nullptr;
   groupModeCombo.onChange = nullptr;
   for (auto* row : memberRows)
+  {
     row->removeButton.onClick = nullptr;
+    row->upButton.onClick = nullptr;
+    row->downButton.onClick = nullptr;
+  }
 }
 
 CueInspector::MemberRow::MemberRow()
@@ -198,6 +202,19 @@ CueInspector::MemberRow::MemberRow()
   title.setColour(juce::Label::textColourId, tokens::text);
   title.setMinimumHorizontalScale(0.6f);
   addAndMakeVisible(title);
+
+  auto styleMove = [](juce::TextButton& b, const juce::String& text)
+  {
+    b.setButtonText(text);
+    b.setWantsKeyboardFocus(false);
+    b.setMouseClickGrabsKeyboardFocus(false);
+    b.setColour(juce::TextButton::buttonColourId, tokens::surface);
+    b.setColour(juce::TextButton::textColourOffId, tokens::text);
+  };
+  styleMove(upButton, juce::CharPointer_UTF8("\xe2\x96\xb2"));   // ▲
+  styleMove(downButton, juce::CharPointer_UTF8("\xe2\x96\xbc")); // ▼
+  addAndMakeVisible(upButton);
+  addAndMakeVisible(downButton);
 
   removeButton.setButtonText(cuedeck::u8s(u8"Remover"));
   removeButton.setWantsKeyboardFocus(false);
@@ -211,6 +228,10 @@ void CueInspector::MemberRow::resized()
 {
   auto row = getLocalBounds();
   removeButton.setBounds(row.removeFromRight(76).reduced(0, 1));
+  row.removeFromRight(4);
+  downButton.setBounds(row.removeFromRight(22).reduced(0, 1));
+  row.removeFromRight(2);
+  upButton.setBounds(row.removeFromRight(22).reduced(0, 1));
   row.removeFromRight(6);
   title.setBounds(row);
 }
@@ -1202,7 +1223,11 @@ void CueInspector::publishGroupChildren(std::vector<juce::String> childIds)
 void CueInspector::rebuildGroupMembers()
 {
   for (auto* row : memberRows)
+  {
     row->removeButton.onClick = nullptr;
+    row->upButton.onClick = nullptr;
+    row->downButton.onClick = nullptr;
+  }
   memberRows.clear();
 
   showGroup = current.has_value() && isChildListType(current->type);
@@ -1227,11 +1252,31 @@ void CueInspector::rebuildGroupMembers()
                                    ? cuedeck::u8s(u8"Adicionar cue seleccionada à playlist")
                                    : cuedeck::u8s(u8"Adicionar cue seleccionada ao grupo"));
 
-  for (const auto& childId : current->childCueIds)
+  const int count = (int) current->childCueIds.size();
+  for (int i = 0; i < count; ++i)
   {
+    const auto childId = current->childCueIds[(size_t) i];
     auto* row = memberRows.add(new MemberRow());
     row->childId = childId;
     row->title.setText(memberLabel(childId), juce::dontSendNotification);
+    row->upButton.setEnabled(i > 0);
+    row->downButton.setEnabled(i + 1 < count);
+    row->upButton.onClick = [this, i]
+    {
+      if (! current.has_value() || i <= 0)
+        return;
+      auto ids = current->childCueIds;
+      std::swap(ids[(size_t) i], ids[(size_t) (i - 1)]);
+      publishGroupChildren(std::move(ids));
+    };
+    row->downButton.onClick = [this, i]
+    {
+      if (! current.has_value() || i + 1 >= (int) current->childCueIds.size())
+        return;
+      auto ids = current->childCueIds;
+      std::swap(ids[(size_t) i], ids[(size_t) (i + 1)]);
+      publishGroupChildren(std::move(ids));
+    };
     row->removeButton.onClick = [this, childId]
     {
       if (! current.has_value())

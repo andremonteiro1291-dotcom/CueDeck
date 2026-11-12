@@ -57,7 +57,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Nova Playlist**: Ctrl+L (vazia; itens no inspector; bloqueado em Espetáculo).
 - **Modo do Group**: Ctrl+Shift+G alterna Parallel ↔ Sequential (nunca Stems; bloqueado em Espetáculo).
 - **Acrescentar ao grupo**: Ctrl+Shift+A — a última cue Áudio/Wait/… clicada (candidato) entra no Group/Playlist seleccionado.
-- **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista).
+- **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista). No inspector, cada membro tem Remover e setas para reordenar.
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 
