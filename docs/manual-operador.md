@@ -63,7 +63,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Nova Fade**: Ctrl+Shift+F (PA −6 dB / 1 s).
 - **Nova MidiSend**: Ctrl+Shift+M (note/36/1/100). mediaPath: `note`, `noteoff`, `cc`, `pc`, `pb`, `cp` (channel pressure), `kp` (poly aftertouch).
 - **Nova Timecode**: Ctrl+Shift+C (01:00:00:00).
-- **Snapshots**: Configurações → Capturar / Remover último (só gains de bus; bloqueado em Espetáculo).
+- **Snapshots**: Configurações → Capturar / Remover último (só gains de bus; bloqueado em Espetáculo). Se a cue seleccionada for Snapshot sem alvo, a captura preenche o mediaPath.
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 
