@@ -3,8 +3,6 @@
 #include "control/CommandDispatcher.h"
 #include "ui/LookAndFeelTokens.h"
 
-#include <cmath>
-
 namespace cuedeck::ui
 {
 MainComponent::MainComponent()
@@ -22,15 +20,26 @@ MainComponent::MainComponent()
   addChildComponent(routingView);
   addChildComponent(settingsView);
 
-  saveButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
-  saveButton.setColour(juce::TextButton::textColourOffId, tokens::text);
-  loadButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
-  loadButton.setColour(juce::TextButton::textColourOffId, tokens::text);
-  pluginButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
-  pluginButton.setColour(juce::TextButton::textColourOffId, tokens::text);
+  auto style = [](juce::TextButton& b)
+  {
+    b.setColour(juce::TextButton::buttonColourId, tokens::surface);
+    b.setColour(juce::TextButton::textColourOffId, tokens::text);
+  };
+  style(saveButton);
+  style(loadButton);
+  style(importButton);
+  style(pluginButton);
+  importButton.setColour(juce::TextButton::buttonColourId, tokens::accent);
+  importButton.setColour(juce::TextButton::textColourOffId, tokens::background);
+
+  statusBar.setColour(juce::Label::textColourId, tokens::textSecondary);
+  statusBar.setJustificationType(juce::Justification::centredLeft);
+
   addAndMakeVisible(saveButton);
   addAndMakeVisible(loadButton);
+  addAndMakeVisible(importButton);
   addAndMakeVisible(pluginButton);
+  addAndMakeVisible(statusBar);
 
   wireCallbacks();
   showView(cuedeck::app::AppView::Cues);
@@ -56,6 +65,7 @@ void MainComponent::wireCallbacks()
 
   saveButton.onClick = [this] { onSave(); };
   loadButton.onClick = [this] { onLoad(); };
+  importButton.onClick = [this] { onImportCueMedia(); };
   pluginButton.onClick = [this] { onOpenPlugin(); };
 
   cuesView.onCueSelected = [this](int row)
@@ -73,7 +83,7 @@ void MainComponent::wireCallbacks()
   padsView.onPadTriggered = [this](const cuedeck::cues::PadDefinition& pad)
   {
     juce::String error;
-    session.playMediaRelative(pad.mediaPath, pad.busId, pad.name, error);
+    session.playMediaRelative(pad.mediaPath, pad.busId, pad.name, error, 0.0);
     lastHighlightedPad = pad.number;
     refreshAll();
   };
@@ -108,12 +118,10 @@ void MainComponent::wireCallbacks()
     session.store().markDirty();
   };
 
-  settingsView.onApply = [this](int /*sr*/, int /*buf*/)
+  settingsView.onApply = [this](int sr, int buf)
   {
-    // Aplicar device/buffer real fica para M2; regista intenção no projecto.
-    session.store().getProjectMutable().sampleRate = settingsView.getDraftSampleRate();
-    session.store().getProjectMutable().bufferSize = settingsView.getDraftBufferSize();
-    session.store().markDirty();
+    juce::String error;
+    session.applyAudioSettings(sr, buf, settingsView.getSelectedDeviceName(), error);
     refreshAll();
   };
 
@@ -131,17 +139,22 @@ void MainComponent::resized()
   topBar.setBounds(area.removeFromTop(56));
   transportBar.setBounds(area.removeFromBottom(88));
 
-  auto utility = area.removeFromBottom(36).reduced(12, 4);
+  auto utility = area.removeFromBottom(40).reduced(12, 4);
   saveButton.setBounds(utility.removeFromLeft(100));
   utility.removeFromLeft(6);
   loadButton.setBounds(utility.removeFromLeft(100));
   utility.removeFromLeft(6);
+  importButton.setBounds(utility.removeFromLeft(130));
+  utility.removeFromLeft(6);
   pluginButton.setBounds(utility.removeFromLeft(130));
+  utility.removeFromLeft(12);
+  statusBar.setBounds(utility);
 
   sideNav.setBounds(area.removeFromLeft(112));
 
   if (session.currentView() == cuedeck::app::AppView::Cues)
   {
+    cueInspector.setVisible(true);
     cueInspector.setBounds(area.removeFromRight(300));
     cuesView.setBounds(area);
   }
@@ -179,20 +192,9 @@ void MainComponent::showView(cuedeck::app::AppView view)
   refreshAll();
 }
 
-juce::String MainComponent::formatTimecode(double seconds, int fps)
-{
-  const int totalFrames = (int) std::llround(seconds * (double) fps);
-  const int ff = totalFrames % fps;
-  int rem = totalFrames / fps;
-  const int ss = rem % 60; rem /= 60;
-  const int mm = rem % 60;
-  const int hh = rem / 60;
-  return juce::String::formatted("%02d:%02d:%02d:%02d", hh, mm, ss, ff);
-}
-
 void MainComponent::timerCallback()
 {
-  displayTimecodeSec += 1.0 / 15.0;
+  session.tick(1.0 / 15.0);
   if (session.engine().activeVoiceCount() > 0)
     timelineClockSec += 1.0 / 15.0;
   refreshAll();
@@ -209,7 +211,7 @@ void MainComponent::refreshAll()
   topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + " Hz · "
                        + juce::String(session.engine().bufferSize()) + " · "
                        + session.engine().deviceStatus());
-  topBar.setTimecode(formatTimecode(displayTimecodeSec));
+  topBar.setTimecode(juce::String(session.timecode().getDisplayString()));
 
   if (const auto* next = session.cues().selectedCue())
     transportBar.setNextCueText(next->name + " (" + next->number + ")");
@@ -234,7 +236,8 @@ void MainComponent::refreshAll()
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
-  settingsView.setSyncLocked(! session.engine().isPanicked());
+  settingsView.setSyncLocked(session.timecode().isLocked());
+  statusBar.setText(session.lastStatus(), juce::dontSendNotification);
 }
 
 void MainComponent::onGo()
@@ -260,6 +263,7 @@ void MainComponent::onStop()
 void MainComponent::onPanic()
 {
   session.dispatcher().dispatch(cuedeck::control::Command::Panic);
+  session.timecode().clearLock();
   refreshAll();
 }
 
@@ -274,6 +278,13 @@ void MainComponent::onLoad()
 {
   juce::String error;
   session.loadProject(error);
+  refreshAll();
+}
+
+void MainComponent::onImportCueMedia()
+{
+  juce::String error;
+  session.importAudioForSelectedCue(error);
   refreshAll();
 }
 

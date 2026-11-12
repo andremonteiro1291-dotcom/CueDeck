@@ -14,6 +14,8 @@ struct PlayRequest
   juce::String label;
   juce::String mediaPath;
   juce::String busId;
+  double gainDb = 0.0;
+  double fadeSec = 0.0;
   std::uint64_t generation = 0;
 };
 

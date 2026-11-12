@@ -80,6 +80,18 @@ target_sources(CueDeck PRIVATE
   src/cues/PadBank.h
   src/control/CommandDispatcher.cpp
   src/control/CommandDispatcher.h
+  src/control/TimecodeClock.cpp
+  src/control/TimecodeClock.h
+  src/control/MidiCommandRouter.cpp
+  src/control/MidiCommandRouter.h
+  src/media/MediaLibrary.cpp
+  src/media/MediaLibrary.h
+  src/media/MediaImporter.cpp
+  src/media/MediaImporter.h
+  src/media/ClipRegion.cpp
+  src/media/ClipRegion.h
+  src/media/EditDocument.cpp
+  src/media/EditDocument.h
   src/sync/LtcRoundTrip.cpp
   src/sync/LtcRoundTrip.h
   src/plugins/PluginHostProbe.cpp
@@ -105,6 +117,7 @@ target_compile_definitions(CueDeck PRIVATE
   JUCE_USE_MP3AUDIOFORMAT=1
   JUCE_PLUGINHOST_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
   JUCE_VST3_CAN_REPLACE_VST2=0
+  JUCE_MODAL_LOOPS_PERMITTED=1
   JUCE_DISPLAY_SPLASH_SCREEN=0
   JUCE_REPORT_APP_USAGE=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_PRODUCT_NAME>"

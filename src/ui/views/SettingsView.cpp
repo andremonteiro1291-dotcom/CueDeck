@@ -267,6 +267,14 @@ int SettingsView::getDraftBufferSize() const
   return bufferBox.getSelectedId();
 }
 
+juce::String SettingsView::getSelectedDeviceName() const
+{
+  const int row = deviceList.getSelectedRow();
+  if (juce::isPositiveAndBelow(row, devices.size()))
+    return devices[row];
+  return {};
+}
+
 void SettingsView::selectSection(Section next)
 {
   section = next;

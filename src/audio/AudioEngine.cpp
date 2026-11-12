@@ -92,6 +92,7 @@ void AudioEngine::freeVoice(Voice& v)
   v.inUse = false;
   v.paused = false;
   v.stopping = false;
+  v.voiceGain = 1.0f;
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
   v.label = {};
@@ -101,6 +102,15 @@ void AudioEngine::freeVoice(Voice& v)
 bool AudioEngine::playFile(const juce::File& file,
                            const juce::String& busId,
                            const juce::String& label,
+                           juce::String& error)
+{
+  return playFile(file, busId, label, 0.0, error);
+}
+
+bool AudioEngine::playFile(const juce::File& file,
+                           const juce::String& busId,
+                           const juce::String& label,
+                           double gainDb,
                            juce::String& error)
 {
   if (panicked.load())
@@ -117,6 +127,7 @@ bool AudioEngine::playFile(const juce::File& file,
   }
 
   const double lengthSec = reader->lengthInSamples / juce::jmax(1.0, reader->sampleRate);
+  const float voiceGainLin = (float) std::pow(10.0, gainDb / 20.0);
 
   const juce::ScopedLock sl(lock);
   const int idx = findFreeVoice();
@@ -136,10 +147,60 @@ bool AudioEngine::playFile(const juce::File& file,
   v.inUse = true;
   v.paused = false;
   v.stopping = false;
+  v.voiceGain = voiceGainLin;
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
   v.transport.setPosition(0.0);
   v.transport.start();
+  return true;
+}
+
+bool AudioEngine::applyDeviceSetup(int sampleRate,
+                                   int bufferSize,
+                                   const juce::String& preferredDeviceName,
+                                   juce::String& error)
+{
+  if (preferredDeviceName.isNotEmpty())
+  {
+    const auto names = getAvailableDeviceNames();
+    if (! names.contains(preferredDeviceName))
+    {
+      error = "Dispositivo de áudio «" + preferredDeviceName + "» não encontrado.";
+      status = "dispositivo em falta";
+      return false;
+    }
+  }
+
+  auto setup = deviceManager.getAudioDeviceSetup();
+  if (preferredDeviceName.isNotEmpty())
+    setup.outputDeviceName = preferredDeviceName;
+
+  setup.sampleRate = (double) juce::jmax(1, sampleRate);
+  setup.bufferSize = juce::jmax(16, bufferSize);
+  if (setup.outputChannels.countNumberOfSetBits() == 0)
+    setup.outputChannels.setRange(0, 2, true);
+
+  const juce::String juceError = deviceManager.setAudioDeviceSetup(setup, true);
+  if (juceError.isNotEmpty())
+  {
+    error = "Falha ao configurar o dispositivo de áudio: " + juceError;
+    status = "falha device";
+    return false;
+  }
+
+  if (auto* d = deviceManager.getCurrentAudioDevice())
+  {
+    currentSampleRate = (int) d->getCurrentSampleRate();
+    currentBlockSize = d->getCurrentBufferSizeSamples();
+    status = d->getName() + " OK";
+  }
+  else
+  {
+    currentSampleRate = sampleRate;
+    currentBlockSize = bufferSize;
+    status = "dispositivo OK";
+  }
+
   return true;
 }
 
@@ -349,7 +410,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     if (v.transport.hasStreamFinished()) { freeVoice(v); continue; }
     if (v.busId == "bus.preview") continue;
 
-    const float gain = busGainLinear(v.busId);
+    const float gain = busGainLinear(v.busId) * v.voiceGain;
     const int outCh = juce::jmin(2, numOutputChannels);
 
     size_t busIndex = 0;

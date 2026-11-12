@@ -48,6 +48,8 @@ std::optional<PlayRequest> CueScheduler::go()
   req.label = cue->number + " — " + cue->name;
   req.mediaPath = cue->mediaPath;
   req.busId = cue->busSends.empty() ? "bus.pa" : cue->busSends.front().busId;
+  req.gainDb = cue->gainDb;
+  req.fadeSec = cue->fadeSec;
   req.generation = generation;
   lastWasPlay = true;
 

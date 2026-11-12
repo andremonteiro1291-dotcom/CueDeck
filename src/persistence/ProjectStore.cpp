@@ -22,28 +22,32 @@ Project ProjectStore::makeDemoProject()
   p.buses.push_back({ "bus.broadcast", "BROADCAST", "Broadcast", 0.0, false, false, "WASAPI default", "E6B45D" });
   p.buses.push_back({ "bus.preview", "PREVIEW", "Preview", -6.0, false, false, "Auscultadores", "A9B5C4" });
 
-  auto addCue = [&](const char* num, const char* name, double dur, double gain, double fade)
+  auto addCue = [&](const char* num, const char* name, const char* media,
+                    double dur, double gain, double fade, const char* bus = "bus.pa")
   {
     CueDefinition c;
     c.id = newId();
     c.number = num;
     c.name = name;
     c.type = "Audio";
-    c.mediaPath = "assets/demo/sine_440.wav";
+    c.mediaPath = media;
     c.durationSec = dur;
     c.gainDb = gain;
     c.fadeSec = fade;
     c.colourHex = "39BFD0";
-    c.busSends.push_back({ "bus.pa", gain });
+    c.busSends.push_back({ bus, gain });
     p.cues.push_back(c);
   };
 
-  addCue("01", "Ambiente sala", 45.0, 0.0, 1.0);
-  addCue("02", "Abertura musical", 120.0, -1.0, 2.0);
-  addCue("03", "Voz apresentação", 28.0, -3.0, 2.0);
-  addCue("04", "Cena 02 — Entrada", 60.0, 0.0, 0.5);
-  addCue("05", "Tema principal", 180.0, 0.0, 3.0);
-  addCue("06", "Saída de cena", 40.0, -2.0, 1.5);
+  // mediaPath distintos sob assets/demo/ (fixtures de Generate-DemoWavs.ps1).
+  addCue("01", "Ambiente sala", "assets/demo/ambiente_sala.wav", 8.0, -2.0, 1.0);
+  addCue("02", "Abertura musical", "assets/demo/abertura.wav", 6.0, -1.0, 2.0);
+  addCue("03", "Voz apresentação", "assets/demo/voz_apresentacao.wav", 4.0, -3.0, 0.5);
+  addCue("04", "Cena 02 — Entrada", "assets/demo/cena_entrada.wav", 5.0, 0.0, 0.5);
+  addCue("05", "Tema principal", "assets/demo/tema_principal.wav", 10.0, 0.0, 2.0);
+  addCue("06", "Saída de cena", "assets/demo/saida_cena.wav", 4.0, -2.0, 1.5);
+  addCue("07", "Click guia", "assets/demo/click_guia.wav", 0.08, -6.0, 0.0, "bus.click");
+  addCue("08", "Aplauso", "assets/demo/aplauso.wav", 3.5, -1.0, 0.3);
 
   p.routing.push_back({ "bus.pa", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
   p.routing.push_back({ "bus.palco", "dev.wasapi.default", "WASAPI default", { 0, 1 } });

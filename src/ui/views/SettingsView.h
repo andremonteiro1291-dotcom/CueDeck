@@ -24,6 +24,7 @@ public:
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
+  juce::String getSelectedDeviceName() const;
 
 private:
   enum class Section

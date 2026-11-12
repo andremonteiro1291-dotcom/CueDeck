@@ -8,6 +8,29 @@ constexpr std::uint8_t kSyncPattern[16] = {
   0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1
 };
 
+// Fixture: 2 bits em [30,31] — 0=24, 1=25, 2=30 (não é SMPTE binário; é honestamente CueDeck).
+int encodeRateCode(int frameRate) noexcept
+{
+  switch (frameRate)
+  {
+    case 24: return 0;
+    case 25: return 1;
+    case 30: return 2;
+    default: return -1;
+  }
+}
+
+int decodeRateCode(int code) noexcept
+{
+  switch (code)
+  {
+    case 0: return 24;
+    case 1: return 25;
+    case 2: return 30;
+    default: return -1;
+  }
+}
+
 void writeBits(std::vector<std::uint8_t>& bits, int value, int width)
 {
   for (int i = 0; i < width; ++i)
@@ -23,11 +46,30 @@ int readBits(const std::vector<std::uint8_t>& bits, int offset, int width)
 }
 }
 
+bool isSupportedFrameRate(int frameRate) noexcept
+{
+  return encodeRateCode(frameRate) >= 0;
+}
+
+int maxFrameIndex(int frameRate) noexcept
+{
+  switch (frameRate)
+  {
+    case 24: return 23;
+    case 25: return 24;
+    case 30: return 29;
+    default: return -1;
+  }
+}
+
 std::vector<std::uint8_t> encodeLtcFrame(const TimecodeFrame& tc)
 {
-  // Layout fixture M0: 64 bits de dados + 16 bits de sync (estilo LTC).
+  // Layout fixture: 64 bits de dados + 16 bits de sync (estilo LTC).
   std::vector<std::uint8_t> bits;
   bits.reserve(80);
+
+  const int rateCode = encodeRateCode(tc.frameRate);
+  const int safeRateCode = rateCode >= 0 ? rateCode : 1; // fallback interno 25 se inválido
 
   writeBits(bits, tc.frames % 10, 4);
   writeBits(bits, (tc.frames / 10) % 4, 2);
@@ -40,10 +82,8 @@ std::vector<std::uint8_t> encodeLtcFrame(const TimecodeFrame& tc)
   writeBits(bits, 0, 1);
   writeBits(bits, tc.hours % 10, 4);
   writeBits(bits, (tc.hours / 10) % 3, 2);
-  writeBits(bits, tc.frameRate == 25 ? 1 : 0, 1);
-  writeBits(bits, 0, 1);
+  writeBits(bits, safeRateCode, 2); // taxa 24/25/30
 
-  // Preenche até 64 bits de dados antes da sync word.
   while (bits.size() < 64)
     bits.push_back(0);
 
@@ -71,23 +111,44 @@ bool decodeLtcFrame(const std::vector<std::uint8_t>& bits, TimecodeFrame& out, s
     }
   }
 
+  const int rate = decodeRateCode(readBits(bits, 30, 2));
+  if (rate < 0)
+  {
+    error = "Taxa de frames LTC não suportada.";
+    return false;
+  }
+
   out.frames = readBits(bits, 0, 4) + 10 * readBits(bits, 4, 2);
   out.seconds = readBits(bits, 8, 4) + 10 * readBits(bits, 12, 3);
   out.minutes = readBits(bits, 16, 4) + 10 * readBits(bits, 20, 3);
   out.hours = readBits(bits, 24, 4) + 10 * readBits(bits, 28, 2);
-  out.frameRate = readBits(bits, 30, 1) ? 25 : 30;
+  out.frameRate = rate;
   return true;
 }
 
 bool ltcRoundTripOk(const TimecodeFrame& tc, std::string& error)
 {
+  if (! isSupportedFrameRate(tc.frameRate))
+  {
+    error = "Taxa de frames não suportada no fixture.";
+    return false;
+  }
+
+  const int maxF = maxFrameIndex(tc.frameRate);
+  if (tc.frames < 0 || tc.frames > maxF)
+  {
+    error = "Índice de frame fora do intervalo da taxa.";
+    return false;
+  }
+
   const auto bits = encodeLtcFrame(tc);
   TimecodeFrame decoded;
   if (! decodeLtcFrame(bits, decoded, error))
     return false;
 
   if (decoded.hours != tc.hours || decoded.minutes != tc.minutes
-      || decoded.seconds != tc.seconds || decoded.frames != tc.frames)
+      || decoded.seconds != tc.seconds || decoded.frames != tc.frames
+      || decoded.frameRate != tc.frameRate)
   {
     error = "Round-trip LTC divergente.";
     return false;

@@ -7,7 +7,8 @@ AppSession::~AppSession() { shutdown(); }
 
 void AppSession::initialise()
 {
-  demoWav = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo/sine_440.wav");
+  mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
+  demoWav = mediaRoot.getChildFile("sine_440.wav");
   demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
                   .getChildFile("cuedeck_demo_project.json");
 
@@ -16,9 +17,14 @@ void AppSession::initialise()
   projectStore.clearDirty();
   scheduler.setCues(project.cues);
   padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
+  editDocument = cuedeck::media::EditDocument::makeDemo();
+  mediaLibrary.scanDemoFolder(mediaRoot);
+
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
   commands.bind(scheduler, audioEngine, projectStore);
+  tcClock.setRunning(true);
+  statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
 
 void AppSession::shutdown()
@@ -26,9 +32,24 @@ void AppSession::shutdown()
   audioEngine.shutdown();
 }
 
+void AppSession::tick(double deltaSec)
+{
+  if (! tcClock.isRunning())
+    tcClock.setRunning(true);
+  tcClock.tick(deltaSec);
+}
+
+juce::File AppSession::resolveMedia(const juce::String& relativeOrAbsolute) const
+{
+  return cuedeck::media::MediaLibrary::resolvePath(relativeOrAbsolute);
+}
+
 bool AppSession::saveProject(juce::String& error)
 {
-  return projectStore.saveToFile(demoProject, error);
+  if (! projectStore.saveToFile(demoProject, error))
+    return false;
+  statusMessage = "Projecto guardado.";
+  return true;
 }
 
 bool AppSession::loadProject(juce::String& error)
@@ -39,21 +60,129 @@ bool AppSession::loadProject(juce::String& error)
   audioEngine.stopAllImmediate();
   scheduler.setCues(projectStore.getProject().cues);
   audioEngine.setBuses(projectStore.getProject().buses);
+  statusMessage = "Projecto reaberto (sem autoplay).";
   return true;
 }
 
 bool AppSession::playMediaRelative(const juce::String& relativePath,
                                    const juce::String& busId,
                                    const juce::String& voiceLabel,
-                                   juce::String& error)
+                                   juce::String& error,
+                                   double gainDb)
 {
   if (audioEngine.isPanicked())
     audioEngine.clearPanic();
 
-  auto path = juce::File(CUEDECK_SOURCE_DIR).getChildFile(relativePath);
+  auto path = resolveMedia(relativePath);
   if (! path.existsAsFile())
-    path = demoWav;
+  {
+    error = "Media em falta: " + relativePath;
+    statusMessage = error;
+    return false;
+  }
 
-  return audioEngine.playFile(path, busId, voiceLabel, error);
+  const bool ok = audioEngine.playFile(path, busId, voiceLabel, gainDb, error);
+  if (! ok)
+    statusMessage = error;
+  return ok;
+}
+
+bool AppSession::chooseAndImport(juce::String& relativeOut, juce::String& error)
+{
+  auto chooser = std::make_shared<juce::FileChooser>(
+    "Importar áudio",
+    juce::File(),
+    "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.ogg");
+
+  if (! chooser->browseForFileToOpen())
+  {
+    error = "Importação cancelada.";
+    return false;
+  }
+
+  const auto src = chooser->getResult();
+  const auto destDir = mediaRoot.getChildFile("imported");
+  if (! cuedeck::media::MediaImporter::importFile(src, destDir, relativeOut, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  statusMessage = "Importado: " + relativeOut;
+  return true;
+}
+
+bool AppSession::importAudioForSelectedCue(juce::String& error)
+{
+  auto* cue = scheduler.selectedCue();
+  if (cue == nullptr)
+  {
+    error = "Nenhuma cue seleccionada.";
+    return false;
+  }
+
+  juce::String relative;
+  if (! chooseAndImport(relative, error))
+    return false;
+
+  for (auto& c : projectStore.getProjectMutable().cues)
+  {
+    if (c.id == cue->id)
+    {
+      c.mediaPath = relative;
+      projectStore.markDirty();
+      scheduler.setCues(projectStore.getProject().cues);
+      scheduler.selectById(c.id);
+      return true;
+    }
+  }
+
+  error = "Cue não encontrada no projecto.";
+  return false;
+}
+
+bool AppSession::importAudioForPad(int padNumber, juce::String& error)
+{
+  juce::String relative;
+  if (! chooseAndImport(relative, error))
+    return false;
+
+  auto pads = padBank.getPads();
+  bool found = false;
+  for (auto& p : pads)
+  {
+    if (p.number == padNumber)
+    {
+      p.mediaPath = relative;
+      found = true;
+      break;
+    }
+  }
+  if (! found)
+  {
+    error = "Pad inválido.";
+    return false;
+  }
+  padBank.setPads(std::move(pads));
+  return true;
+}
+
+bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
+                                    const juce::String& deviceName, juce::String& error)
+{
+  if (! audioEngine.applyDeviceSetup(sampleRate, bufferSize, deviceName, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+
+  projectStore.getProjectMutable().sampleRate = sampleRate;
+  projectStore.getProjectMutable().bufferSize = bufferSize;
+  projectStore.markDirty();
+  audioEngine.setBuses(projectStore.getProject().buses);
+  statusMessage = "Áudio aplicado: " + juce::String(sampleRate) + " Hz, buffer "
+                  + juce::String(bufferSize);
+  return true;
 }
 }

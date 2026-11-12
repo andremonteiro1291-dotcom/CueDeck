@@ -50,6 +50,15 @@ public:
                 const juce::String& busId,
                 const juce::String& label,
                 juce::String& error);
+  bool playFile(const juce::File& file,
+                const juce::String& busId,
+                const juce::String& label,
+                double gainDb,
+                juce::String& error);
+  bool applyDeviceSetup(int sampleRate,
+                        int bufferSize,
+                        const juce::String& preferredDeviceName,
+                        juce::String& error);
   void stopAllWithFade(int fadeMs);
   void stopAllImmediate();
   void pauseAll();
@@ -80,6 +89,7 @@ private:
     double lengthSec = 0.0;
     bool inUse = false;
     bool paused = false;
+    float voiceGain = 1.0f; // ganho linear da cue (gainDb)
     float fadeGain = 1.0f;
     float fadeStep = 0.0f;
     bool stopping = false;

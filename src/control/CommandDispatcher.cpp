@@ -1,5 +1,7 @@
 #include "control/CommandDispatcher.h"
 
+#include <cmath>
+
 namespace cuedeck::control
 {
 void CommandDispatcher::bind(cuedeck::cues::CueScheduler& s,
@@ -34,9 +36,21 @@ void CommandDispatcher::dispatch(Command command)
           break;
 
         lastGeneration = req->generation;
+        lastStopFadeSec = req->fadeSec;
+
         const auto path = juce::File(CUEDECK_SOURCE_DIR).getChildFile(req->mediaPath);
+        if (! path.existsAsFile())
+        {
+          lastError = "Ficheiro em falta: " + path.getFullPathName();
+          break;
+        }
+
         juce::String error;
-        engine->playFile(path, req->busId, req->label.isNotEmpty() ? req->label : req->cueId, error);
+        const auto& label = req->label.isNotEmpty() ? req->label : req->cueId;
+        if (! engine->playFile(path, req->busId, label, req->gainDb, error))
+          lastError = error.isNotEmpty() ? error : juce::String("Falha ao reproduzir o ficheiro.");
+        else
+          lastError.clear();
       }
       break;
     }
@@ -44,8 +58,13 @@ void CommandDispatcher::dispatch(Command command)
       engine->pauseAll();
       break;
     case Command::StopAll:
-      engine->stopAllWithFade(100);
+    {
+      const int fadeMs = lastStopFadeSec > 0.0
+                           ? juce::jmax(1, (int) std::lround(lastStopFadeSec * 1000.0))
+                           : 100;
+      engine->stopAllWithFade(fadeMs);
       break;
+    }
     case Command::Panic:
       scheduler->invalidateGenerations();
       engine->panic();

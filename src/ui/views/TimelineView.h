@@ -2,11 +2,11 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <vector>
+#include "media/EditDocument.h"
 
 namespace cuedeck::ui
 {
-/** Timeline multi-pista simplificada com clips coloridos e playhead. */
+/** Timeline multi-pista alimentada por EditDocument (edição não destrutiva). */
 class TimelineView final : public juce::Component
 {
 public:
@@ -15,34 +15,20 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  void mouseDown(const juce::MouseEvent& e) override;
 
   /** Actualiza a posição do playhead (segundos desde o início). */
   void refresh(double timeSec);
 
   double getPlayheadSec() const noexcept { return playheadSec; }
+  const cuedeck::media::EditDocument& getDocument() const noexcept { return document; }
 
 private:
-  struct ClipBlock
-  {
-    juce::String name;
-    double startSec { 0.0 };
-    double durationSec { 1.0 };
-    bool crossfadeWithNext { false };
-  };
-
-  struct Track
-  {
-    juce::String name;
-    juce::String routeLabel;
-    juce::Colour accent;
-    bool muted { false };
-    float level { 0.75f };
-    std::vector<ClipBlock> clips;
-  };
-
-  std::vector<Track> tracks;
+  cuedeck::media::EditDocument document;
   double playheadSec { 0.0 };
-  double visibleDurationSec { 150.0 };
+  double visibleDurationSec { 60.0 };
+  juce::String selectedClipId;
+  int selectedTool { 0 };
 
   juce::Rectangle<int> toolsBounds;
   juce::Rectangle<int> rulerBounds;
@@ -50,14 +36,21 @@ private:
   juce::Rectangle<int> editorBounds;
   int headerWidth { 168 };
 
-  void buildDemoTracks();
+  void loadFromDocument();
   float timeToX(double sec, juce::Rectangle<int> lane) const;
+  juce::String formatTimecode(double sec) const;
+  const cuedeck::media::ClipRegion* selectedClip() const noexcept;
+
   void paintTools(juce::Graphics& g) const;
   void paintRuler(juce::Graphics& g) const;
   void paintTracks(juce::Graphics& g) const;
   void paintEditor(juce::Graphics& g) const;
   void paintWaveformStub(juce::Graphics& g, juce::Rectangle<float> area,
                          juce::Colour colour) const;
+  void paintFadeHints(juce::Graphics& g, juce::Rectangle<float> clipR,
+                      const cuedeck::media::ClipRegion& clip,
+                      juce::Colour accent) const;
+
   static juce::Font segoe(float height, int style = juce::Font::plain);
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TimelineView)

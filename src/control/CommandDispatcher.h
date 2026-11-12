@@ -26,11 +26,14 @@ public:
   void selectCue(const juce::String& cueId);
 
   std::uint64_t lastPlayGeneration() const noexcept { return lastGeneration; }
+  juce::String getLastError() const { return lastError; }
 
 private:
   cuedeck::cues::CueScheduler* scheduler = nullptr;
   cuedeck::audio::AudioEngine* engine = nullptr;
   cuedeck::persistence::ProjectStore* store = nullptr;
   std::uint64_t lastGeneration = 0;
+  double lastStopFadeSec = 0.0;
+  juce::String lastError;
 };
 }

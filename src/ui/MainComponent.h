@@ -38,6 +38,7 @@ private:
   void onSave();
   void onLoad();
   void onOpenPlugin();
+  void onImportCueMedia();
 
   cuedeck::app::AppSession session;
 
@@ -55,14 +56,13 @@ private:
 
   juce::TextButton saveButton { "Guardar" };
   juce::TextButton loadButton { "Reabrir" };
+  juce::TextButton importButton { "Importar áudio" };
   juce::TextButton pluginButton { "Editor plugin" };
+  juce::Label statusBar;
 
   juce::Component* activeCentre { nullptr };
   double timelineClockSec { 0.0 };
-  double displayTimecodeSec { 3720.0 + 18.12 }; // 01:02:18:xx visual
   int lastHighlightedPad { -1 };
-
-  static juce::String formatTimecode(double seconds, int fps = 25);
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

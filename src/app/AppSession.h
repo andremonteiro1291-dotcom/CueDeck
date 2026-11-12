@@ -3,8 +3,13 @@
 #include "app/AppView.h"
 #include "audio/AudioEngine.h"
 #include "control/CommandDispatcher.h"
+#include "control/MidiCommandRouter.h"
+#include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
 #include "cues/PadBank.h"
+#include "media/EditDocument.h"
+#include "media/MediaImporter.h"
+#include "media/MediaLibrary.h"
 #include "persistence/ProjectStore.h"
 #include "plugins/PluginHostController.h"
 
@@ -27,30 +32,50 @@ public:
   cuedeck::cues::PadBank& pads() noexcept { return padBank; }
   cuedeck::control::CommandDispatcher& dispatcher() noexcept { return commands; }
   cuedeck::plugins::PluginHostController& plugins() noexcept { return pluginHost; }
+  cuedeck::media::MediaLibrary& library() noexcept { return mediaLibrary; }
+  cuedeck::media::EditDocument& edit() noexcept { return editDocument; }
+  cuedeck::control::TimecodeClock& timecode() noexcept { return tcClock; }
+  cuedeck::control::MidiCommandRouter& midi() noexcept { return midiRouter; }
 
   AppView currentView() const noexcept { return view; }
   void setView(AppView v) noexcept { view = v; }
 
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
+  juce::String lastStatus() const { return statusMessage; }
 
   bool saveProject(juce::String& error);
   bool loadProject(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
-                         juce::String& error);
+                         juce::String& error,
+                         double gainDb = 0.0);
+  bool importAudioForSelectedCue(juce::String& error);
+  bool importAudioForPad(int padNumber, juce::String& error);
+  bool applyAudioSettings(int sampleRate, int bufferSize,
+                          const juce::String& deviceName, juce::String& error);
+  void tick(double deltaSec);
 
 private:
+  juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
+  bool chooseAndImport(juce::String& relativeOut, juce::String& error);
+
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::audio::AudioEngine audioEngine;
   cuedeck::cues::CueScheduler scheduler;
   cuedeck::cues::PadBank padBank;
   cuedeck::control::CommandDispatcher commands;
   cuedeck::plugins::PluginHostController pluginHost;
+  cuedeck::media::MediaLibrary mediaLibrary;
+  cuedeck::media::EditDocument editDocument;
+  cuedeck::control::TimecodeClock tcClock;
+  cuedeck::control::MidiCommandRouter midiRouter;
 
   AppView view { AppView::Cues };
   juce::File demoWav;
   juce::File demoProject;
+  juce::File mediaRoot;
+  juce::String statusMessage;
 };
 }
