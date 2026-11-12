@@ -40,7 +40,27 @@ bool cueRunsWithoutMedia(const juce::String& type)
       || type.equalsIgnoreCase("Marker")
       || type.equalsIgnoreCase("Note")
       || type.equalsIgnoreCase("Marker/Note")
-      || type.equalsIgnoreCase("MidiSend");
+      || type.equalsIgnoreCase("MidiSend")
+      || type.equalsIgnoreCase("Timecode");
+}
+
+std::optional<cuedeck::sync::TimecodeFrame> parseTimecodePath(const juce::String& path, int defaultRate)
+{
+  // HH:MM:SS:FF ou HH:MM:SS;FF
+  auto parts = juce::StringArray::fromTokens(path, ":;", "");
+  parts.removeEmptyStrings();
+  if (parts.size() < 4)
+    return std::nullopt;
+  cuedeck::sync::TimecodeFrame f;
+  f.hours = parts[0].getIntValue();
+  f.minutes = parts[1].getIntValue();
+  f.seconds = parts[2].getIntValue();
+  f.frames = parts[3].getIntValue();
+  f.frameRate = defaultRate > 0 ? defaultRate : 25;
+  if (f.hours < 0 || f.minutes < 0 || f.minutes > 59 || f.seconds < 0 || f.seconds > 59
+      || f.frames < 0)
+    return std::nullopt;
+  return f;
 }
 
 enum class TransportCue
@@ -327,6 +347,23 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       else
       {
         lastError = cuedeck::u8s(u8"MidiSend: mediaPath inválido (ex. note/36/1/100 ou cc/16/1/127).");
+      }
+      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
+        fireStandbyCue(autoContinueDepth + 1);
+      return;
+    }
+
+    if (cueType.equalsIgnoreCase("Timecode"))
+    {
+      if (auto frame = parseTimecodePath(mediaPath, 25))
+      {
+        if (onTimecodeCue)
+          onTimecodeCue(*frame);
+        lastError.clear();
+      }
+      else
+      {
+        lastError = cuedeck::u8s(u8"Timecode: mediaPath inválido (ex. 01:00:00:00).");
       }
       if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
         fireStandbyCue(autoContinueDepth + 1);

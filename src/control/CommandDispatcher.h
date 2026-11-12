@@ -3,6 +3,7 @@
 #include "audio/AudioEngine.h"
 #include "cues/CueScheduler.h"
 #include "persistence/ProjectStore.h"
+#include "sync/LtcRoundTrip.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -32,6 +33,8 @@ public:
 
   /** Emite MIDI Send de cue (Note/CC). Opcional. */
   std::function<void(const juce::MidiMessage&)> onMidiSendMessage;
+  /** Cue Timecode: posiciona o TC interno (mediaPath HH:MM:SS:FF). */
+  std::function<void(const cuedeck::sync::TimecodeFrame&)> onTimecodeCue;
 
   void dispatch(Command command);
   void selectCue(const juce::String& cueId);

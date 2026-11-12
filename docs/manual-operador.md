@@ -40,6 +40,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
 - **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético. Não cobre Lighting nem cues numeradas.
+- Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware).
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 
 ## Sincronização
@@ -71,4 +72,5 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## Licença
 
 AGPLv3 — ver `LICENSE` e `docs/licenses.md` no pacote portátil.
+
 

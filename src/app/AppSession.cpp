@@ -46,6 +46,14 @@ void AppSession::initialise()
     midiOutput->sendMessageNow(msg);
     statusMessage = cuedeck::u8s(u8"MidiSend emitido.");
   };
+  commands.onTimecodeCue = [this](const cuedeck::sync::TimecodeFrame& frame)
+  {
+    tcClock.setFromLtcFrame(frame);
+    // Cue Timecode posiciona o TC interno; não é lock de hardware.
+    tcClock.clearLock();
+    statusMessage = cuedeck::u8s(u8"Timecode posicionado: ")
+                    + juce::String(tcClock.getDisplayString());
+  };
   if (project.midiBindings.empty())
   {
     midiRouter.applyDefaultBindings();
