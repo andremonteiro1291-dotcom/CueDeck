@@ -1261,6 +1261,17 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     onLoad();
     return true;
   }
+  if (key == juce::KeyPress('e', juce::ModifierKeys::ctrlModifier, 0)
+      && ! key.getModifiers().isShiftDown())
+  {
+    juce::File out;
+    juce::String error;
+    if (! session.exportCueSheet(out, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    return true;
+  }
   if (juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 's'
       && session.currentView() == cuedeck::app::AppView::Timeline
       && ! key.getModifiers().isAnyModifierKeyDown())
