@@ -472,6 +472,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onRenumberCues();
     return true;
   }
+  if (key == juce::KeyPress('g', juce::ModifierKeys::ctrlModifier, 0) && onInsertGroupCue)
+  {
+    onInsertGroupCue();
+    return true;
+  }
   return false;
 }
 

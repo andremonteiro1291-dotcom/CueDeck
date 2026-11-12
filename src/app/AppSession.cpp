@@ -714,6 +714,22 @@ bool AppSession::renumberCuesSequential(juce::String& error)
   return true;
 }
 
+juce::String AppSession::insertGroupCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertGroupCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Grupo Parallel vazio criado (adicionar filhos no inspector).");
+  error.clear();
+  return id;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

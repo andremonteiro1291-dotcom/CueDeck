@@ -187,6 +187,9 @@ public:
   /** Renumeração sequencial 01…N pela ordem actual da lista. */
   void renumberCuesSequential();
 
+  /** Insere Group vazio (Parallel). Devolve o novo id. */
+  juce::String insertGroupCue(int afterIndex);
+
 private:
   Project project;
   bool dirty = false;

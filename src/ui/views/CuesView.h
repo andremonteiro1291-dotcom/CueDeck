@@ -53,6 +53,8 @@ public:
   std::function<void(int row)> onCycleTransition;
   /** Ctrl+R: renumerar 01…N. */
   std::function<void()> onRenumberCues;
+  /** Ctrl+G: novo Group Parallel. */
+  std::function<void()> onInsertGroupCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

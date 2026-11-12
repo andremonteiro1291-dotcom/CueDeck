@@ -116,6 +116,8 @@ public:
   bool cycleCueTransition(const juce::String& cueId, juce::String& error);
   /** Renumeração 01…N. Bloqueado em Espetáculo. */
   bool renumberCuesSequential(juce::String& error);
+  /** Insere Group Parallel vazio. Bloqueado em Espetáculo. */
+  juce::String insertGroupCue(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
