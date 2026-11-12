@@ -370,6 +370,13 @@ bool ProjectStore::cycleCueTransition(const juce::String& cueId)
   return false;
 }
 
+void ProjectStore::renumberCuesSequential()
+{
+  for (int i = 0; i < (int) project.cues.size(); ++i)
+    project.cues[(size_t) i].number = juce::String(i + 1).paddedLeft('0', 2);
+  dirty = true;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

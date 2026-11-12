@@ -114,6 +114,8 @@ public:
   juce::String insertMarkerCue(juce::String& error);
   /** Cicla transição da cue. Bloqueado em Espetáculo. */
   bool cycleCueTransition(const juce::String& cueId, juce::String& error);
+  /** Renumeração 01…N. Bloqueado em Espetáculo. */
+  bool renumberCuesSequential(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

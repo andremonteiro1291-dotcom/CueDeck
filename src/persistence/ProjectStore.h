@@ -184,6 +184,9 @@ public:
   /** Cicla Manual → AutoContinue → AutoFollow → Manual. */
   bool cycleCueTransition(const juce::String& cueId);
 
+  /** Renumeração sequencial 01…N pela ordem actual da lista. */
+  void renumberCuesSequential();
+
 private:
   Project project;
   bool dirty = false;

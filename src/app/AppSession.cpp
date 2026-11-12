@@ -685,6 +685,27 @@ bool AppSession::cycleCueTransition(const juce::String& cueId, juce::String& err
   return true;
 }
 
+bool AppSession::renumberCuesSequential(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se renumeram cues.");
+    statusMessage = error;
+    return false;
+  }
+  const auto selectedId = scheduler.selectedCue() != nullptr ? scheduler.selectedCue()->id : juce::String();
+  const auto standbyId = scheduler.standbyCue() != nullptr ? scheduler.standbyCue()->id : juce::String();
+  projectStore.renumberCuesSequential();
+  scheduler.setCues(projectStore.getProject().cues);
+  if (selectedId.isNotEmpty())
+    scheduler.selectById(selectedId);
+  if (standbyId.isNotEmpty())
+    scheduler.armStandbyById(standbyId);
+  statusMessage = cuedeck::u8s(u8"Cues renumeradas 01…N pela ordem da lista.");
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

@@ -467,6 +467,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onCycleTransition(selectedIndex);
     return true;
   }
+  if (key == juce::KeyPress('r', juce::ModifierKeys::ctrlModifier, 0) && onRenumberCues)
+  {
+    onRenumberCues();
+    return true;
+  }
   return false;
 }
 
