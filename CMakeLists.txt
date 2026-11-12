@@ -657,6 +657,37 @@ if(CUEDECK_BUILD_TESTS)
   add_test(NAME offline_render COMMAND cuedeck_audio_offline_test)
 
   add_test(NAME app_smoke COMMAND $<TARGET_FILE:CueDeck> --smoke)
+  juce_add_console_app(cuedeck_output_routing_test PRODUCT_NAME "cuedeck_output_routing_test")
+  target_sources(cuedeck_output_routing_test PRIVATE
+    tests/audio/output_routing_test.cpp
+    tests/ui/cue_interaction_test.cpp
+    src/ui/views/CuesView.cpp
+    src/ui/views/CueInspector.cpp
+    src/audio/AudioEngine.cpp
+    src/audio/AsrcOccupancyController.cpp
+    src/audio/AsrcLinearResampler.cpp
+    src/audio/MasterRecorder.cpp
+    src/audio/OfflineRenderer.cpp
+    src/control/CommandDispatcher.cpp
+    src/cues/CueScheduler.cpp
+    src/persistence/ProjectStore.cpp
+    src/media/MediaLibrary.cpp
+    src/media/PathSafety.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
+    src/sync/LtcRoundTrip.cpp
+  )
+  target_include_directories(cuedeck_output_routing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_output_routing_test PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ASIO=0
+    CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
+  )
+  target_link_libraries(cuedeck_output_routing_test PRIVATE juce::juce_audio_utils juce::juce_gui_extra)
+  add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
+  add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)
+  if(MSVC)
+    target_compile_options(cuedeck_output_routing_test PRIVATE /utf-8)
+  endif()
   set_tests_properties(app_smoke PROPERTIES TIMEOUT 180)
 
   # scheduler_test links JUCE String via ProjectStore — use console app instead if link fails

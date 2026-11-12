@@ -1,5 +1,22 @@
 # REQUIREMENTS_TRACEABILITY — CueDeck
 
+**Revisão UX:** lista uniforme, preparação GO explícita, seleção persistente por ID, inspetor com separadores e confirmação síncrona de texto. Evidência: `cue_interaction`, `scheduler_standby` e captura inspecionada em `build/ui-preview/cues-workspace.png`. Build Release e 37/37 CTests aprovados; janela completa por validar interativamente. LTC/MTC mantêm-se suspensos.
+
+## Atualização Codex — 2026-11-12
+
+| Requisito | Evidência | Estado atual |
+| --- | --- | --- |
+| Suspender LTC/MTC até novo pedido | AppSession ignora MTC e não avança TC; dispatcher bloqueia Timecode; UI desativada; output_routing verifica bloqueio | suspenso por decisão do utilizador; algoritmos anteriores preservados |
+| Biblioteca com importação e criação de cues | CueLibraryPanel + AppSession; importação múltipla/arrastar/atribuir/criar | implementado; interação visual por validar |
+| Botões de criação, nome, duplicação e transporte por cue | CuesView + MainComponent; output_routing cobre pausa/repetição/paragem individual e nomes iguais | implementado; interação visual por validar |
+| Painéis configuráveis e reprodução atual separada da standby | divisórias + preferências locais; NowPlayingPanel com scroll e snapshots por ID | implementado; interação visual por validar |
+| Saídas configuráveis e múltiplos envios reais | AudioEngine, RoutingView, CueInspector; output_routing e project_roundtrip | software validado; hardware pendente; secundário estéreo |
+| Preservar media local ao testar | offline_render usa TemporaryFile | validado; SHA-256 do WAV local inalterado |
+
+Validação: build Release MSVC e 36/36 CTests aprovados. A tabela histórica abaixo não autoriza retomar LTC/MTC.
+
+## Registo anterior
+
 Mapa requisito → módulo → teste → estado → evidência. Actualizado na sessão overnight de 2026-11-12. Estados: `feito`, `parcial`, `pendente`. Nenhum requisito obrigatório fica só num TODO sem linha aqui.
 
 | Requisito (prompt) | Módulo | Teste / evidência | Estado |
