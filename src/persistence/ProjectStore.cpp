@@ -89,6 +89,28 @@ Project ProjectStore::makeDemoProject()
     c.busSends.push_back({ "bus.pa", -6.0 });
     p.cues.push_back(c);
   }
+  {
+    CueDefinition c;
+    c.id = newId();
+    c.number = "11";
+    c.name = "MidiSend GO echo";
+    c.type = "MidiSend";
+    c.mediaPath = "note/36/1/100";
+    c.durationSec = 0.0;
+    c.colourHex = "54C78A";
+    p.cues.push_back(c);
+  }
+  {
+    CueDefinition c;
+    c.id = newId();
+    c.number = "12";
+    c.name = "Timecode 01:00:00:00";
+    c.type = "Timecode";
+    c.mediaPath = "01:00:00:00";
+    c.durationSec = 0.0;
+    c.colourHex = "39BFD0";
+    p.cues.push_back(c);
+  }
   return p;
 }
 
