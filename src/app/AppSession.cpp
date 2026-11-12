@@ -1015,6 +1015,24 @@ bool AppSession::removeLastSnapshot(juce::String& error)
   return true;
 }
 
+bool AppSession::pruneOrphanChildren(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se limpam grupos.");
+    statusMessage = error;
+    return false;
+  }
+  const int n = projectStore.pruneOrphanChildren();
+  scheduler.setCues(projectStore.getProject().cues);
+  statusMessage = n == 0
+                    ? cuedeck::u8s(u8"Sem filhos órfãos para limpar.")
+                    : (cuedeck::u8s(u8"Removidas ") + juce::String(n)
+                       + cuedeck::u8s(u8" referência(s) órfã(s) em Group/Playlist."));
+  error.clear();
+  return true;
+}
+
 bool AppSession::relinkMissingMedia(juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)

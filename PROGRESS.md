@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `3f2440a` — remover último snapshot; MMC; limitações; atalhos Snapshot/Fade; cue Nº.
+**HEAD:** `a actualizar` — MidiSend/Timecode shortcuts; preflight orphan; remove snapshot; MMC; limitações.
 
 Build Release + **32/32** CTest. Pacote portátil inclui `limitacoes.md`. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot capture/remove · MSC Q_number/Q_list · MMC STOP/PLAY/PAUSE · Fade · LTC fixture · Espetáculo mute/solo sync · Ctrl+Shift+X/S/F · reorder membros · edit Nº · preflight duplicate-number · docs/limitacoes.md
+Snapshot capture/remove · MSC Q_number/Q_list · MMC · Fade · MidiSend/Timecode insert · LTC fixture · Espetáculo mute/solo · Ctrl+Shift+X/S/F/M/C · reorder membros · edit Nº · preflight duplicate-number + orphan-child · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 

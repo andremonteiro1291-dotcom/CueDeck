@@ -241,6 +241,27 @@ juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const
   return project.snapshots.back().id;
 }
 
+int ProjectStore::pruneOrphanChildren()
+{
+  juce::StringArray ids;
+  for (const auto& cue : project.cues)
+    ids.add(cue.id);
+
+  int removed = 0;
+  for (auto& cue : project.cues)
+  {
+    const auto before = cue.childCueIds.size();
+    cue.childCueIds.erase(std::remove_if(cue.childCueIds.begin(), cue.childCueIds.end(),
+                                         [&](const juce::String& childId)
+                                         { return ! ids.contains(childId); }),
+                          cue.childCueIds.end());
+    removed += (int) (before - cue.childCueIds.size());
+  }
+  if (removed > 0)
+    dirty = true;
+  return removed;
+}
+
 bool ProjectStore::removeSnapshot(const juce::String& snapshotId)
 {
   if (snapshotId.isEmpty())

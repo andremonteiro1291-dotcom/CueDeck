@@ -104,6 +104,8 @@ public:
   juce::String captureBusGainsSnapshot(const juce::String& name);
   /** Remove o último snapshot do projecto. Bloqueado em Espetáculo. */
   bool removeLastSnapshot(juce::String& error);
+  /** Limpa childCueIds órfãos. Bloqueado em Espetáculo. */
+  bool pruneOrphanChildren(juce::String& error);
   /** Apaga cue por id. Bloqueado em Espetáculo. Sem autoplay. */
   bool removeCue(const juce::String& cueId, juce::String& error);
   /** Duplica cue. Bloqueado em Espetáculo. Sem autoplay. */

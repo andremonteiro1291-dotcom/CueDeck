@@ -170,6 +170,9 @@ public:
   /** Remove snapshot por id. Cue Snapshot que apontava para ele fica com mediaPath vazio. */
   bool removeSnapshot(const juce::String& snapshotId);
 
+  /** Remove childCueIds que já não existem. Devolve quantas referências foram limpas. */
+  int pruneOrphanChildren();
+
   /** Remove a cue e limpa referências em childCueIds. Devolve false se id em falta. */
   bool removeCue(const juce::String& cueId);
 

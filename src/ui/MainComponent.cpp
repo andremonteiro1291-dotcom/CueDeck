@@ -773,6 +773,18 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onPruneOrphanChildren = [this]
+  {
+    juce::String error;
+    if (! session.pruneOrphanChildren(error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
