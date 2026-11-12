@@ -44,7 +44,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - **MSC Sound**: SysEx GO/STOP/RESUME; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara (sintético; sem certificação de hardware).
-- Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders ao vivo e transporte continuam.
+- Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders ao vivo e transporte continuam. Ao sair de Espetáculo, os gains vivos dos buses são gravados no projecto.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).
 - **Duplicar cue**: Ctrl+D na lista (bloqueado em Espetáculo).
 - **Nova cue Áudio**: Ctrl+N (vazia; atribuir media depois; bloqueado em Espetáculo).

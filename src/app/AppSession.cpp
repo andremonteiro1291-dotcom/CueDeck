@@ -433,6 +433,14 @@ void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMes
 
 void AppSession::setMode(SessionMode next) noexcept
 {
+  // Ao sair de Espetáculo, grava os gains vivos dos faders no projecto.
+  if (sessionMode == SessionMode::Espetaculo && next != SessionMode::Espetaculo)
+  {
+    for (auto& bus : projectStore.getProjectMutable().buses)
+      bus.gainDb = audioEngine.getBusGainDb(bus.id);
+    projectStore.markDirty();
+    statusMessage = cuedeck::u8s(u8"Saída de Espetáculo: gains de bus gravados no projecto.");
+  }
   sessionMode = next;
   // Só Espetáculo impede suspensão; Preparação/Ensaio libertam o SO.
   sleepGuard.setShowActive(next == SessionMode::Espetaculo);
