@@ -289,7 +289,10 @@ bool AudioEngine::playFile(const juce::File& file,
   const int idx = findFreeVoice();
   if (idx < 0)
   {
-    error = "Polifonia esgotada (" + juce::String(kMaxVoices) + " vozes).";
+    // Sem voz livre a cue não arranca. Nenhuma voz em curso é substituída.
+    error = cuedeck::u8s(u8"Polifonia esgotada (")
+            + juce::String(kMaxVoices)
+            + cuedeck::u8s(u8" vozes): não há voz livre. A cue não arranca e nenhuma voz em curso é substituída.");
     return false;
   }
 
@@ -720,7 +723,7 @@ int AudioEngine::findFreeVoice() const
 {
   for (int i = 0; i < kMaxVoices; ++i)
     if (! voices[(size_t) i].inUse) return i;
-  return -1;
+  return -1; // pool esgotado: o chamador recusa, não rouba
 }
 
 float AudioEngine::busGainLinear(const juce::String& busId) const

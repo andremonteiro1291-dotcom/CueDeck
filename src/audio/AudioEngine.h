@@ -16,6 +16,15 @@
 
 namespace cuedeck::audio
 {
+// Pool fixo, criado com o motor, antes do callback. O valor de omissão é 16.
+// Subir este número (a pesquisa aponta 128) exige um perfil medido do tempo
+// máximo do callback, no PC e no driver nomeados. Sem esse perfil, 128 vozes
+// não estão demonstradas. -DCUEDECK_MAX_VOICES altera o tecto na compilação;
+// o valor de omissão permanece 16.
+#ifndef CUEDECK_MAX_VOICES
+ #define CUEDECK_MAX_VOICES 16
+#endif
+
 struct VoiceSnapshot
 {
   juce::String label;
@@ -49,7 +58,10 @@ class AudioEngine final : private juce::AudioIODeviceCallback,
                           private juce::AsyncUpdater
 {
 public:
-  static constexpr int kMaxVoices = 16;
+  // Tecto de polifonia. Não cresce no callback e não rouba uma voz em curso.
+  static constexpr int kMaxVoices = CUEDECK_MAX_VOICES;
+  static_assert(kMaxVoices >= 1 && kMaxVoices <= 128,
+                "CUEDECK_MAX_VOICES tem de ficar entre 1 e 128");
 
   AudioEngine();
   ~AudioEngine() override;
