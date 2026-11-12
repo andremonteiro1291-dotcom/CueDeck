@@ -41,7 +41,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
 | Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders/mute/solo ao vivo sem dirty; sync gains/mute/solo à saída) |
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
-| Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+A/X/G/S/F/M/C, Alt+↑↓, Ctrl+F filtro | feito (bloqueados em Espetáculo via AppSession) |
+| Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+A/X/G/S/F/M/C, Alt+↑↓, Ctrl+F filtro, Ctrl+J standby | feito (bloqueados em Espetáculo via AppSession) |
 | Filtro da lista de cues | `CuesView` TextEditor + `visibleRows` | Ctrl+F / Esc; standby/GO usam índice real | feito |
 | Folha de cues TSV | `AppSession::exportCueSheet` | Definições → Geral; Documentos/CueDeck + clipboard | feito |
 | Renumeração após reordenar | `ProjectStore::renumberCuesSequential` | Ctrl+R | feito (altera Q_number MSC) |
@@ -57,7 +57,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Recall de snapshots | `ProjectStore.snapshots` + `onSnapshotRecall` | `project_roundtrip`, `snapshot_recall` | parcial (só gains de bus; sem plugins) |
 | Captura de snapshot | `ProjectStore::captureBusGainsSnapshot` + Definições | `snapshot_recall` | parcial (só gains; bloqueado em Espetáculo) |
 | Remover snapshot | `removeLastSnapshot` + Definições | UI; limpa mediaPath de cues Snapshot | feito |
-| Preflight números/grupos/paths | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child`, `midisend.invalid`, `timecode.invalid`, `media.empty-path`, `wait.zero-duration`, `secondary.clocks-independent` | feito |
+| Preflight números/grupos/paths | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child`, `midisend.invalid`, `timecode.invalid`, `media.empty-path`, `wait.zero-duration`, `fade.missing-bus`, `secondary.clocks-independent` | feito |
+| Entrada em Espetáculo | `MainComponent` onModeChanged | resumo preflight na status bar; autosave off | feito |
 | Guardar como / Reabrir ficheiro | `MainComponent` FileChooser + `saveProjectToFile` | UI; bloqueado em Espetáculo | feito |
 | Projecto vazio / demo / nome | `makeBlankProject` + Definições | UI Geral | feito |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |

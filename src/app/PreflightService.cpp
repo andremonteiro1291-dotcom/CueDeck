@@ -403,18 +403,38 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   int zeroWait = 0;
+  int badFade = 0;
   for (const auto& cue : project.cues)
   {
-    if (! cue.type.trim().equalsIgnoreCase("Wait"))
-      continue;
-    if (cue.durationSec <= 0.0)
+    const auto type = cue.type.trim();
+    if (type.equalsIgnoreCase("Wait") && cue.durationSec <= 0.0)
       ++zeroWait;
+    if (type.equalsIgnoreCase("Fade"))
+    {
+      bool hasBus = false;
+      for (const auto& send : cue.busSends)
+      {
+        if (send.busId.trim().isNotEmpty())
+        {
+          hasBus = true;
+          break;
+        }
+      }
+      if (! hasBus)
+        ++badFade;
+    }
   }
   if (zeroWait > 0)
   {
     addItem(items, PreflightSeverity::Warn, "wait.zero-duration",
             cuedeck::u8s(u8"Há ") + juce::String(zeroWait)
               + cuedeck::u8s(u8" cue(s) Wait com duração ≤ 0. O autofollow pode avançar imediatamente."));
+  }
+  if (badFade > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "fade.missing-bus",
+            cuedeck::u8s(u8"Há ") + juce::String(badFade)
+              + cuedeck::u8s(u8" cue(s) Fade sem busSends/busId. O GO avança sem rampa."));
   }
 
   return items;
