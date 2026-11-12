@@ -40,7 +40,13 @@ bool omitsEmptyMediaWarning(const cuedeck::persistence::CueDefinition& cue)
       || key.equalsIgnoreCase("Fade")
       || key.equalsIgnoreCase("Stop")
       || key.equalsIgnoreCase("Pause")
-      || key.equalsIgnoreCase("Resume");
+      || key.equalsIgnoreCase("Resume")
+      || key.equalsIgnoreCase("Snapshot")
+      || key.equalsIgnoreCase("Recall")
+      || key.equalsIgnoreCase("SnapshotRecall")
+      || key.equalsIgnoreCase("MidiSend")
+      || key.equalsIgnoreCase("Timecode")
+      || key.equalsIgnoreCase("OscSend");
 }
 
 bool isChildListCue(const cuedeck::persistence::CueDefinition& cue)
@@ -503,6 +509,15 @@ juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& c
     return "Lista";
   if (key.equalsIgnoreCase("Marker") || key.equalsIgnoreCase("Note") || key.equalsIgnoreCase("Memo"))
     return "Marcador";
+  if (key.equalsIgnoreCase("Snapshot") || key.equalsIgnoreCase("Recall")
+      || key.equalsIgnoreCase("SnapshotRecall"))
+    return "Snapshot";
+  if (key.equalsIgnoreCase("MidiSend"))
+    return "MIDI";
+  if (key.equalsIgnoreCase("Timecode"))
+    return "TC";
+  if (key.equalsIgnoreCase("OscSend"))
+    return "OSC";
   return key;
 }
 
