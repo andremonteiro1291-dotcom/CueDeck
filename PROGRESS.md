@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `afcc28f` — Ctrl+E folha · transporte tipo · MMC/MSC recusas · filtro · preflight · diagnóstico.
+**HEAD:** `f139555` — restaurar .bak · Ctrl+E · transporte tipo · MMC/MSC recusas · filtro · preflight · diagnóstico.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-filtro Ctrl+F/Enter/Esc/Ctrl+J · Ctrl+E folha cues · copiar caminho · MMC LOCATE/FF/Rewind/Record/Deferred · MSC Lighting/Q_path · preflight Osc/Stems/Wait/Fade/disco/dupes/nome · Espetáculo status · diagnóstico · Check-WindowsToolchain · TopBar cues/vozes · transporte Nº·tipo—nome
+filtro Ctrl+F/Enter/Esc/Ctrl+J · Ctrl+E folha cues · copiar caminho · restaurar .bak · MMC/MSC recusas honestas · preflight alargado · Espetáculo status · diagnóstico · Check-WindowsToolchain · TopBar cues/vozes · transporte Nº·tipo—nome
 
 ### Ainda por fazer (hardware / fase maior)
 
