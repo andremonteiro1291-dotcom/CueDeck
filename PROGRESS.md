@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `545b288` — filtro/Enter/Ctrl+J · folha cues · MMC LOCATE · preflight Osc/Stems/Wait/Fade · Espetáculo status.
+**HEAD:** `424724b` — MSC Q_path/Lighting · filtro/Enter/Ctrl+J · folha cues · preflight alargado · diagnóstico rico · toolchain check.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-filtro Ctrl+F + Enter Nº · Ctrl+J standby · folha cues TSV · MMC LOCATE recusado · preflight clocks/media/Wait/Fade/Osc/Stems/disco · Espetáculo status preflight · transporte Nº—nome · TopBar cues/vozes · makeBlankProject · MSC/MMC · MidiSend · Guardar como · docs/limitacoes.md
+filtro Ctrl+F + Enter Nº · Ctrl+J standby · folha cues TSV · MMC LOCATE · MSC Lighting/Q_path recusados · preflight Osc/Stems/Wait/Fade/disco/dupes · Espetáculo status · transporte Nº—nome · diagnóstico projecto/modo · Check-WindowsToolchain HEAD/exe · TopBar cues/vozes · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
