@@ -331,6 +331,25 @@ bool ProjectStore::moveCue(const juce::String& cueId, int delta)
   return true;
 }
 
+juce::String ProjectStore::insertMarkerCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Marcador");
+  c.type = "Marker";
+  c.durationSec = 0.0;
+  c.colourHex = "A78BFA";
+  c.transition = "Manual";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

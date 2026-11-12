@@ -456,6 +456,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onMoveCue(selectedIndex, key.isKeyCode(juce::KeyPress::upKey) ? -1 : 1);
     return true;
   }
+  if (key == juce::KeyPress('m', juce::ModifierKeys::ctrlModifier, 0) && onInsertMarkerCue)
+  {
+    onInsertMarkerCue();
+    return true;
+  }
   return false;
 }
 

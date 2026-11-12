@@ -638,17 +638,26 @@ bool AppSession::moveCue(const juce::String& cueId, int delta, juce::String& err
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(cueId);
   if (standbyId.isNotEmpty())
-  {
-    for (int i = 0; i < scheduler.cueCount(); ++i)
-    {
-      scheduler.armStandby(i);
-      if (scheduler.standbyCue() != nullptr && scheduler.standbyCue()->id == standbyId)
-        break;
-    }
-  }
+    scheduler.armStandbyById(standbyId);
   statusMessage = cuedeck::u8s(u8"Cue reordenada.");
   error.clear();
   return true;
+}
+
+juce::String AppSession::insertMarkerCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertMarkerCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Marcador inserido.");
+  error.clear();
+  return id;
 }
 
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)

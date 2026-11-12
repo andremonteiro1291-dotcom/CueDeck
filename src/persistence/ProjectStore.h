@@ -178,6 +178,9 @@ public:
   /** Reordena a cue um passo (−1 sobe, +1 desce). Devolve false se não mexeu. */
   bool moveCue(const juce::String& cueId, int delta);
 
+  /** Insere Marcador/Note após a selecção. Devolve o novo id. */
+  juce::String insertMarkerCue(int afterIndex);
+
 private:
   Project project;
   bool dirty = false;

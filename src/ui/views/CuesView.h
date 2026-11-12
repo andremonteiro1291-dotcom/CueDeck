@@ -47,6 +47,8 @@ public:
   std::function<void()> onInsertWaitCue;
   /** Alt+Up/Down: reordenar (−1 / +1). */
   std::function<void(int row, int delta)> onMoveCue;
+  /** Ctrl+M: novo Marcador. */
+  std::function<void()> onInsertMarkerCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

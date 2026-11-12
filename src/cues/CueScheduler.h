@@ -41,6 +41,8 @@ public:
   void armStandby(int index);
   /** Arma a primeira cue cujo `number` coincide exactamente. Devolve false se não existir. */
   bool armStandbyByNumber(const juce::String& cueNumber);
+  /** Arma a cue pelo id. Devolve false se não existir. */
+  bool armStandbyById(const juce::String& cueId);
 
   /** GO: dispara a cue em standby. Não altera a selecção.
       Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.
