@@ -59,6 +59,8 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Acrescentar ao grupo**: Ctrl+Shift+A — a última cue Áudio/Wait/… clicada (candidato) entra no Group/Playlist seleccionado.
 - **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista). No inspector, cada membro tem Remover e setas para reordenar.
 - **Número da cue**: campo Nº no inspector (MSC Q_number). Preflight avisa números repetidos. Bloqueado em Espetáculo.
+- **Nova Snapshot**: Ctrl+Shift+S (liga ao último snapshot capturado, se existir).
+- **Nova Fade**: Ctrl+Shift+F (PA −6 dB / 1 s).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 

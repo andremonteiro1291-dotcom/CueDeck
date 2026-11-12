@@ -416,6 +416,53 @@ juce::String ProjectStore::insertGroupCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+juce::String ProjectStore::insertSnapshotCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Snapshot");
+  c.type = "Snapshot";
+  c.durationSec = 0.0;
+  c.colourHex = "A78BFA";
+  c.transition = "Manual";
+  if (! project.snapshots.empty())
+  {
+    c.mediaPath = project.snapshots.back().id;
+    if (project.snapshots.back().name.isNotEmpty())
+      c.name = cuedeck::u8s(u8"Recall ") + project.snapshots.back().name;
+  }
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
+juce::String ProjectStore::insertFadeCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Fade PA");
+  c.type = "Fade";
+  c.gainDb = -6.0;
+  c.fadeSec = 1.0;
+  c.durationSec = 0.0;
+  c.colourHex = "E6B45D";
+  c.transition = "Manual";
+  c.busSends.push_back({ "bus.pa", -6.0 });
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
 juce::String ProjectStore::insertPlaylistCue(int afterIndex)
 {
   CueDefinition c;

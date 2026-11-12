@@ -482,6 +482,18 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertPlaylistCue();
     return true;
   }
+  if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertSnapshotCue)
+  {
+    onInsertSnapshotCue();
+    return true;
+  }
+  if (key == juce::KeyPress('f', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertFadeCue)
+  {
+    onInsertFadeCue();
+    return true;
+  }
   if (key == juce::KeyPress('g', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
       && onCycleGroupMode && selectedIndex >= 0)
   {

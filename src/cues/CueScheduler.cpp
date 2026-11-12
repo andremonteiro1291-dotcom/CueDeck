@@ -95,11 +95,12 @@ const cuedeck::persistence::CueDefinition* CueScheduler::standbyCue() const
 
 bool CueScheduler::armStandbyByNumber(const juce::String& cueNumber)
 {
-  if (cueNumber.isEmpty())
+  const auto want = cueNumber.trim();
+  if (want.isEmpty())
     return false;
   for (int i = 0; i < (int) cues.size(); ++i)
   {
-    if (cues[(size_t) i].number == cueNumber)
+    if (cues[(size_t) i].number.trim() == want)
     {
       standby = i;
       return true;

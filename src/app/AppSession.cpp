@@ -752,6 +752,40 @@ juce::String AppSession::insertPlaylistCue(juce::String& error)
   return id;
 }
 
+juce::String AppSession::insertSnapshotCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertSnapshotCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = projectStore.getProject().snapshots.empty()
+                    ? cuedeck::u8s(u8"Cue Snapshot criada (sem snapshot no projecto — capture primeiro).")
+                    : cuedeck::u8s(u8"Cue Snapshot criada (liga ao último snapshot).");
+  error.clear();
+  return id;
+}
+
+juce::String AppSession::insertFadeCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertFadeCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue Fade PA criada (−6 dB / 1 s).");
+  error.clear();
+  return id;
+}
+
 bool AppSession::cycleGroupMode(const juce::String& cueId, juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)

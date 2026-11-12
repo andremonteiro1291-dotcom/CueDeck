@@ -194,6 +194,10 @@ public:
   juce::String insertGroupCue(int afterIndex);
   /** Insere Playlist vazia. Devolve o novo id. */
   juce::String insertPlaylistCue(int afterIndex);
+  /** Insere cue Snapshot; mediaPath = último snapshot se existir. */
+  juce::String insertSnapshotCue(int afterIndex);
+  /** Insere cue Fade (PA −6 dB / 1 s por omissão). */
+  juce::String insertFadeCue(int afterIndex);
 
   /** Alterna Group Parallel ↔ Sequential (nunca Stems aqui). */
   bool cycleGroupMode(const juce::String& cueId);

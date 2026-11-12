@@ -57,6 +57,10 @@ public:
   std::function<void()> onInsertGroupCue;
   /** Ctrl+L: nova Playlist. */
   std::function<void()> onInsertPlaylistCue;
+  /** Ctrl+Shift+S: nova cue Snapshot. */
+  std::function<void()> onInsertSnapshotCue;
+  /** Ctrl+Shift+F: nova cue Fade. */
+  std::function<void()> onInsertFadeCue;
   /** Ctrl+Shift+G: Parallel ↔ Sequential no Group. */
   std::function<void(int row)> onCycleGroupMode;
   /** Ctrl+Shift+A: acrescentar candidato ao Group/Playlist seleccionado. */

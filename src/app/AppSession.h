@@ -120,6 +120,10 @@ public:
   juce::String insertGroupCue(juce::String& error);
   /** Insere Playlist vazia. Bloqueado em Espetáculo. */
   juce::String insertPlaylistCue(juce::String& error);
+  /** Insere cue Snapshot (último snapshot se existir). Bloqueado em Espetáculo. */
+  juce::String insertSnapshotCue(juce::String& error);
+  /** Insere cue Fade PA. Bloqueado em Espetáculo. */
+  juce::String insertFadeCue(juce::String& error);
   /** Parallel ↔ Sequential no Group seleccionado. Bloqueado em Espetáculo. */
   bool cycleGroupMode(const juce::String& cueId, juce::String& error);
   /** Acrescenta childId ao Group/Playlist parentId. Bloqueado em Espetáculo. */
