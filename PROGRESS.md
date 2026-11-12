@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `a actualizar` — limpar recentes; MidiSend noteoff/pc; toolchain vswhere; mediaPath UI; MMC.
+**HEAD:** ``fe61ec3`` — limpar recentes; MidiSend noteoff/pc; toolchain vswhere; mediaPath UI; MMC.
 
 Build Release + **32/32** CTest. Pacote portátil inclui `limitacoes.md`. Sem certificação de hardware. Coordenador a solo (agente principal).
 
