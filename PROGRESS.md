@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `a actualizar` — MidiSend/Timecode shortcuts; preflight orphan; remove snapshot; MMC; limitações.
+**HEAD:** ``2bf1dde`` — MidiSend/Timecode shortcuts; preflight orphan; remove snapshot; MMC; limitações.
 
 Build Release + **32/32** CTest. Pacote portátil inclui `limitacoes.md`. Sem certificação de hardware. Coordenador a solo (agente principal).
 
