@@ -63,6 +63,7 @@ TopBar::TopBar()
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
   timecodeLabel.setColour(juce::Label::textColourId, text);
   timecodeLabel.setJustificationType(juce::Justification::centredRight);
+  timecodeLabel.setTooltip(cuedeck::u8s(u8"Timecode HH:MM:SS:FF — posição actual (relógio interno ou LTC)"));
   addAndMakeVisible(timecodeLabel);
 
   timecodeMetaLabel.setFont(segoe(11.0f));
@@ -218,12 +219,20 @@ void TopBar::setTimecodeMeta(int frameRate, bool locked)
   timecodeLocked = locked;
   const auto fps = juce::String(juce::jmax(1, frameRate));
   if (locked)
+  {
     timecodeMetaLabel.setText(cuedeck::u8s(u8"LTC · ") + fps + cuedeck::u8s(u8" fps · LOCK"),
                               juce::dontSendNotification);
+    timecodeMetaLabel.setTooltip(cuedeck::u8s(
+      u8"LOCK = frame LTC aplicado (fixture/software). Não certifica LTC/MTC físico."));
+  }
   else
+  {
     timecodeMetaLabel.setText(cuedeck::u8s(u8"TC interno · ") + fps
                                 + cuedeck::u8s(u8" fps · sem lock HW"),
                               juce::dontSendNotification);
+    timecodeMetaLabel.setTooltip(cuedeck::u8s(
+      u8"TC interno a correr; o tick não inventa LOCK. Sem certificação de hardware."));
+  }
   repaint();
 }
 }
