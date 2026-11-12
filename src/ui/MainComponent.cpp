@@ -168,10 +168,19 @@ void MainComponent::wireCallbacks()
     using cuedeck::app::SessionMode;
     switch (mode)
     {
-      case 1: session.setMode(SessionMode::Espetaculo); break;
+      case 1:
+      {
+        session.setMode(SessionMode::Espetaculo);
+        const auto pf = session.runPreflight();
+        statusBar.setText(cuedeck::u8s(u8"Espetáculo · ") + pf.status
+                            + cuedeck::u8s(u8" Autosave desligado."),
+                          juce::dontSendNotification);
+        break;
+      }
       case 2: session.setMode(SessionMode::Ensaio); break;
       default: session.setMode(SessionMode::Preparacao); break;
     }
+    refreshAll();
   };
 
   transportBar.onGo = [this] { onGo(); };
