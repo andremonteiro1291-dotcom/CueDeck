@@ -198,6 +198,9 @@ CuesView::CuesView()
   pauseButton.onClick = [this] { if (onPauseCue) onPauseCue(selectedIndex); };
   stopButton.onClick = [this] { if (onStopCue) onStopCue(selectedIndex); };
   loopButton.onClick = [this] { if (onToggleLoop) onToggleLoop(selectedIndex); };
+  playButton.setTooltip(cuedeck::u8s(u8"Reproduzir a cue selecionada (não prepara standby)"));
+  pauseButton.setTooltip(cuedeck::u8s(u8"Pausar a reprodução da cue selecionada"));
+  stopButton.setTooltip(cuedeck::u8s(u8"Parar a reprodução da cue selecionada"));
   loopButton.setTooltip(cuedeck::u8s(u8"Ativar ou desativar repetição da região da cue selecionada"));
   list.setColour(juce::ListBox::backgroundColourId, panel);
   list.setColour(juce::ListBox::outlineColourId, border);
@@ -231,6 +234,24 @@ void CuesView::paint(juce::Graphics& g)
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(13.0f));
     g.drawText(cuedeck::u8s(u8"Projecto sem cues — Ctrl+N ou Biblioteca para começar."),
+               list.getBounds().reduced(16, 24),
+               juce::Justification::centredTop,
+               true);
+  }
+  else if (filterEditor.getText().trim().isNotEmpty() && visibleRows.empty())
+  {
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(13.0f));
+    g.drawText(cuedeck::u8s(u8"Nenhuma cue corresponde ao filtro (Esc limpa)."),
+               list.getBounds().reduced(16, 24),
+               juce::Justification::centredTop,
+               true);
+  }
+  else if (! cues.empty() && visibleRows.empty())
+  {
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(13.0f));
+    g.drawText(cuedeck::u8s(u8"Lista vazia após filtro (Esc limpa)."),
                list.getBounds().reduced(16, 24),
                juce::Justification::centredTop,
                true);

@@ -149,7 +149,7 @@ void PadsView::NowPlayingPanel::paint(juce::Graphics& g)
   {
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(13.0f));
-    g.drawText("Nenhuma voz activa", area, juce::Justification::centredTop, true);
+    g.drawText("Nenhuma voz activa — disparar um pad para reproduzir", area, juce::Justification::centredTop, true);
     return;
   }
 
