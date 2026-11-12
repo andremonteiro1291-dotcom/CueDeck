@@ -27,6 +27,8 @@ MixerView::MixerView()
 
   clockNote.setText(cuedeck::u8s(u8"Dois relógios independentes não estão sincronizados à amostra."),
                     juce::dontSendNotification);
+  clockNote.setTooltip(cuedeck::u8s(
+      u8"Sem ASRC entre duas placas — fase/amostra não garantidas neste marco."));
   clockNote.setFont(segoe(11.0f));
   clockNote.setColour(juce::Label::textColourId, textSecondary);
   clockNote.setJustificationType(juce::Justification::centredLeft);
