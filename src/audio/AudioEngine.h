@@ -5,10 +5,12 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_events/juce_events.h>
 
+#include "audio/MasterRecorder.h"
 #include "persistence/ProjectStore.h"
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -90,10 +92,35 @@ public:
   /** Chamado na thread de mensagens quando uma voz chega ao fim da região sozinha.
       Stop e Panic não disparam. O handler não corre com o lock do callback. */
   void setNaturalEndHandler(std::function<void(const juce::String& cueId)> handler);
+
+  /** Conta a duração de uma Wait na audio thread. durationSec <= 0 dispara já o fim natural.
+      Stop e Panic cancelam sem disparar. */
+  void armWait(const juce::String& cueId, double durationSec);
+  void cancelAllWaits();
   bool applyDeviceSetup(int sampleRate,
                         int bufferSize,
                         const juce::String& preferredDeviceName,
                         juce::String& error);
+
+  /** Abre um segundo dispositivo. Não troca para as colunas de omissão se o nome falhar. */
+  bool openSecondaryOutput(const juce::String& deviceName,
+                           int sampleRate,
+                           int bufferSize,
+                           juce::String& error);
+  void closeSecondaryOutput();
+  juce::String secondaryStatus() const;
+  bool hasSecondaryOpen() const noexcept { return secondaryOpen.load(); }
+
+  bool startMasterRecording(const juce::File& directory,
+                            const juce::StringArray& busIds,
+                            int bitDepth,
+                            juce::String& error);
+  void stopMasterRecording();
+  void cancelMasterRecording();
+  bool isMasterRecording() const noexcept;
+  juce::String masterRecordingStatus() const;
+  std::int64_t masterRecordingDroppedFrames() const noexcept;
+
   void stopAllWithFade(int fadeMs);
   void stopAllImmediate();
   void pauseAll();
@@ -153,6 +180,13 @@ private:
   void handleAsyncUpdate() override;
 
   void queueNaturalEnd(const juce::String& cueId);
+  void tickWaits(int numSamples);
+
+  struct WaitArm
+  {
+    juce::String cueId;
+    std::int64_t samplesRemaining = 0;
+  };
 
   int findFreeVoice() const;
   float busGainLinear(const juce::String& busId) const;
@@ -162,6 +196,42 @@ private:
   bool pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int numSamples);
   bool rewindToRegionStart(Voice& v);
   float regionEnvelope(const Voice& voice, double filePos) const noexcept;
+  bool isClickBus(const juce::String& busId) const;
+  void pushSecondaryFrames(const float* interleaved, int numFrames) noexcept;
+  void renderSecondaryOutput(float* const* outputChannelData, int numOutputChannels, int numSamples) noexcept;
+  void setSecondaryStatus(const juce::String& text);
+
+  class SecondaryOutputCallback final : public juce::AudioIODeviceCallback
+  {
+  public:
+    explicit SecondaryOutputCallback(AudioEngine& engineIn) noexcept : engine(engineIn) {}
+
+    void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
+                                          int numInputChannels,
+                                          float* const* outputChannelData,
+                                          int numOutputChannels,
+                                          int numSamples,
+                                          const juce::AudioIODeviceCallbackContext& context) override;
+    void audioDeviceAboutToStart(juce::AudioIODevice*) override {}
+    void audioDeviceStopped() override {}
+
+  private:
+    AudioEngine& engine;
+  };
+
+  static constexpr int kSecondaryFifoFrames = 8192;
+
+  SecondaryOutputCallback secondaryCallback;
+  juce::AudioDeviceManager secondaryDeviceManager;
+  juce::AbstractFifo secondaryFifo { kSecondaryFifoFrames };
+  std::vector<float> secondaryFifoData;
+  std::vector<float> clickToSecondary;
+  std::vector<float> masterToRecord;
+  MasterRecorder masterRecorder;
+  std::atomic<bool> secondaryOpen { false };
+  std::atomic<bool> secondaryFeed { false };
+  mutable juce::CriticalSection secondaryStatusLock;
+  juce::String secondaryStatusText;
 
   juce::AudioDeviceManager deviceManager;
   juce::AudioFormatManager formatManager;
@@ -170,6 +240,7 @@ private:
   mutable juce::CriticalSection lock;
   std::function<void(const juce::String& cueId)> naturalEndHandler;
   std::vector<juce::String> pendingNaturalEnds;
+  std::vector<WaitArm> activeWaits;
   std::atomic<bool> panicked { false };
   int currentSampleRate = 48000;
   int currentBlockSize = 256;

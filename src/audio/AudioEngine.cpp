@@ -1,14 +1,21 @@
 #include "audio/AudioEngine.h"
 #include "app/Utf8.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace cuedeck::audio
 {
 AudioEngine::AudioEngine()
+  : secondaryCallback(*this)
 {
   formatManager.registerBasicFormats();
   pendingNaturalEnds.reserve(8);
+  secondaryFifoData.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
+  clickToSecondary.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
+  masterToRecord.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
+  secondaryStatusText = cuedeck::u8s(u8"Saída secundária fechada.");
   for (auto& m : meterPeakL) m.store(0.0f);
   for (auto& m : meterPeakR) m.store(0.0f);
 }
@@ -21,6 +28,8 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
   currentBlockSize = blockSize;
   panicked.store(false);
 
+  // Primeiro arranque sem nome gravado: o JUCE abre o dispositivo de omissão do sistema.
+  // applyDeviceSetup e openSecondaryOutput não substituem um nome pedido por outro altifalante.
   juce::String error = deviceManager.initialiseWithDefaultDevices(0, 2);
   if (error.isNotEmpty())
   {
@@ -37,6 +46,7 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
 
 void AudioEngine::shutdown()
 {
+  closeSecondaryOutput();
   cancelPendingUpdate();
   {
     const juce::ScopedLock sl(lock);
@@ -44,6 +54,7 @@ void AudioEngine::shutdown()
     naturalEndHandler = nullptr;
   }
   deviceManager.removeAudioCallback(this);
+  stopMasterRecording();
   stopAllImmediate();
   deviceManager.closeAudioDevice();
   status = "parado";
@@ -164,6 +175,52 @@ void AudioEngine::queueNaturalEnd(const juce::String& cueId)
   triggerAsyncUpdate();
 }
 
+void AudioEngine::armWait(const juce::String& cueId, double durationSec)
+{
+  if (cueId.isEmpty() || panicked.load() || durationSec < 0.0)
+    return;
+
+  const juce::ScopedLock sl(lock);
+  activeWaits.erase(std::remove_if(activeWaits.begin(), activeWaits.end(),
+                                   [&](const WaitArm& arm) { return arm.cueId == cueId; }),
+                    activeWaits.end());
+
+  const auto samples = (std::int64_t) std::llround(durationSec * (double) juce::jmax(1, currentSampleRate));
+  if (samples <= 0)
+  {
+    queueNaturalEnd(cueId);
+    return;
+  }
+
+  activeWaits.push_back({ cueId, samples });
+}
+
+void AudioEngine::cancelAllWaits()
+{
+  const juce::ScopedLock sl(lock);
+  activeWaits.clear();
+}
+
+void AudioEngine::tickWaits(int numSamples)
+{
+  if (numSamples <= 0 || activeWaits.empty() || panicked.load())
+    return;
+
+  std::vector<juce::String> finished;
+  finished.reserve(activeWaits.size());
+  for (auto& arm : activeWaits)
+  {
+    arm.samplesRemaining -= (std::int64_t) numSamples;
+    if (arm.samplesRemaining <= 0)
+      finished.push_back(arm.cueId);
+  }
+  activeWaits.erase(std::remove_if(activeWaits.begin(), activeWaits.end(),
+                                   [](const WaitArm& arm) { return arm.samplesRemaining <= 0; }),
+                    activeWaits.end());
+  for (const auto& cueId : finished)
+    queueNaturalEnd(cueId);
+}
+
 void AudioEngine::handleAsyncUpdate()
 {
   std::vector<juce::String> ended;
@@ -274,10 +331,13 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   if (preferredDeviceName.isNotEmpty())
   {
     const auto names = getAvailableDeviceNames();
-    if (! names.contains(preferredDeviceName))
+    if (names.isEmpty() || ! names.contains(preferredDeviceName))
     {
-      error = cuedeck::u8s(u8"Dispositivo de áudio «") + preferredDeviceName + cuedeck::u8s(u8"» não encontrado.");
-      status = "dispositivo em falta";
+      if (! names.isEmpty())
+        deviceManager.closeAudioDevice();
+      error = cuedeck::u8s(u8"Dispositivo de áudio «") + preferredDeviceName
+              + cuedeck::u8s(u8"» não encontrado. Saída em silêncio.");
+      status = cuedeck::u8s(u8"dispositivo em silêncio");
       return false;
     }
   }
@@ -288,6 +348,8 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
 
   setup.sampleRate = (double) juce::jmax(1, sampleRate);
   setup.bufferSize = juce::jmax(16, bufferSize);
+  setup.useDefaultInputChannels = false;
+  setup.inputChannels.clear();
   if (setup.outputChannels.countNumberOfSetBits() == 0)
     setup.outputChannels.setRange(0, 2, true);
 
@@ -295,12 +357,21 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   if (juceError.isNotEmpty())
   {
     error = cuedeck::u8s(u8"Falha ao configurar o dispositivo de áudio: ") + juceError;
-    status = "falha device";
+    status = cuedeck::u8s(u8"falha device");
     return false;
   }
 
   if (auto* d = deviceManager.getCurrentAudioDevice())
   {
+    if (preferredDeviceName.isNotEmpty() && d->getName() != preferredDeviceName)
+    {
+      deviceManager.closeAudioDevice();
+      error = cuedeck::u8s(u8"O dispositivo aberto não é «") + preferredDeviceName
+              + cuedeck::u8s(u8"». Saída em silêncio.");
+      status = cuedeck::u8s(u8"dispositivo em silêncio");
+      return false;
+    }
+
     currentSampleRate = (int) d->getCurrentSampleRate();
     currentBlockSize = d->getCurrentBufferSizeSamples();
     status = d->getName() + " OK";
@@ -309,10 +380,224 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   {
     currentSampleRate = sampleRate;
     currentBlockSize = bufferSize;
-    status = "dispositivo OK";
+    status = preferredDeviceName.isNotEmpty()
+               ? cuedeck::u8s(u8"dispositivo em silêncio")
+               : cuedeck::u8s(u8"dispositivo OK");
+    if (preferredDeviceName.isNotEmpty())
+    {
+      error = cuedeck::u8s(u8"Não foi possível abrir «") + preferredDeviceName
+              + cuedeck::u8s(u8"».");
+      return false;
+    }
   }
 
   return true;
+}
+
+void AudioEngine::setSecondaryStatus(const juce::String& text)
+{
+  const juce::ScopedLock sl(secondaryStatusLock);
+  secondaryStatusText = text;
+}
+
+juce::String AudioEngine::secondaryStatus() const
+{
+  const juce::ScopedLock sl(secondaryStatusLock);
+  return secondaryStatusText;
+}
+
+void AudioEngine::closeSecondaryOutput()
+{
+  secondaryFeed.store(false, std::memory_order_release);
+  secondaryOpen.store(false, std::memory_order_release);
+  secondaryDeviceManager.removeAudioCallback(&secondaryCallback);
+  {
+    const juce::ScopedLock sl(lock);
+    secondaryFifo.reset();
+  }
+  secondaryDeviceManager.closeAudioDevice();
+  setSecondaryStatus(cuedeck::u8s(u8"Saída secundária fechada."));
+}
+
+bool AudioEngine::openSecondaryOutput(const juce::String& deviceName,
+                                      int sampleRate,
+                                      int bufferSize,
+                                      juce::String& error)
+{
+  closeSecondaryOutput();
+
+  if (deviceName.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Nome do dispositivo secundário em falta. Saída em silêncio.");
+    setSecondaryStatus(error);
+    return false;
+  }
+
+  const auto names = getAvailableDeviceNames();
+  if (! names.contains(deviceName))
+  {
+    error = cuedeck::u8s(u8"Dispositivo secundário «") + deviceName
+            + cuedeck::u8s(u8"» não encontrado. Saída em silêncio.");
+    setSecondaryStatus(error);
+    return false;
+  }
+
+  juce::AudioDeviceManager::AudioDeviceSetup setup;
+  setup.outputDeviceName = deviceName;
+  setup.inputDeviceName.clear();
+  setup.sampleRate = (double) juce::jmax(1, sampleRate);
+  setup.bufferSize = juce::jmax(16, bufferSize);
+  setup.useDefaultInputChannels = false;
+  setup.useDefaultOutputChannels = false;
+  setup.inputChannels.clear();
+  setup.outputChannels.setRange(0, 2, true);
+
+  // selectDefaultDeviceOnFailure = false: se o nome falhar, não abre as colunas de omissão.
+  const juce::String juceError = secondaryDeviceManager.initialise(0, 2, nullptr, false, deviceName, &setup);
+  auto* device = secondaryDeviceManager.getCurrentAudioDevice();
+  if (juceError.isNotEmpty() || device == nullptr || device->getName() != deviceName)
+  {
+    secondaryDeviceManager.removeAudioCallback(&secondaryCallback);
+    secondaryDeviceManager.closeAudioDevice();
+    error = juceError.isNotEmpty()
+              ? cuedeck::u8s(u8"Não foi possível abrir a saída secundária: ") + juceError
+              : cuedeck::u8s(u8"A saída secundária não abriu «") + deviceName
+                  + cuedeck::u8s(u8"». Lado em silêncio.");
+    setSecondaryStatus(error);
+    return false;
+  }
+
+  {
+    const juce::ScopedLock sl(lock);
+    secondaryFifo.reset();
+  }
+  secondaryDeviceManager.addAudioCallback(&secondaryCallback);
+  secondaryOpen.store(true, std::memory_order_release);
+  secondaryFeed.store(true, std::memory_order_release);
+
+  const int openedRate = (int) device->getCurrentSampleRate();
+  setSecondaryStatus(device->getName() + " @ " + juce::String(openedRate)
+                     + cuedeck::u8s(u8" Hz. Sem sincronismo de amostra com o PA."));
+  return true;
+}
+
+bool AudioEngine::isClickBus(const juce::String& busId) const
+{
+  if (busId == "bus.click")
+    return true;
+  for (const auto& bus : buses)
+    if (bus.id == busId && bus.role.equalsIgnoreCase("Click"))
+      return true;
+  return false;
+}
+
+void AudioEngine::pushSecondaryFrames(const float* interleaved, int numFrames) noexcept
+{
+  if (! secondaryFeed.load(std::memory_order_acquire) || interleaved == nullptr || numFrames <= 0)
+    return;
+
+  int written = 0;
+  while (written < numFrames)
+  {
+    const int freeFrames = secondaryFifo.getFreeSpace();
+    if (freeFrames <= 0)
+      break;
+
+    const int chunk = juce::jmin(numFrames - written, freeFrames);
+    const auto scope = secondaryFifo.write(chunk);
+    if (scope.blockSize1 > 0)
+      std::memcpy(secondaryFifoData.data() + (size_t) scope.startIndex1 * 2,
+                  interleaved + (size_t) written * 2,
+                  sizeof(float) * (size_t) scope.blockSize1 * 2);
+    if (scope.blockSize2 > 0)
+      std::memcpy(secondaryFifoData.data() + (size_t) scope.startIndex2 * 2,
+                  interleaved + (size_t) (written + scope.blockSize1) * 2,
+                  sizeof(float) * (size_t) scope.blockSize2 * 2);
+    written += chunk;
+  }
+}
+
+void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
+                                        int numOutputChannels,
+                                        int numSamples) noexcept
+{
+  for (int ch = 0; ch < numOutputChannels; ++ch)
+    if (outputChannelData[ch] != nullptr)
+      juce::FloatVectorOperations::clear(outputChannelData[ch], numSamples);
+
+  if (! secondaryFeed.load(std::memory_order_acquire) || numSamples <= 0 || numOutputChannels <= 0)
+    return;
+
+  if (secondaryFifo.getNumReady() < numSamples)
+  {
+    const int stale = secondaryFifo.getNumReady();
+    if (stale > 0)
+      secondaryFifo.read(stale);
+    return;
+  }
+
+  const auto scope = secondaryFifo.read(numSamples);
+  auto writeRange = [&](int frameIndex, int frameCount, int destFrame)
+  {
+    if (frameCount <= 0)
+      return;
+    const float* src = secondaryFifoData.data() + (size_t) frameIndex * 2;
+    for (int i = 0; i < frameCount; ++i)
+    {
+      const float left = src[(size_t) i * 2];
+      const float right = src[(size_t) i * 2 + 1];
+      const int outIndex = destFrame + i;
+      if (outputChannelData[0] != nullptr)
+        outputChannelData[0][outIndex] = left;
+      if (numOutputChannels > 1 && outputChannelData[1] != nullptr)
+        outputChannelData[1][outIndex] = right;
+    }
+  };
+  writeRange(scope.startIndex1, scope.blockSize1, 0);
+  writeRange(scope.startIndex2, scope.blockSize2, scope.blockSize1);
+}
+
+void AudioEngine::SecondaryOutputCallback::audioDeviceIOCallbackWithContext(const float* const*,
+                                                                            int,
+                                                                            float* const* outputChannelData,
+                                                                            int numOutputChannels,
+                                                                            int numSamples,
+                                                                            const juce::AudioIODeviceCallbackContext&)
+{
+  engine.renderSecondaryOutput(outputChannelData, numOutputChannels, numSamples);
+}
+
+bool AudioEngine::startMasterRecording(const juce::File& directory,
+                                       const juce::StringArray& busIds,
+                                       int bitDepth,
+                                       juce::String& error)
+{
+  return masterRecorder.start(directory, busIds, currentSampleRate, bitDepth, error);
+}
+
+void AudioEngine::stopMasterRecording()
+{
+  masterRecorder.stop();
+}
+
+void AudioEngine::cancelMasterRecording()
+{
+  masterRecorder.cancel();
+}
+
+bool AudioEngine::isMasterRecording() const noexcept
+{
+  return masterRecorder.isRecording();
+}
+
+juce::String AudioEngine::masterRecordingStatus() const
+{
+  return masterRecorder.status();
+}
+
+std::int64_t AudioEngine::masterRecordingDroppedFrames() const noexcept
+{
+  return masterRecorder.droppedFrames();
 }
 
 void AudioEngine::stopAllWithFade(int fadeMs)
@@ -329,6 +614,7 @@ void AudioEngine::stopAllImmediate()
 {
   const juce::ScopedLock sl(lock);
   for (auto& v : voices) freeVoice(v);
+  activeWaits.clear();
 }
 
 void AudioEngine::pauseAll()
@@ -359,6 +645,7 @@ void AudioEngine::panic()
   {
     const juce::ScopedLock sl(lock);
     pendingNaturalEnds.clear();
+    activeWaits.clear();
   }
   cancelPendingUpdate();
   status = "PANIC";
@@ -629,12 +916,27 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
   if (panicked.load())
   {
     decayMeters(numSamples);
+    if (masterRecorder.isRecording())
+    {
+      const int n = juce::jmin(numSamples, kSecondaryFifoFrames);
+      juce::FloatVectorOperations::clear(masterToRecord.data(), n * 2);
+      masterRecorder.pushStereo(masterToRecord.data(), n);
+    }
     return;
   }
 
   juce::AudioBuffer<float> temp(2, numSamples);
   const juce::ScopedLock sl(lock);
   decayMeters(numSamples);
+  tickWaits(numSamples);
+  const bool feedSecondary = secondaryFeed.load(std::memory_order_acquire);
+  const int secondaryFrames = juce::jmin(numSamples, kSecondaryFifoFrames);
+  const bool recordMasters = masterRecorder.isRecording();
+  const int recordFrames = juce::jmin(numSamples, kSecondaryFifoFrames);
+  if (feedSecondary)
+    juce::FloatVectorOperations::clear(clickToSecondary.data(), secondaryFrames * 2);
+  if (recordMasters)
+    juce::FloatVectorOperations::clear(masterToRecord.data(), recordFrames * 2);
 
   for (auto& v : voices)
   {
@@ -678,8 +980,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       continue;
     }
 
-    // Preview e click não entram na mistura do PA. Os medidores do bus mantêm-se.
-    const bool toPa = v.busId != "bus.preview" && v.busId != "bus.click";
+    // O click não vai para o PA. Com a saída secundária aberta, segue só no FIFO dela.
+    const bool isClick = isClickBus(v.busId);
+    const bool toPa = ! isClick && v.busId != "bus.preview";
+    const juce::String* busRole = nullptr;
+    for (const auto& bus : buses)
+      if (bus.id == v.busId) { busRole = &bus.role; break; }
+    const bool recordBus = recordMasters && masterRecorder.shouldRecordBus(v.busId, busRole);
     const float gain = busGainLinear(v.busId);
     const int outCh = juce::jmin(2, numOutputChannels);
 
@@ -690,14 +997,17 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     float peakL = 0.0f, peakR = 0.0f;
     for (int ch = 0; ch < outCh; ++ch)
     {
-      if (outputChannelData[ch] == nullptr) continue;
       const float* src = temp.getReadPointer(juce::jmin(ch, temp.getNumChannels() - 1));
       float* dst = outputChannelData[ch];
       for (int i = 0; i < numSamples; ++i)
       {
         const float s = src[i] * gain;
-        if (toPa)
+        if (toPa && dst != nullptr)
           dst[i] += s;
+        if (isClick && feedSecondary && i < secondaryFrames)
+          clickToSecondary[(size_t) i * 2 + (size_t) juce::jmin(ch, 1)] += s;
+        if (recordBus && i < recordFrames)
+          masterToRecord[(size_t) i * 2 + (size_t) juce::jmin(ch, 1)] += s;
         if (ch == 0) peakL = juce::jmax(peakL, std::abs(s));
         else peakR = juce::jmax(peakR, std::abs(s));
       }
@@ -718,5 +1028,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       freeVoice(v);
     }
   }
+
+  if (feedSecondary)
+    pushSecondaryFrames(clickToSecondary.data(), secondaryFrames);
+  if (recordMasters)
+    masterRecorder.pushStereo(masterToRecord.data(), recordFrames);
 }
 }

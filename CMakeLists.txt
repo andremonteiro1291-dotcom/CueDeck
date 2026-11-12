@@ -80,6 +80,8 @@ target_sources(CueDeck PRIVATE
   src/persistence/ProjectStore.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
+  src/audio/MasterRecorder.cpp
+  src/audio/MasterRecorder.h
   src/audio/OfflineRenderer.cpp
   src/audio/OfflineRenderer.h
   src/devices/DeviceEndpointRegistry.cpp
@@ -246,6 +248,42 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_events
   )
   add_test(NAME scheduler_group COMMAND cuedeck_scheduler_group_test)
+
+  juce_add_console_app(cuedeck_scheduler_wait_test PRODUCT_NAME "cuedeck_scheduler_wait_test")
+  target_sources(cuedeck_scheduler_wait_test PRIVATE
+    tests/unit/scheduler_wait_test.cpp
+    src/cues/CueScheduler.cpp
+    src/persistence/ProjectStore.cpp
+  )
+  target_include_directories(cuedeck_scheduler_wait_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_scheduler_wait_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_scheduler_wait_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME scheduler_wait COMMAND cuedeck_scheduler_wait_test)
+
+  juce_add_console_app(cuedeck_scheduler_playlist_test PRODUCT_NAME "cuedeck_scheduler_playlist_test")
+  target_sources(cuedeck_scheduler_playlist_test PRIVATE
+    tests/unit/scheduler_playlist_test.cpp
+    src/cues/CueScheduler.cpp
+    src/persistence/ProjectStore.cpp
+  )
+  target_include_directories(cuedeck_scheduler_playlist_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_scheduler_playlist_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_scheduler_playlist_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME scheduler_playlist COMMAND cuedeck_scheduler_playlist_test)
 
   add_executable(cuedeck_devices_test
     tests/unit/devices_test.cpp
