@@ -8,7 +8,7 @@ O repositório privado está em `d27cf6b` ou à frente, se o chat GitHub já tiv
 
 **Feito e no código:** aplicação Release, WAV e importação, ganho ao vivo, biblioteca na vista Cues, inspector com região e waveform real, standby separada da selecção, GO na standby, início/fim/fade-in/fade-out/loop, Auto-segue no fim natural, PANIC até Rearmar, modos Preparação/Espetáculo/Ensaio, preview e click fora do PA, acentos via `cuedeck::u8s`.
 
-**Próxima tarefa exacta:** implementar os tipos de cue Wait e Marker no scheduler (sem áudio, standby avança) e mostrar esses tipos na lista. Pesquisa em `docs/research/praticas-tipos-de-cue.md`. Depois: Group paralelo, gravação dos masters (M6) e duas interfaces (M2) sem certificar hardware.
+**Próxima tarefa exacta:** Group paralelo. Sem membros, o GO não toca e a standby não avança. Com membros Audio prontos, disparam no mesmo GO. Pesquisa em `docs/research/praticas-tipos-de-cue.md`. A seguir: duas interfaces sem fallback (`docs/research/praticas-duas-interfaces.md`) e gravação dos masters (`docs/research/praticas-gravacao-masters.md`). Não certificar hardware.
 
 ## Chats fixos
 
