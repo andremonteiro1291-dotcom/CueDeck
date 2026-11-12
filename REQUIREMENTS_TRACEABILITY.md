@@ -18,7 +18,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Gravação de masters | `MasterRecorder` | UI Definições; não inclui preview/click | feito |
 | MIDI Note On → GO/Stop/Panic/Pause | `MidiCommandRouter`, `AppSession` | `midi_router` | feito |
 | Escolha de porta MIDI sem fallback | `AppSession`, `ProjectStore.midiInput*` | `project_roundtrip` (persistência); preflight | feito |
-| MIDI Learn / feedback / Clock / MSC | Learn + Clock IN/OUT + feedback GO + MSC Sound | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder` | parcial (MSC GO/STOP/RESUME + Q_number por `cue.number`; sem Q_list) |
+| MIDI Learn / feedback / Clock / MSC / MMC | Learn + Clock IN/OUT + feedback GO + MSC Sound + MMC | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder`, `mmc_decoder` | parcial (MSC GO/STOP/RESUME + Q_number + Q_list vazio/`1`; MMC STOP/PAUSE/PLAY=resumeAll; sem multi-list/locate) |
 | Impedir suspensão em espetáculo | `WindowsSleepGuard` | modo Espetáculo | feito (Windows; no-op noutros) |
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
@@ -34,13 +34,14 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + `packaging/CueDeck.wxs` | `Build-CueDeckMsi.ps1` (exit 2 sem WiX) | parcial (`.wxs` escrito; MSI só com WiX; assinatura pendente) |
 | Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (rascunho overnight) |
+| Lista honesta de limitações | `docs/limitacoes.md` | pacote portátil (LEIA-ME) | feito |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1 -RunPoolTest` | pendente (modelo + pool test; sem medição 4 h) |
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
 | Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito |
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
-| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders ao vivo livres; definição de cue gain não grava em Espetáculo) |
+| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders/mute/solo ao vivo sem dirty; sync gains/mute/solo à saída) |
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
-| Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Alt+↑↓ | feito (bloqueados em Espetáculo via AppSession) |
+| Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+A/X/G/S/F/M/C, Alt+↑↓ | feito (bloqueados em Espetáculo via AppSession) |
 | Renumeração após reordenar | `ProjectStore::renumberCuesSequential` | Ctrl+R | feito (altera Q_number MSC) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
@@ -53,10 +54,12 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Timecode cue | `CommandDispatcher` + `TimecodeClock` | `timecode_cue` | feito (posiciona TC interno; sem LTC OUT) |
 | Recall de snapshots | `ProjectStore.snapshots` + `onSnapshotRecall` | `project_roundtrip`, `snapshot_recall` | parcial (só gains de bus; sem plugins) |
 | Captura de snapshot | `ProjectStore::captureBusGainsSnapshot` + Definições | `snapshot_recall` | parcial (só gains; bloqueado em Espetáculo) |
+| Remover snapshot | `removeLastSnapshot` + Definições | UI; limpa mediaPath de cues Snapshot | feito |
+| Preflight números/grupos | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child` | feito |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 
 ## Próxima fatia exacta
 
 1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
 2. Isolamento VST fora de processo quando o host OOP existir de verdade.
-3. MSC Q_list; LTC/MTC físico; Stems cursor.
+3. Multi-cue-list MSC; LTC/MTC físico + bus TC; Stems cursor; MMC locate.
