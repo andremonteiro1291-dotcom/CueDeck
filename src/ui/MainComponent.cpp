@@ -762,6 +762,18 @@ void MainComponent::wireCallbacks()
       statusBar.setText(error, juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onProjectNameChanged = [this](const juce::String& name)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se renomeia o projecto."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (name.isEmpty() || ! session.store().setProjectName(name))
+      return;
+    refreshAll();
+  };
   settingsView.onClearRecentProjects = [this]
   {
     session.clearRecentProjects();
@@ -1115,6 +1127,7 @@ void MainComponent::refreshAll()
       recent.add(f.getFullPathName());
     settingsView.setRecentProjects(recent);
     settingsView.setSnapshotCount((int) project.snapshots.size());
+    settingsView.setProjectName(project.name);
   }
   {
     auto secondary = session.engine().secondaryStatus();

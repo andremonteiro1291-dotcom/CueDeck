@@ -124,6 +124,8 @@ public:
   static Project makeBlankProject();
 
   void setProject(Project project);
+  /** Nome do espectáculo no JSON (não é o nome do ficheiro). */
+  bool setProjectName(const juce::String& name);
   Project& getProjectMutable() noexcept { return project; }
   const Project& getProject() const noexcept { return project; }
   bool isDirty() const noexcept { return dirty; }

@@ -22,6 +22,28 @@ SettingsView::SettingsView()
   addAndMakeVisible(geralButton);
   addAndMakeVisible(audioButton);
 
+  projectNameCaption.setText(cuedeck::u8s(u8"Nome do projecto"), juce::dontSendNotification);
+  projectNameCaption.setFont(segoe(12.0f, juce::Font::bold));
+  projectNameCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(projectNameCaption);
+  projectNameEditor.setMultiLine(false);
+  projectNameEditor.setReturnKeyStartsNewLine(false);
+  projectNameEditor.setFont(segoe(14.0f));
+  projectNameEditor.setColour(juce::TextEditor::backgroundColourId, surface);
+  projectNameEditor.setColour(juce::TextEditor::textColourId, text);
+  projectNameEditor.setColour(juce::TextEditor::outlineColourId, border);
+  projectNameEditor.onReturnKey = [this]
+  {
+    if (onProjectNameChanged)
+      onProjectNameChanged(projectNameEditor.getText().trim());
+  };
+  projectNameEditor.onFocusLost = [this]
+  {
+    if (onProjectNameChanged)
+      onProjectNameChanged(projectNameEditor.getText().trim());
+  };
+  addAndMakeVisible(projectNameEditor);
+
   recentCaption.setText(cuedeck::u8s(u8"Projectos recentes (nesta máquina)"), juce::dontSendNotification);
   recentCaption.setFont(segoe(12.0f, juce::Font::bold));
   recentCaption.setColour(juce::Label::textColourId, text);
@@ -501,6 +523,10 @@ void SettingsView::resized()
   if (section == Section::Geral)
   {
     auto content = contentBounds;
+    projectNameCaption.setBounds(content.removeFromTop(18));
+    content.removeFromTop(4);
+    projectNameEditor.setBounds(content.removeFromTop(28));
+    content.removeFromTop(10);
     recentCaption.setBounds(content.removeFromTop(22));
     content.removeFromTop(6);
     recentBox.setBounds(content.removeFromTop(28));
@@ -919,10 +945,24 @@ void SettingsView::setSnapshotCount(int count)
                              juce::dontSendNotification);
 }
 
+void SettingsView::setProjectName(const juce::String& name)
+{
+  if (projectNameEditor.hasKeyboardFocus(true))
+    return;
+  projectNameEditor.setText(name, juce::dontSendNotification);
+}
+
+juce::String SettingsView::getDraftProjectName() const
+{
+  return projectNameEditor.getText().trim();
+}
+
 void SettingsView::updateSectionVisibility()
 {
   const bool audio = section == Section::Audio;
   const bool geral = section == Section::Geral;
+  projectNameCaption.setVisible(geral);
+  projectNameEditor.setVisible(geral);
   recentCaption.setVisible(geral);
   recentBox.setVisible(geral);
   openRecentButton.setVisible(geral);

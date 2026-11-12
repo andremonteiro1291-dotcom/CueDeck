@@ -38,6 +38,7 @@ public:
   std::function<void()> onClearRecentProjects;
   std::function<void()> onResetDemoProject;
   std::function<void()> onResetBlankProject;
+  std::function<void(const juce::String& name)> onProjectNameChanged;
   std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
@@ -59,6 +60,8 @@ public:
   void setPrimaryClockLossStatus(const juce::String& status);
   void setRecentProjects(const juce::StringArray& paths);
   void setSnapshotCount(int count);
+  void setProjectName(const juce::String& name);
+  juce::String getDraftProjectName() const;
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -88,6 +91,8 @@ private:
   juce::Label titleLabel;
   juce::TextButton geralButton { "Geral" };
   juce::TextButton audioButton { cuedeck::u8s(u8"Áudio") };
+  juce::Label projectNameCaption;
+  juce::TextEditor projectNameEditor;
   juce::Label recentCaption;
   juce::ComboBox recentBox;
   juce::TextButton openRecentButton { cuedeck::u8s(u8"Abrir recente") };

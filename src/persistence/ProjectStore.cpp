@@ -127,6 +127,16 @@ void ProjectStore::setProject(Project next)
   dirty = true;
 }
 
+bool ProjectStore::setProjectName(const juce::String& name)
+{
+  const auto trimmed = name.trim();
+  if (trimmed.isEmpty())
+    return false;
+  project.name = trimmed;
+  dirty = true;
+  return true;
+}
+
 bool ProjectStore::updateCueRegion(const juce::String& cueId,
                                    double startSec,
                                    double endSec,
