@@ -768,6 +768,18 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onResetDemoProject = [this]
+  {
+    juce::String error;
+    if (! session.resetToDemoProject(error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onRelinkMedia = [this]
   {
     juce::String error;

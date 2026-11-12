@@ -566,6 +566,28 @@ bool AppSession::loadProjectFromFile(const juce::File& file, juce::String& error
   return true;
 }
 
+bool AppSession::resetToDemoProject(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se carrega o demo.");
+    statusMessage = error;
+    return false;
+  }
+
+  auto project = cuedeck::persistence::ProjectStore::makeDemoProject();
+  editDocument = cuedeck::media::EditDocument::makeDemo();
+  project.editor = editDocument;
+  projectStore.setProject(project);
+  projectStore.markDirty();
+  demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                  .getChildFile("cuedeck_demo_project.json");
+  applyLoadedProjectState();
+  statusMessage = cuedeck::u8s(u8"Projecto demo carregado (sem autoplay). Guardar como… para ficheiro permanente.");
+  error.clear();
+  return true;
+}
+
 bool AppSession::restoreProjectFromBackup(juce::String& error)
 {
   if (! projectStore.restoreFromLatestBackup(demoProject, error))

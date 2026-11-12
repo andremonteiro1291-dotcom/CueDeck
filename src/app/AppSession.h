@@ -97,6 +97,8 @@ public:
   bool restoreProjectFromBackup(juce::String& error);
   /** Carrega um caminho absoluto da lista de recentes. Sem autoplay. */
   bool loadProjectFromFile(const juce::File& file, juce::String& error);
+  /** Substitui a sessão pelo projecto demo (sem autoplay). Bloqueado em Espetáculo. */
+  bool resetToDemoProject(juce::String& error);
   const cuedeck::persistence::RecentProjectsStore& recentProjects() const noexcept { return recentStore; }
   void clearRecentProjects();
   /** Escreve diagnóstico local (sem telemetria). Devolve o caminho escrito. */
