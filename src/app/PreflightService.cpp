@@ -1,0 +1,176 @@
+#include "app/PreflightService.h"
+#include "app/Utf8.h"
+
+namespace cuedeck::app
+{
+namespace
+{
+juce::File recordingsDirectory()
+{
+  return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+           .getChildFile("CueDeck")
+           .getChildFile("Recordings");
+}
+
+bool directoryAcceptsWrite(const juce::File& dir)
+{
+  if (dir.existsAsFile())
+    return false;
+  if (dir.isDirectory())
+    return dir.hasWriteAccess();
+
+  auto parent = dir.getParentDirectory();
+  while (parent != dir)
+  {
+    if (parent.existsAsFile())
+      return false;
+    if (parent.isDirectory())
+      return parent.hasWriteAccess();
+    const auto next = parent.getParentDirectory();
+    if (next == parent)
+      return false;
+    parent = next;
+  }
+  return false;
+}
+
+struct OutputLabels
+{
+  juce::String pa;
+  juce::String click;
+};
+
+OutputLabels outputLabels(const cuedeck::persistence::Project& project)
+{
+  OutputLabels labels;
+  for (const auto& entry : project.routing)
+  {
+    if (entry.busId == "bus.pa" && labels.pa.isEmpty())
+      labels.pa = entry.deviceLabel.trim();
+    if (entry.busId == "bus.click" && labels.click.isEmpty())
+      labels.click = entry.deviceLabel.trim();
+  }
+  for (const auto& bus : project.buses)
+  {
+    if (bus.id == "bus.pa" && labels.pa.isEmpty())
+      labels.pa = bus.deviceLabel.trim();
+    if ((bus.id == "bus.click" || bus.role.equalsIgnoreCase("Click")) && labels.click.isEmpty())
+      labels.click = bus.deviceLabel.trim();
+  }
+  return labels;
+}
+
+bool secondaryStatusNames(const juce::String& status, const juce::String& deviceName)
+{
+  return deviceName.isNotEmpty() && status.startsWith(deviceName + " @ ");
+}
+
+void addItem(std::vector<PreflightItem>& items,
+             PreflightSeverity severity,
+             const char* code,
+             const juce::String& message)
+{
+  PreflightItem item;
+  item.severity = severity;
+  item.code = code;
+  item.message = message;
+  items.push_back(std::move(item));
+}
+}
+
+std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence::Project& project,
+                                                      const cuedeck::audio::AudioEngine& engine) const
+{
+  std::vector<PreflightItem> items;
+
+  if (engine.isPanicked())
+  {
+    addItem(items, PreflightSeverity::Block, "panic.rearm",
+            cuedeck::u8s(u8"Motor em PANIC; rearme necessário. O GO não dispara."));
+  }
+
+  juce::StringArray preferredLabels;
+  for (const auto& entry : project.routing)
+  {
+    const auto label = entry.deviceLabel.trim();
+    if (label.isNotEmpty() && ! preferredLabels.contains(label))
+      preferredLabels.add(label);
+  }
+
+  if (! preferredLabels.isEmpty())
+  {
+    // A enumeração só refresca nomes. Não abre o dispositivo nem troca o que está a tocar.
+    const auto names = const_cast<cuedeck::audio::AudioEngine&>(engine).getAvailableDeviceNames();
+    if (names.isEmpty())
+    {
+      addItem(items, PreflightSeverity::Warn, "device.list-empty",
+              cuedeck::u8s(u8"O routing tem nomes de dispositivo e a lista enumerada está vazia. Não se escolhe outro."));
+    }
+    else
+    {
+      for (const auto& label : preferredLabels)
+      {
+        if (names.contains(label))
+          continue;
+
+        juce::String buses;
+        for (const auto& entry : project.routing)
+        {
+          if (entry.deviceLabel.trim() != label)
+            continue;
+          if (buses.isNotEmpty())
+            buses << ", ";
+          buses << (entry.busId.isNotEmpty() ? entry.busId : "?");
+        }
+
+        addItem(items, PreflightSeverity::Block, "device.missing",
+                cuedeck::u8s(u8"Dispositivo «") + label + cuedeck::u8s(u8"» em falta (")
+                  + buses + cuedeck::u8s(u8"). Esse lado fica em silêncio."));
+      }
+    }
+  }
+
+  const auto labels = outputLabels(project);
+  const bool wantsSecondary = labels.click.isNotEmpty()
+                              && ! labels.click.equalsIgnoreCase(labels.pa);
+  const bool secondaryOpen = engine.hasSecondaryOpen();
+  const auto secondary = engine.secondaryStatus();
+
+  if (wantsSecondary && ! secondaryOpen)
+  {
+    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
+            cuedeck::u8s(u8"O click pede «") + labels.click
+              + cuedeck::u8s(u8"» e a saída secundária está fechada. O click fica em silêncio."));
+  }
+  else if (wantsSecondary && ! secondaryStatusNames(secondary, labels.click))
+  {
+    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
+            cuedeck::u8s(u8"A saída secundária aberta não é «") + labels.click
+              + cuedeck::u8s(u8"». Estado: ") + secondary);
+  }
+  else if (! wantsSecondary && secondaryOpen)
+  {
+    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
+            cuedeck::u8s(u8"A saída secundária está aberta e o click não pede um dispositivo diferente do PA."));
+  }
+
+  const auto recordings = recordingsDirectory();
+  if (! directoryAcceptsWrite(recordings))
+  {
+    addItem(items, PreflightSeverity::Warn, "recording.unwritable",
+            cuedeck::u8s(u8"A pasta de gravação não aceita escrita: ") + recordings.getFullPathName()
+              + cuedeck::u8s(u8". A toma não fica garantida."));
+  }
+
+  if (engine.sampleRate() != project.sampleRate || engine.bufferSize() != project.bufferSize)
+  {
+    addItem(items, PreflightSeverity::Warn, "engine.format",
+            cuedeck::u8s(u8"O dispositivo está em ") + juce::String(engine.sampleRate())
+              + cuedeck::u8s(u8" Hz, buffer ") + juce::String(engine.bufferSize())
+              + cuedeck::u8s(u8". O projecto pede ") + juce::String(project.sampleRate)
+              + cuedeck::u8s(u8" Hz, buffer ") + juce::String(project.bufferSize) + ".");
+  }
+
+  return items;
+}
+}

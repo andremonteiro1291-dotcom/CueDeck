@@ -51,6 +51,8 @@ target_sources(CueDeck PRIVATE
   src/app/AppSession.cpp
   src/app/AppSession.h
   src/app/AppView.h
+  src/app/PreflightService.cpp
+  src/app/PreflightService.h
   src/ui/MainComponent.cpp
   src/ui/MainComponent.h
   src/ui/LookAndFeelTokens.h

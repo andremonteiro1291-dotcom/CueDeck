@@ -586,6 +586,19 @@ void MainComponent::refreshAll()
                        session.engine().getAvailableDeviceNames());
   settingsView.setSyncLocked(session.timecode().isLocked());
   settingsView.setSecondaryDeviceStatus(session.engine().secondaryStatus());
+  if (session.currentView() == cuedeck::app::AppView::Settings)
+  {
+    const auto preflight = session.runPreflight();
+    juce::StringArray lines;
+    for (const auto& item : preflight.items)
+    {
+      const auto prefix = item.severity == cuedeck::app::PreflightSeverity::Block
+                            ? cuedeck::u8s(u8"Bloqueio: ")
+                            : cuedeck::u8s(u8"Aviso: ");
+      lines.add(prefix + item.message);
+    }
+    settingsView.setPreflightLines(lines);
+  }
   settingsView.setMasterRecordingStatus(session.masterRecordingStatus(),
                                         session.isMasterRecording());
   if (auto* rearm = rearmButton(*this))

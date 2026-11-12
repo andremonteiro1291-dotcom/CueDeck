@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/AppView.h"
+#include "app/PreflightService.h"
 #include "audio/AudioEngine.h"
 #include "control/CommandDispatcher.h"
 #include "control/MidiCommandRouter.h"
@@ -67,6 +68,9 @@ public:
   bool importAudioForPad(int padNumber, juce::String& error);
   bool applyAudioSettings(int sampleRate, int bufferSize,
                           const juce::String& deviceName, juce::String& error);
+
+  /** Lista bloqueios e avisos. Não abre dispositivos, não mostra diálogo e não toca. */
+  PreflightResult runPreflight();
 
   /** Grava só o master PA por omissão. Não inclui LTC, click nem preview. */
   bool startMasterRecording(juce::String& error);

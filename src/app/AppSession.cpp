@@ -301,6 +301,33 @@ bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
   return true;
 }
 
+PreflightResult AppSession::runPreflight()
+{
+  PreflightService service;
+  PreflightResult result;
+  result.items = service.evaluate(projectStore.getProject(), audioEngine);
+
+  int blocks = 0;
+  int warns = 0;
+  for (const auto& item : result.items)
+  {
+    if (item.severity == PreflightSeverity::Block)
+      ++blocks;
+    else
+      ++warns;
+  }
+
+  if (result.items.empty())
+    result.status = cuedeck::u8s(u8"Preflight sem bloqueios nem avisos.");
+  else
+    result.status = cuedeck::u8s(u8"Preflight: ") + juce::String(blocks)
+                    + cuedeck::u8s(u8" bloqueios, ") + juce::String(warns)
+                    + cuedeck::u8s(u8" avisos.");
+
+  statusMessage = result.status;
+  return result;
+}
+
 bool AppSession::startMasterRecording(juce::String& error)
 {
   const auto directory = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)

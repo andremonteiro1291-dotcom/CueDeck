@@ -27,6 +27,9 @@ public:
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
   void setSyncLocked(bool locked);
   void setSecondaryDeviceStatus(const juce::String& status);
+
+  /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
+  void setPreflightLines(const juce::StringArray& lines);
   void setMasterRecordingStatus(const juce::String& status, bool recording);
 
   int getDraftSampleRate() const;
@@ -56,6 +59,10 @@ private:
   juce::ListBox deviceList { "Dispositivos" };
   juce::Label clockNote;
   juce::Label secondaryStatusLabel;
+  juce::TextButton preflightToggle;
+  juce::Label preflightBody;
+  juce::StringArray preflightLines;
+  bool preflightOpen { true };
   juce::Label masterRecordCaption;
   juce::Label masterRecordStatusLabel;
   juce::TextButton startMasterRecordButton { cuedeck::u8s(u8"Gravar master") };

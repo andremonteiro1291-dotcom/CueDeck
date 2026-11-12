@@ -63,6 +63,31 @@ SettingsView::SettingsView()
   secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(secondaryStatusLabel);
 
+  preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
+  preflightToggle.setWantsKeyboardFocus(false);
+  preflightToggle.setMouseClickGrabsKeyboardFocus(false);
+  preflightToggle.setClickingTogglesState(true);
+  preflightToggle.setToggleState(preflightOpen, juce::dontSendNotification);
+  preflightToggle.setColour(juce::TextButton::buttonColourId, surface);
+  preflightToggle.setColour(juce::TextButton::buttonOnColourId, surface);
+  preflightToggle.setColour(juce::TextButton::textColourOffId, textSecondary);
+  preflightToggle.setColour(juce::TextButton::textColourOnId, text);
+  preflightToggle.onClick = [this]
+  {
+    preflightOpen = preflightToggle.getToggleState();
+    updateSectionVisibility();
+    resized();
+  };
+  addAndMakeVisible(preflightToggle);
+
+  preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
+  preflightBody.setFont(segoe(12.0f));
+  preflightBody.setColour(juce::Label::textColourId, textSecondary);
+  preflightBody.setJustificationType(juce::Justification::topLeft);
+  preflightBody.setMinimumHorizontalScale(0.7f);
+  preflightBody.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(preflightBody);
+
   masterRecordCaption.setText(cuedeck::u8s(u8"Gravação do master (PA)"), juce::dontSendNotification);
   masterRecordCaption.setFont(segoe(12.0f, juce::Font::bold));
   masterRecordCaption.setColour(juce::Label::textColourId, text);
@@ -251,6 +276,14 @@ void SettingsView::resized()
     content.removeFromTop(4);
     secondaryStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
+    preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
+    content.removeFromTop(4);
+    if (preflightOpen)
+    {
+      const int bodyH = juce::jlimit(22, 72, juce::jmax(1, preflightLines.size()) * 18);
+      preflightBody.setBounds(content.removeFromTop(bodyH));
+      content.removeFromTop(6);
+    }
     masterRecordCaption.setBounds(content.removeFromTop(20));
     masterRecordStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
@@ -310,6 +343,18 @@ void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArr
   deviceList.updateContent();
   deviceList.repaint();
   repaint();
+}
+
+void SettingsView::setPreflightLines(const juce::StringArray& lines)
+{
+  const bool same = preflightLines == lines;
+  preflightLines = lines;
+  if (preflightLines.isEmpty())
+    preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
+  else
+    preflightBody.setText(preflightLines.joinIntoString("\n"), juce::dontSendNotification);
+  if (! same && preflightOpen && section == Section::Audio)
+    resized();
 }
 
 void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
@@ -379,6 +424,8 @@ void SettingsView::updateSectionVisibility()
   deviceList.setVisible(audio);
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
+  preflightToggle.setVisible(audio);
+  preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);
   masterRecordStatusLabel.setVisible(audio);
   startMasterRecordButton.setVisible(audio);
