@@ -9,6 +9,10 @@ struct DiagnosticSnapshot
 {
   juce::String appVersion { "0.1.0" };
   juce::String osName;
+  juce::String projectName;
+  juce::String sessionMode;
+  int cueCount = 0;
+  int snapshotCount = 0;
   juce::String deviceStatus;
   juce::String secondaryStatus;
   juce::String midiInputStatus;

@@ -6,6 +6,10 @@ int main()
 {
   cuedeck::diagnostics::DiagnosticSnapshot snap;
   snap.osName = "test-os";
+  snap.projectName = "Show Demo";
+  snap.sessionMode = "Ensaio";
+  snap.cueCount = 7;
+  snap.snapshotCount = 2;
   snap.deviceStatus = "PA OK";
   snap.sampleRate = 48000;
   snap.bufferSize = 256;
@@ -22,7 +26,8 @@ int main()
     return 1;
   }
   const auto text = out.loadFileAsString();
-  if (! text.contains("48000") || ! text.contains("PA OK") || ! text.contains("ok.demo"))
+  if (! text.contains("48000") || ! text.contains("PA OK") || ! text.contains("ok.demo")
+      || ! text.contains("Show Demo") || ! text.contains("Ensaio") || ! text.contains("Cues: 7"))
   {
     std::cerr << "conteúdo do diagnóstico incompleto\n";
     return 1;

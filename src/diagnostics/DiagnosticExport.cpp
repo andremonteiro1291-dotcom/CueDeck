@@ -11,7 +11,11 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "# CueDeck — diagnóstico local\n\n";
   text << "Gerado: " << juce::Time::getCurrentTime().toString(true, true, true, true) << "\n";
   text << "Versão: " << snap.appVersion << "\n";
-  text << "SO: " << snap.osName << "\n\n";
+  text << "SO: " << snap.osName << "\n";
+  text << cuedeck::u8s(u8"Projecto: ") << (snap.projectName.isNotEmpty() ? snap.projectName : "(sem nome)") << "\n";
+  text << "Modo: " << (snap.sessionMode.isNotEmpty() ? snap.sessionMode : "?") << "\n";
+  text << "Cues: " << snap.cueCount << "\n";
+  text << "Snapshots: " << snap.snapshotCount << "\n\n";
   text << "## Áudio\n\n";
   text << "- Sample rate: " << snap.sampleRate << "\n";
   text << "- Buffer: " << snap.bufferSize << "\n";

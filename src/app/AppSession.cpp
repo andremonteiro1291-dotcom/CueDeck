@@ -1146,6 +1146,18 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
 {
   cuedeck::diagnostics::DiagnosticSnapshot snap;
   snap.osName = juce::SystemStats::getOperatingSystemName();
+  {
+    const auto& project = projectStore.getProject();
+    snap.projectName = project.name;
+    snap.cueCount = (int) project.cues.size();
+    snap.snapshotCount = (int) project.snapshots.size();
+  }
+  switch (sessionMode)
+  {
+    case SessionMode::Espetaculo: snap.sessionMode = cuedeck::u8s(u8"Espetáculo"); break;
+    case SessionMode::Ensaio: snap.sessionMode = "Ensaio"; break;
+    default: snap.sessionMode = cuedeck::u8s(u8"Preparação"); break;
+  }
   snap.deviceStatus = audioEngine.deviceStatus();
   snap.secondaryStatus = audioEngine.secondaryStatus();
   snap.midiInputStatus = midiStatus;
