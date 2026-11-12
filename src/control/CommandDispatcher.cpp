@@ -44,7 +44,8 @@ bool cueRunsWithoutMedia(const juce::String& type)
       || type.equalsIgnoreCase("Timecode")
       || type.equalsIgnoreCase("Snapshot")
       || type.equalsIgnoreCase("Recall")
-      || type.equalsIgnoreCase("SnapshotRecall");
+      || type.equalsIgnoreCase("SnapshotRecall")
+      || type.equalsIgnoreCase("OscSend");
 }
 
 std::optional<cuedeck::sync::TimecodeFrame> parseTimecodePath(const juce::String& path, int defaultRate)
@@ -379,6 +380,15 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     {
       lastError = cuedeck::u8s(
         u8"Recall de snapshots ainda não implementado. A cue avançou sem alterar gains/plugins.");
+      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
+        fireStandbyCue(autoContinueDepth + 1);
+      return;
+    }
+
+    if (cueType.equalsIgnoreCase("OscSend"))
+    {
+      lastError = cuedeck::u8s(
+        u8"OSC Send ainda não implementado (ver praticas-osc.md). A cue avançou sem rede.");
       if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
         fireStandbyCue(autoContinueDepth + 1);
       return;
