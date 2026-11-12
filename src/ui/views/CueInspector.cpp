@@ -162,6 +162,25 @@ void CueInspector::paint(juce::Graphics& g)
   g.drawLine(0.0f, 0.0f, 0.0f, (float) getHeight(), 1.0f);
 }
 
+bool CueInspector::isInterestedInFileDrag(const juce::StringArray& files)
+{
+  for (const auto& f : files)
+  {
+    const auto ext = juce::File(f).getFileExtension().toLowerCase();
+    if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
+        || ext == ".mp3" || ext == ".ogg")
+      return true;
+  }
+  return false;
+}
+
+void CueInspector::filesDropped(const juce::StringArray& files, int, int)
+{
+  if (files.isEmpty() || ! onFileDropped)
+    return;
+  onFileDropped(juce::File(files[0]));
+}
+
 void CueInspector::resized()
 {
   auto area = getLocalBounds().reduced(14, 12);

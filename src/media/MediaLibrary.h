@@ -35,6 +35,9 @@ public:
    */
   static juce::File resolvePath(const juce::String& relativeOrAbsolute);
 
+  /** Confirma que o ficheiro existe e que um decoder JUCE o abre. */
+  static bool probeReadable(const juce::File& file, double& durationSec, juce::String& error);
+
 private:
   std::vector<MediaEntry> entries;
 };

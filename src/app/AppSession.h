@@ -52,6 +52,7 @@ public:
                          juce::String& error,
                          double gainDb = 0.0);
   bool importAudioForSelectedCue(juce::String& error);
+  bool assignFileToSelectedCue(const juce::File& source, juce::String& error);
   bool importAudioForPad(int padNumber, juce::String& error);
   bool applyAudioSettings(int sampleRate, int bufferSize,
                           const juce::String& deviceName, juce::String& error);

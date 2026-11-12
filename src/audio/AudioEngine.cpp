@@ -407,9 +407,19 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
         temp.getWritePointer(ch)[i] *= g;
     }
 
-    if (v.stopping && v.fadeGain <= 0.0f) { freeVoice(v); continue; }
-    if (v.transport.hasStreamFinished()) { freeVoice(v); continue; }
-    if (v.busId == "bus.preview") continue;
+    const bool knownLength = v.lengthSec > 0.05;
+    const bool finished = knownLength && v.transport.hasStreamFinished();
+    if (v.stopping && v.fadeGain <= 0.0f)
+    {
+      freeVoice(v);
+      continue;
+    }
+    if (v.busId == "bus.preview")
+    {
+      if (finished)
+        freeVoice(v);
+      continue;
+    }
 
     const float gain = busGainLinear(v.busId) * v.voiceGain;
     const int outCh = juce::jmin(2, numOutputChannels);
@@ -438,6 +448,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       meterPeakL[busIndex].store(juce::jmax(meterPeakL[busIndex].load(), peakL));
       meterPeakR[busIndex].store(juce::jmax(meterPeakR[busIndex].load(), peakR));
     }
+
+    if (finished)
+      freeVoice(v);
   }
 }
 }

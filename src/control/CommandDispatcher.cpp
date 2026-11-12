@@ -40,7 +40,27 @@ void CommandDispatcher::dispatch(Command command)
         lastGeneration = req->generation;
         lastStopFadeSec = req->fadeSec;
 
-        const auto path = cuedeck::media::MediaLibrary::resolvePath(req->mediaPath);
+        // A definição guardada no projecto é a fonte do ficheiro. O scheduler
+        // pode estar uma cópia atrás depois de importar.
+        if (store != nullptr)
+        {
+          for (const auto& cue : store->getProject().cues)
+          {
+            if (cue.id == req->cueId)
+            {
+              req->mediaPath = cue.mediaPath;
+              req->gainDb = cue.gainDb;
+              req->fadeSec = cue.fadeSec;
+              if (! cue.busSends.empty())
+                req->busId = cue.busSends.front().busId;
+              break;
+            }
+          }
+        }
+
+        auto path = juce::File(req->mediaPath);
+        if (! path.existsAsFile())
+          path = cuedeck::media::MediaLibrary::resolvePath(req->mediaPath);
         if (! path.existsAsFile())
         {
           lastError = "Ficheiro em falta: " + req->mediaPath;

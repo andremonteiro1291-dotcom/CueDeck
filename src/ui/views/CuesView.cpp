@@ -1,5 +1,6 @@
 #include "ui/views/CuesView.h"
 
+#include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
 #include <cmath>
@@ -215,11 +216,13 @@ void CuesView::paintListBoxItem(int rowNumber,
   }
   else
   {
-    g.setColour(tokens::textSecondary);
+    const auto resolved = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
+    const bool missing = ! resolved.existsAsFile();
+    g.setColour(missing ? tokens::danger : tokens::textSecondary);
     g.drawEllipse((float) cols.stateX + 2.0f, (float) height * 0.5f - 6.0f, 12.0f, 12.0f, 1.5f);
-    g.setFont(juce::FontOptions(11.0f));
-    g.setColour(tokens::text);
-    g.drawText("EM ESPERA",
+    g.setFont(juce::FontOptions(11.0f, missing ? juce::Font::bold : juce::Font::plain));
+    g.setColour(missing ? tokens::danger : tokens::text);
+    g.drawText(missing ? "FICHEIRO EM FALTA" : "EM ESPERA",
                cols.stateX + 18, 0, cols.stateW - 18, height,
                juce::Justification::centredLeft, true);
   }

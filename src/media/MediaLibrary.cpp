@@ -93,4 +93,30 @@ juce::File MediaLibrary::resolvePath(const juce::String& relativeOrAbsolute)
 
   return juce::File(CUEDECK_SOURCE_DIR).getChildFile(relativeOrAbsolute);
 }
+
+bool MediaLibrary::probeReadable(const juce::File& file, double& durationSec, juce::String& error)
+{
+  durationSec = 0.0;
+  if (! file.existsAsFile())
+  {
+    error = "Ficheiro em falta: " + file.getFullPathName();
+    return false;
+  }
+
+  std::unique_ptr<juce::AudioFormatReader> reader(sharedFormats().createReaderFor(file));
+  if (reader == nullptr)
+  {
+    error = "Sem decoder para " + file.getFileName()
+            + ". Usa WAV, AIFF, FLAC, MP3 ou OGG.";
+    return false;
+  }
+
+  if (reader->sampleRate > 0.0 && reader->lengthInSamples > 0)
+    durationSec = (double) reader->lengthInSamples / reader->sampleRate;
+  else
+    durationSec = 0.0;
+
+  error.clear();
+  return true;
+}
 }

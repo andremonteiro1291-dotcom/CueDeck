@@ -108,47 +108,82 @@ bool AppSession::chooseAndImport(juce::String& relativeOut, juce::String& error)
     return false;
   }
 
+  const auto absolute = cuedeck::media::MediaLibrary::resolvePath(relativeOut);
+  double duration = 0.0;
+  if (! cuedeck::media::MediaLibrary::probeReadable(absolute, duration, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+
+  relativeOut = absolute.getFullPathName();
   mediaLibrary.scanDemoFolder(mediaRoot);
-  statusMessage = "Importado: " + relativeOut;
+  statusMessage = "Ficheiro pronto: " + absolute.getFileName();
+  juce::ignoreUnused(duration);
   return true;
 }
 
-bool AppSession::importAudioForSelectedCue(juce::String& error)
+bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String& error)
 {
   auto* cue = scheduler.selectedCue();
   if (cue == nullptr)
   {
     error = "Nenhuma cue seleccionada.";
+    statusMessage = error;
     return false;
   }
 
-  juce::String relative;
-  if (! chooseAndImport(relative, error))
+  const auto cueId = cue->id;
+  juce::String storedPath;
+  const auto destDir = mediaRoot.getChildFile("imported");
+  if (! cuedeck::media::MediaImporter::importFile(source, destDir, storedPath, error))
+  {
+    statusMessage = error;
     return false;
+  }
+
+  const auto absolute = cuedeck::media::MediaLibrary::resolvePath(storedPath);
+  double duration = 0.0;
+  if (! cuedeck::media::MediaLibrary::probeReadable(absolute, duration, error))
+  {
+    statusMessage = error;
+    return false;
+  }
 
   for (auto& c : projectStore.getProjectMutable().cues)
   {
-    if (c.id == cue->id)
-    {
-      c.mediaPath = relative;
-      for (const auto& entry : mediaLibrary.getEntries())
-      {
-        if (entry.relativePath == relative && entry.durationSec > 0.0)
-        {
-          c.durationSec = entry.durationSec;
-          break;
-        }
-      }
-      projectStore.markDirty();
-      scheduler.setCues(projectStore.getProject().cues);
-      scheduler.selectById(c.id);
-      statusMessage = "Cue " + c.number + " → " + juce::File(relative).getFileName();
-      return true;
-    }
+    if (c.id != cueId)
+      continue;
+    c.mediaPath = absolute.getFullPathName();
+    if (duration > 0.0)
+      c.durationSec = duration;
+    projectStore.markDirty();
+    scheduler.setCues(projectStore.getProject().cues);
+    scheduler.selectById(c.id);
+    statusMessage = "Cue " + c.number + " → " + absolute.getFileName();
+    return true;
   }
 
   error = "Cue não encontrada no projecto.";
+  statusMessage = error;
   return false;
+}
+
+bool AppSession::importAudioForSelectedCue(juce::String& error)
+{
+  auto chooser = std::make_shared<juce::FileChooser>(
+    "Ficheiro da cue",
+    juce::File(),
+    "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.ogg");
+
+  if (! chooser->browseForFileToOpen())
+  {
+    error = "Importação cancelada.";
+    statusMessage = error;
+    return false;
+  }
+
+  return assignFileToSelectedCue(chooser->getResult(), error);
 }
 
 bool AppSession::importAudioForPad(int padNumber, juce::String& error)

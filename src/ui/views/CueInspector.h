@@ -10,7 +10,8 @@
 namespace cuedeck::ui
 {
 /** Painel de detalhe do cue seleccionado: waveform sintética, ganho, fade e saída. */
-class CueInspector final : public juce::Component
+class CueInspector final : public juce::Component,
+                             public juce::FileDragAndDropTarget
 {
 public:
   CueInspector();
@@ -18,6 +19,8 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  bool isInterestedInFileDrag(const juce::StringArray& files) override;
+  void filesDropped(const juce::StringArray& files, int x, int y) override;
 
   /** Actualiza o inspector; nullptr limpa o painel. */
   void setCue(const cuedeck::persistence::CueDefinition* cue);
@@ -27,6 +30,7 @@ public:
 
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
+  std::function<void(const juce::File& file)> onFileDropped;
 
 private:
   class WaveformPanel final : public juce::Component

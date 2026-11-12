@@ -78,6 +78,14 @@ void MainComponent::wireCallbacks()
   {
     session.store().updateSelectedCueGainFade(cueId, gain, fade);
   };
+  cueInspector.onFileDropped = [this](const juce::File& file)
+  {
+    juce::String error;
+    session.assignFileToSelectedCue(file, error);
+    refreshAll();
+    if (error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+  };
   cueInspector.onOutputChanged = [this](const juce::String& cueId, const juce::String& busId)
   {
     session.store().updateCueOutput(cueId, busId);
