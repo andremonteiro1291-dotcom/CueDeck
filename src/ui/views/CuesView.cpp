@@ -477,6 +477,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertGroupCue();
     return true;
   }
+  if (key == juce::KeyPress('l', juce::ModifierKeys::ctrlModifier, 0) && onInsertPlaylistCue)
+  {
+    onInsertPlaylistCue();
+    return true;
+  }
   return false;
 }
 

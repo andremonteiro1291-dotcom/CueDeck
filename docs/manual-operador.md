@@ -54,6 +54,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Ciclar transição**: Ctrl+T (Manual → AutoContinue → AutoFollow; bloqueado em Espetáculo).
 - **Renumerar 01…N**: Ctrl+R pela ordem da lista (útil após Alt+↑/↓; bloqueado em Espetáculo). Cuidado: altera números usados por MSC Q_number.
 - **Novo Grupo**: Ctrl+G (Parallel vazio; filhos no inspector; bloqueado em Espetáculo).
+- **Nova Playlist**: Ctrl+L (vazia; itens no inspector; bloqueado em Espetáculo).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 

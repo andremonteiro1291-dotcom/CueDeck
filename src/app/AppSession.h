@@ -118,6 +118,8 @@ public:
   bool renumberCuesSequential(juce::String& error);
   /** Insere Group Parallel vazio. Bloqueado em Espetáculo. */
   juce::String insertGroupCue(juce::String& error);
+  /** Insere Playlist vazia. Bloqueado em Espetáculo. */
+  juce::String insertPlaylistCue(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

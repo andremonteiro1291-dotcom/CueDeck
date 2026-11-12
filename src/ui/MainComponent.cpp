@@ -388,6 +388,18 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onInsertPlaylistCue = [this]
+  {
+    juce::String error;
+    if (session.insertPlaylistCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 
   cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
   {

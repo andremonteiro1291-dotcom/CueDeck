@@ -189,6 +189,8 @@ public:
 
   /** Insere Group vazio (Parallel). Devolve o novo id. */
   juce::String insertGroupCue(int afterIndex);
+  /** Insere Playlist vazia. Devolve o novo id. */
+  juce::String insertPlaylistCue(int afterIndex);
 
 private:
   Project project;

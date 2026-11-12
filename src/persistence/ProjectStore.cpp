@@ -397,6 +397,25 @@ juce::String ProjectStore::insertGroupCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+juce::String ProjectStore::insertPlaylistCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Lista");
+  c.type = "Playlist";
+  c.durationSec = 0.0;
+  c.colourHex = "E6B45D";
+  c.transition = "Manual";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

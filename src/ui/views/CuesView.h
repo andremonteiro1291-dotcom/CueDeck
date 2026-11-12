@@ -55,6 +55,8 @@ public:
   std::function<void()> onRenumberCues;
   /** Ctrl+G: novo Group Parallel. */
   std::function<void()> onInsertGroupCue;
+  /** Ctrl+L: nova Playlist. */
+  std::function<void()> onInsertPlaylistCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

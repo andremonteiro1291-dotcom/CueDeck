@@ -730,6 +730,22 @@ juce::String AppSession::insertGroupCue(juce::String& error)
   return id;
 }
 
+juce::String AppSession::insertPlaylistCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertPlaylistCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Playlist vazia criada (adicionar itens no inspector).");
+  error.clear();
+  return id;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)
