@@ -27,6 +27,7 @@ public:
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
   void setSyncLocked(bool locked);
   void setSecondaryDeviceStatus(const juce::String& status);
+  void setMidiInputStatus(const juce::String& status);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -59,6 +60,8 @@ private:
   juce::ListBox deviceList { "Dispositivos" };
   juce::Label clockNote;
   juce::Label secondaryStatusLabel;
+  juce::Label midiMapNote;
+  juce::Label midiInputStatusLabel;
   juce::TextButton preflightToggle;
   juce::Label preflightBody;
   juce::StringArray preflightLines;

@@ -27,13 +27,54 @@ void AppSession::initialise()
   commands.bind(scheduler, audioEngine, projectStore);
   midiRouter.applyDefaultBindings();
   midiRouter.bindArmStandby(40);
+  openDefaultMidiInput();
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
 
 void AppSession::shutdown()
 {
+  closeMidiInput();
   audioEngine.shutdown();
+}
+
+void AppSession::openDefaultMidiInput()
+{
+  closeMidiInput();
+  const auto devices = juce::MidiInput::getAvailableDevices();
+  if (devices.isEmpty())
+  {
+    midiStatus = cuedeck::u8s(u8"MIDI: nenhum dispositivo de entrada.");
+    return;
+  }
+
+  midiInput = juce::MidiInput::openDevice(devices[0].identifier, this);
+  if (midiInput == nullptr)
+  {
+    midiStatus = cuedeck::u8s(u8"MIDI: não foi possível abrir «") + devices[0].name + cuedeck::u8s(u8"».");
+    return;
+  }
+
+  midiInput->start();
+  midiStatus = cuedeck::u8s(u8"MIDI: a ouvir «") + devices[0].name + cuedeck::u8s(u8"».");
+}
+
+void AppSession::closeMidiInput()
+{
+  if (midiInput != nullptr)
+  {
+    midiInput->stop();
+    midiInput.reset();
+  }
+}
+
+void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
+{
+  // O callback MIDI não é a message thread: o despacho do GO fica lá.
+  juce::MessageManager::callAsync([this, message]
+  {
+    handleMidiMessage(message);
+  });
 }
 
 void AppSession::setMode(SessionMode next) noexcept

@@ -605,6 +605,7 @@ void MainComponent::refreshAll()
                        session.engine().getAvailableDeviceNames());
   settingsView.setSyncLocked(session.timecode().isLocked());
   settingsView.setSecondaryDeviceStatus(session.engine().secondaryStatus());
+  settingsView.setMidiInputStatus(session.midiInputStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
     const auto preflight = session.runPreflight();

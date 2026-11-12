@@ -14,6 +14,10 @@
 #include "persistence/ProjectStore.h"
 #include "plugins/PluginHostController.h"
 
+#include <juce_audio_devices/juce_audio_devices.h>
+
+#include <memory>
+
 namespace cuedeck::app
 {
 /** Modos exclusivos de trabalho. Preparação é o de omissão. Trocar de modo não toca nem pára. */
@@ -25,11 +29,11 @@ enum class SessionMode
 };
 
 /** Estado partilhado da aplicação — UI só observa e despacha comandos. */
-class AppSession
+class AppSession final : private juce::MidiInputCallback
 {
 public:
   AppSession();
-  ~AppSession();
+  ~AppSession() override;
 
   void initialise();
   void shutdown();
@@ -55,6 +59,7 @@ public:
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
   juce::String lastStatus() const { return statusMessage; }
+  juce::String midiInputStatus() const { return midiStatus; }
 
   bool saveProject(juce::String& error);
   bool loadProject(juce::String& error);
@@ -85,6 +90,9 @@ public:
   void handleMidiMessage(const juce::MidiMessage& message);
 
 private:
+  void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
+  void openDefaultMidiInput();
+  void closeMidiInput();
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
 
@@ -98,6 +106,8 @@ private:
   cuedeck::media::EditDocument editDocument;
   cuedeck::control::TimecodeClock tcClock;
   cuedeck::control::MidiCommandRouter midiRouter;
+  std::unique_ptr<juce::MidiInput> midiInput;
+  juce::String midiStatus;
 
   AppView view { AppView::Cues };
   SessionMode sessionMode { SessionMode::Preparacao };

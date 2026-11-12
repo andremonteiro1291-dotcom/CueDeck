@@ -63,6 +63,21 @@ SettingsView::SettingsView()
   secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(secondaryStatusLabel);
 
+  midiMapNote.setText(cuedeck::u8s(u8"MIDI: Note On 36=GO, 37=Stop, 38=Panic, 39=Pause, 40=avançar standby. Velocity 0 não dispara."),
+                      juce::dontSendNotification);
+  midiMapNote.setFont(segoe(12.0f));
+  midiMapNote.setColour(juce::Label::textColourId, textSecondary);
+  midiMapNote.setJustificationType(juce::Justification::centredLeft);
+  midiMapNote.setMinimumHorizontalScale(0.6f);
+  addAndMakeVisible(midiMapNote);
+
+  midiInputStatusLabel.setFont(segoe(12.0f));
+  midiInputStatusLabel.setColour(juce::Label::textColourId, text);
+  midiInputStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  midiInputStatusLabel.setMinimumHorizontalScale(0.65f);
+  midiInputStatusLabel.setText(cuedeck::u8s(u8"MIDI: sem estado."), juce::dontSendNotification);
+  addAndMakeVisible(midiInputStatusLabel);
+
   preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
   preflightToggle.setWantsKeyboardFocus(false);
   preflightToggle.setMouseClickGrabsKeyboardFocus(false);
@@ -275,6 +290,10 @@ void SettingsView::resized()
     clockNote.setBounds(content.removeFromTop(28));
     content.removeFromTop(4);
     secondaryStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
+    midiMapNote.setBounds(content.removeFromTop(36));
+    content.removeFromTop(2);
+    midiInputStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
     content.removeFromTop(4);
@@ -364,6 +383,12 @@ void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
                                juce::dontSendNotification);
 }
 
+void SettingsView::setMidiInputStatus(const juce::String& status)
+{
+  midiInputStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI: sem estado."),
+                               juce::dontSendNotification);
+}
+
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
 {
   masterRecordStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"Sem gravação."),
@@ -424,6 +449,8 @@ void SettingsView::updateSectionVisibility()
   deviceList.setVisible(audio);
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
+  midiMapNote.setVisible(audio);
+  midiInputStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);

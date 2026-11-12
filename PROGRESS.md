@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-Remoto em `926fb2d`. Sessão sem perguntas. Build Release e **15/15** testes.
+Remoto a actualizar após MIDI físico. Sessão sem perguntas. Build Release e **15/15** testes.
 
-**Feito nesta noite:** Group paralelo/sequencial + AutoFollow; Stems recusado no GO (sem fingir); Wait + Auto-continua de áudio; saída secundária isolada; MasterRecorder; Playlist; editor no JSON; pool 16; medidores 32 slots; plugins «em processo»; Preflight; MIDI Note On (vel>0) com `handleMidiMessage` (falta ligar o dispositivo MIDI físico).
+**Feito nesta noite:** Group paralelo/sequencial + AutoFollow; Stems recusado no GO; Wait + Auto-continua; saída secundária isolada; MasterRecorder; Playlist; editor no JSON; pool 16; medidores 32 slots; plugins «em processo»; Preflight; MIDI Note On com `handleMidiMessage` e abertura do primeiro `MidiInput` disponível; nota de mapa MIDI nas definições; pesquisa do instalador.
 
-**Ainda por fazer:** ASRC; VST fora de processo; LTC/MTC físico; `MidiInput` → `handleMidiMessage`; cursor Stems real; 128 vozes medidas; instalador; ensaio de carga. Não certificar hardware.
+**Ainda por fazer:** ASRC; VST fora de processo; LTC/MTC físico; cursor Stems; escolha de dispositivo MIDI; 128 vozes medidas; instalador; ensaio de carga. Não certificar hardware.
 
-O chat GitHub atingiu limite de uso; os últimos commits foram feitos pelo coordenador com a mesma identidade. A equipa continua nos chats fixos quando o limite permitir.
+Os chats fixos esgotaram o limite de uso; o coordenador continua sozinho com a mesma identidade nos commits.
 
 ## Build
 
