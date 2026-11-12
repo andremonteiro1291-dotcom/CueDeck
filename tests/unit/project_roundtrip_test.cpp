@@ -6,6 +6,7 @@ int main()
 {
   cuedeck::persistence::ProjectStore store;
   store.setProject(cuedeck::persistence::ProjectStore::makeDemoProject());
+  store.getProjectMutable().editor.setEditMode("ripple");
 
   const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
                       .getChildFile("cuedeck_roundtrip_test.json");
@@ -36,6 +37,12 @@ int main()
   if (loaded.isDirty())
   {
     std::cerr << "Load não deve ficar dirty\n";
+    return 1;
+  }
+
+  if (b.editor.editMode() != "ripple")
+  {
+    std::cerr << "A chave editor não sobreviveu ao save/load\n";
     return 1;
   }
 
