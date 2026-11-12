@@ -35,7 +35,7 @@ Get-ChildItem $demoSrc -File -ErrorAction SilentlyContinue |
   ForEach-Object { Copy-Item $_.FullName (Join-Path $OutDir "assets\demo\$($_.Name)") }
 
 $root = Join-Path $PSScriptRoot ".."
-foreach ($lic in @("LICENSE", "docs\licenses.md")) {
+foreach ($lic in @("LICENSE", "docs\licenses.md", "docs\manual-operador.md")) {
   $src = Join-Path $root $lic
   if (Test-Path $src) {
     $destName = Split-Path $lic -Leaf
@@ -48,6 +48,7 @@ $readme = Join-Path $OutDir "LEIA-ME.txt"
 CueDeck — pacote portátil (desenvolvimento)
 
 - Licença: AGPLv3 (ver LICENSE). Notas de terceiros em licenses.md.
+- Manual rápido: manual-operador.md.
 - Não instala drivers de áudio.
 - Não escolhe um dispositivo por omissão em silêncio.
 - Corra CueDeck.exe e use Configurações + Preflight antes do ensaio.

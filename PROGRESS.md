@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `2dde1f7` — MIDI Clock OUT com F8 + Start/Stop (FA/FC).
+**HEAD:** a actualizar com manual do operador.
 
 Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
@@ -23,6 +23,7 @@ Build Release + **22/22** CTest OK. Sem certificação de hardware.
 | Rastreio + scripts | `REQUIREMENTS_TRACEABILITY`, perfil, portátil+AGPL |
 | VST probe | `outOfProcessHosting=false` |
 | MIDI Clock OUT | F8 + FA/FC; desligado por omissão; não sincroniza o PA |
+| Manual operador | `docs/manual-operador.md` (rascunho) no pacote portátil |
 
 ### Ainda por fazer
 
@@ -46,4 +47,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Perfil de carga no PC de referência (`Run-VoiceLoadProfile.ps1` preenchido); ou isolamento VST.
+Preencher um perfil de carga real no PC de referência; ou Continue (0xFB) no Clock OUT.

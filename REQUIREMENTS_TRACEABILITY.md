@@ -24,7 +24,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
 | VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
-| Instalador / portátil Windows | `scripts/Package-CueDeckPortable.ps1` | docs/research/praticas-instalador-windows.md | parcial (folder portátil; MSI/assinatura pendente) |
+| Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + LICENSE + manual | docs/research/praticas-instalador-windows.md | parcial (folder portátil; MSI/assinatura pendente) |
+| Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (rascunho overnight) |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1` | pendente (modelo; sem medição) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
