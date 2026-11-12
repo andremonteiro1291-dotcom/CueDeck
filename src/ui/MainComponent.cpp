@@ -1047,6 +1047,7 @@ void MainComponent::refreshAll()
   settingsView.setMidiClockOutEnabled(session.midiClockOut().isEnabled(),
                                       session.midiClockOut().isRunning());
   settingsView.setMtcStatus(session.mtcStatus() + " · " + session.mscStatus()
+                            + " · " + session.mmcStatus()
                             + " · " + session.midiOutputFeedbackStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {

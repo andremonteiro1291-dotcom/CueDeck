@@ -996,7 +996,7 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
   snap.midiOutputStatus = midiOutputStatus;
   snap.midiClockStatus = midiClockStatus();
   snap.mtcStatus = mtcDecoder.statusText();
-  snap.mscStatus = mscDecoder.statusText();
+  snap.mscStatus = mscDecoder.statusText() + " | " + mmcDecoder.statusText();
   snap.clockLossStatus = clockLossStatus;
   snap.sampleRate = audioEngine.sampleRate();
   snap.bufferSize = audioEngine.bufferSize();
@@ -1389,6 +1389,25 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
         break;
       case cuedeck::control::MscCommand::Resume:
         audioEngine.resumeAll();
+        break;
+    }
+    return;
+  }
+
+  if (auto mmc = mmcDecoder.handleMessage(message))
+  {
+    switch (mmc->command)
+    {
+      case cuedeck::control::MmcCommand::Stop:
+        commands.dispatch(cuedeck::control::Command::StopAll);
+        break;
+      case cuedeck::control::MmcCommand::Play:
+        // Honesto: não dispara GO de cue; só retoma vozes em pausa.
+        audioEngine.resumeAll();
+        statusMessage = mmcDecoder.statusText();
+        break;
+      case cuedeck::control::MmcCommand::Pause:
+        commands.dispatch(cuedeck::control::Command::PauseAll);
         break;
     }
     return;

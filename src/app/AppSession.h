@@ -9,6 +9,7 @@
 #include "control/MidiClockTransmitter.h"
 #include "control/MidiCommandRouter.h"
 #include "control/MidiLoopGuard.h"
+#include "control/MmcCommandDecoder.h"
 #include "control/MscCommandDecoder.h"
 #include "control/MtcQuarterFrameDecoder.h"
 #include "control/TimecodeClock.h"
@@ -64,6 +65,7 @@ public:
   cuedeck::control::MidiClockTransmitter& midiClockOut() noexcept { return midiClockTx; }
   juce::String mtcStatus() const { return mtcDecoder.statusText(); }
   juce::String mscStatus() const { return mscDecoder.statusText(); }
+  juce::String mmcStatus() const { return mmcDecoder.statusText(); }
   juce::String midiOutputFeedbackStatus() const { return midiOutputStatus; }
 
   AppView currentView() const noexcept { return view; }
@@ -210,6 +212,7 @@ private:
   cuedeck::control::MidiClockTransmitter midiClockTx;
   cuedeck::control::MtcQuarterFrameDecoder mtcDecoder;
   cuedeck::control::MscCommandDecoder mscDecoder;
+  cuedeck::control::MmcCommandDecoder mmcDecoder;
   cuedeck::control::MidiLoopGuard midiLoopGuard;
   cuedeck::platform::WindowsSleepGuard sleepGuard;
   std::unique_ptr<juce::MidiInput> midiInput;

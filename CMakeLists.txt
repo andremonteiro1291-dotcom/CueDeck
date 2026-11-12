@@ -116,6 +116,8 @@ target_sources(CueDeck PRIVATE
   src/control/MtcQuarterFrameDecoder.h
   src/control/MscCommandDecoder.cpp
   src/control/MscCommandDecoder.h
+  src/control/MmcCommandDecoder.cpp
+  src/control/MmcCommandDecoder.h
   src/control/MidiLoopGuard.cpp
   src/control/MidiLoopGuard.h
   src/platform/WindowsSleepGuard.cpp
@@ -452,6 +454,22 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_core
   )
   add_test(NAME msc_decoder COMMAND cuedeck_msc_test)
+
+  juce_add_console_app(cuedeck_mmc_test PRODUCT_NAME "cuedeck_mmc_test")
+  target_sources(cuedeck_mmc_test PRIVATE
+    tests/unit/mmc_decoder_test.cpp
+    src/control/MmcCommandDecoder.cpp
+  )
+  target_include_directories(cuedeck_mmc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_mmc_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_mmc_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_core
+  )
+  add_test(NAME mmc_decoder COMMAND cuedeck_mmc_test)
 
   juce_add_console_app(cuedeck_recent_test PRODUCT_NAME "cuedeck_recent_test")
   target_sources(cuedeck_recent_test PRIVATE

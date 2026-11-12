@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `0e36f47` — número de cue editável; preflight duplicate-number; MSC Q_list; reordenar membros.
+**HEAD:** (push) — MMC STOP/PLAY/PAUSE; limitacoes.md; Snapshot/Fade shortcuts; cue Nº.
 
-Build Release + **31/31** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+Build Release + **32** CTest (incl. mmc_decoder). Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot · MSC Q_number/Q_list · Fade · LTC fixture · Espetáculo mute/solo sync · Ctrl+Shift+X · reorder membros · edit Nº · preflight group.empty + cue.duplicate-number
+Snapshot · MSC Q_number/Q_list · MMC mínimo · Fade · LTC fixture · Espetáculo mute/solo · Ctrl+Shift+X/S/F · reorder membros · edit Nº · preflight duplicate-number · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · multi-cue-list MSC · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · multi-cue-list MSC · OSC real · plugins em snapshot · MMC locate
 
 ## Build
 
