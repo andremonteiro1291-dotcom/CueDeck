@@ -1303,6 +1303,16 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     return true;
   }
+  if (key == juce::KeyPress('d', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0))
+  {
+    juce::File out;
+    juce::String error;
+    if (! session.exportDiagnostic(out, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    return true;
+  }
   // Ctrl+1…6: vistas (Cues → Pads → Timeline → Mixer → Routing → Configurações).
   // Comparar KeyPress completo: com Ctrl, getTextCharacter() pode ser 0 no Windows.
   {
