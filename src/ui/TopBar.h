@@ -6,7 +6,7 @@
 
 namespace cuedeck::ui
 {
-/** Barra superior: marca, projecto, modo, estado, engine e timecode LTC. */
+/** Barra superior: marca, projecto, modo, estado, engine e timecode (interno ou LTC). */
 class TopBar final : public juce::Component
 {
 public:
@@ -20,6 +20,8 @@ public:
   void setSaved(bool saved);
   void setEngineInfo(const juce::String& info);
   void setTimecode(const juce::String& timecode);
+  /** Meta do TC: fps + locked (fonte externa) vs TC interno cosmético. */
+  void setTimecodeMeta(int frameRate, bool locked);
 
   /** 0 Preparação, 1 Espetáculo, 2 Ensaio. Os três botões são exclusivos. */
   std::function<void(int)> onModeChanged;
@@ -42,6 +44,7 @@ private:
   int selectedMode = 0;
 
   bool isSaved { true };
+  bool timecodeLocked { false };
 
   static juce::Font segoe(float height, int style = juce::Font::plain);
 

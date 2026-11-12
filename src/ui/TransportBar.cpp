@@ -29,6 +29,7 @@ TransportBar::TransportBar()
 
   styleButton(goButton, playing, background);
   goButton.setButtonText("   GO");
+  goButton.setTooltip(cuedeck::u8s(u8"GO — Space (sem modificadores)"));
   goButton.onClick = [this]
   {
     if (onGo)
@@ -53,6 +54,7 @@ TransportBar::TransportBar()
   addAndMakeVisible(remainingLabel);
 
   styleButton(pauseButton, surface, text);
+  pauseButton.setTooltip(cuedeck::u8s(u8"Pausa — Ctrl+Space"));
   pauseButton.onClick = [this]
   {
     if (onPause)
@@ -61,6 +63,7 @@ TransportBar::TransportBar()
   addAndMakeVisible(pauseButton);
 
   styleButton(stopButton, surface, text);
+  stopButton.setTooltip(cuedeck::u8s(u8"Stop — Ctrl+. (ponto)"));
   stopButton.onClick = [this]
   {
     if (onStop)
@@ -69,6 +72,7 @@ TransportBar::TransportBar()
   addAndMakeVisible(stopButton);
 
   styleButton(panicButton, danger, text);
+  panicButton.setTooltip(cuedeck::u8s(u8"PANIC — Escape; R para rearmar"));
   panicButton.onClick = [this]
   {
     if (onPanic)

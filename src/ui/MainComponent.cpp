@@ -131,6 +131,7 @@ MainComponent::MainComponent()
   rearm->setComponentID("rearm");
   rearm->setWantsKeyboardFocus(false);
   rearm->setMouseClickGrabsKeyboardFocus(false);
+  rearm->setTooltip(cuedeck::u8s(u8"Rearmar — R (só com PANIC activo)"));
   rearm->setColour(juce::TextButton::buttonColourId, tokens::warning);
   rearm->setColour(juce::TextButton::textColourOffId, tokens::background);
   rearm->onClick = [this]
@@ -1217,6 +1218,7 @@ void MainComponent::refreshAll()
                        + cuedeck::u8s(u8" · ")
                        + session.engine().secondaryStatus());
   topBar.setTimecode(juce::String(session.timecode().getDisplayString()));
+  topBar.setTimecodeMeta(session.timecode().frameRate(), session.timecode().isLocked());
 
   if (const auto* next = session.cues().standbyCue())
   {
@@ -1458,6 +1460,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
       && ! key.getModifiers().isAltDown())
   {
     onPause();
+    return true;
+  }
+  // Ctrl+. = Stop (espelha Pause; não é GO).
+  if (key == juce::KeyPress('.', juce::ModifierKeys::ctrlModifier, 0)
+      && ! key.getModifiers().isShiftDown()
+      && ! key.getModifiers().isAltDown())
+  {
+    onStop();
     return true;
   }
   if (key.getKeyCode() == juce::KeyPress::spaceKey

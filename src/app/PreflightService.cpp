@@ -89,7 +89,8 @@ void addItem(std::vector<PreflightItem>& items,
 
 std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence::Project& project,
                                                       const cuedeck::audio::AudioEngine& engine,
-                                                      const juce::String& midiInputStatus) const
+                                                      const juce::String& midiInputStatus,
+                                                      bool midiOutputOpen) const
 {
   std::vector<PreflightItem> items;
 
@@ -451,12 +452,17 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   int badMidiSend = 0;
+  int midiSendCount = 0;
+  juce::String firstMidiSendId;
   int badTimecode = 0;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
     if (type.equalsIgnoreCase("MidiSend"))
     {
+      ++midiSendCount;
+      if (firstMidiSendId.isEmpty())
+        firstMidiSendId = cue.id;
       if (cue.mediaPath.isEmpty()
           || ! cuedeck::control::parseMidiSendPath(cue.mediaPath).has_value())
         ++badMidiSend;
@@ -469,6 +475,13 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
       if (parts.size() < 4)
         ++badTimecode;
     }
+  }
+  if (midiSendCount > 0 && ! midiOutputOpen)
+  {
+    addItem(items, PreflightSeverity::Warn, "midisend.no-output",
+            cuedeck::u8s(u8"Há ") + juce::String(midiSendCount)
+              + cuedeck::u8s(u8" cue(s) MidiSend sem saída MIDI aberta. O GO avança sem enviar."),
+            firstMidiSendId);
   }
   if (badMidiSend > 0)
   {

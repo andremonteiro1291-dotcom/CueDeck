@@ -28,6 +28,7 @@ SideNav::SideNav()
   items = {
     { AppView::Cues, "Cues", {} },
     { AppView::Pads, "Pads", {} },
+    { AppView::Timeline, "Timeline", {} },
     { AppView::Mixer, "Mixer", {} },
     { AppView::Routing, "Routing", {} },
     { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },

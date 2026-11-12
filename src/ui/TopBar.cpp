@@ -65,13 +65,13 @@ TopBar::TopBar()
   timecodeMetaLabel.setFont(segoe(11.0f));
   timecodeMetaLabel.setColour(juce::Label::textColourId, textSecondary);
   timecodeMetaLabel.setJustificationType(juce::Justification::centredRight);
-  timecodeMetaLabel.setText(cuedeck::u8s(u8"LTC · 25 fps · LOCK"), juce::dontSendNotification);
   addAndMakeVisible(timecodeMetaLabel);
 
   setProjectName(cuedeck::u8s(u8"Espetáculo 01"));
   setSaved(true);
   setEngineInfo("48 kHz");
   setTimecode("00:00:00:00");
+  setTimecodeMeta(25, false);
 
   setSize(1280, kBarHeight);
 }
@@ -109,7 +109,8 @@ void TopBar::paint(juce::Graphics& g)
     g.fillEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f);
   }
 
-  // Meta LOCK — ponto verde.
+  // Ponto só quando há lock de fonte externa (nunca verde permanente).
+  if (timecodeLocked)
   {
     const auto meta = timecodeMetaLabel.getBounds().toFloat();
     g.setColour(playing);
@@ -207,5 +208,19 @@ void TopBar::setEngineInfo(const juce::String& info)
 void TopBar::setTimecode(const juce::String& timecode)
 {
   timecodeLabel.setText(timecode, juce::dontSendNotification);
+}
+
+void TopBar::setTimecodeMeta(int frameRate, bool locked)
+{
+  timecodeLocked = locked;
+  const auto fps = juce::String(juce::jmax(1, frameRate));
+  if (locked)
+    timecodeMetaLabel.setText(cuedeck::u8s(u8"LTC · ") + fps + cuedeck::u8s(u8" fps · LOCK"),
+                              juce::dontSendNotification);
+  else
+    timecodeMetaLabel.setText(cuedeck::u8s(u8"TC interno · ") + fps
+                                + cuedeck::u8s(u8" fps · sem lock HW"),
+                              juce::dontSendNotification);
+  repaint();
 }
 }

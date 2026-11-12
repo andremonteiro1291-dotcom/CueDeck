@@ -52,13 +52,15 @@ CueDeck — pacote portátil (desenvolvimento)
 - Limitações honestas: limitacoes.md.
 - Não instala drivers de áudio.
 - Não escolhe um dispositivo por omissão em silêncio.
-- Corra CueDeck.exe e use Configurações + Preflight antes do ensaio.
+- Corra CueDeck.exe e use Configurações + Preflight (Ctrl+P) antes do ensaio.
 - ASIO só existe se o driver da placa já estiver instalado no Windows.
 - Ver media-report.md e source-manifest.md neste folder.
 - OSC e Stream Deck/Companion ainda não estão implementados.
 - Folha de cues / diagnóstico: Configurações → Geral (Documentos\CueDeck).
-- Lista de cues: Ctrl+F filtrar, Enter no Nº arma standby, Ctrl+J ir à standby.
-- Vistas: Ctrl+1…6. Folha de cues: Ctrl+E. Diagnóstico: Ctrl+Shift+D. Restaurar .bak em Configurações → Geral.
+- Transporte: Space=GO · Ctrl+Space=Pausa · Ctrl+.=Stop · Esc=PANIC · R=Rearmar (com PANIC).
+- Lista de cues: Ctrl+F filtrar (nº/nome/tipo/notas), Enter no Nº arma standby, Ctrl+J ir à standby.
+- Vistas: Ctrl+1…6 (inclui Timeline). Folha: Ctrl+E. Diagnóstico: Ctrl+Shift+D. Restaurar .bak em Configurações → Geral.
+- TC na barra: «TC interno · sem lock HW» até haver fonte externa; não é certificação LTC.
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8
 

@@ -29,7 +29,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **GO** dispara a cue em standby.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
 - O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
-- Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
+- Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; Ctrl+. = Stop; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
 - **Wait activa**: a barra de transporte mostra o countdown (amostras do motor → UI). O AutoFollow continua a ser o motor, não o timer da interface.
 - **Vistas**: Ctrl+1 Cues · Ctrl+2 Pads · Ctrl+3 Timeline · Ctrl+4 Mixer · Ctrl+5 Routing · Ctrl+6 Configurações.
 - A lista de cues faz scroll automático para a standby quando esta muda (GO / autofollow / MSC), respeitando o filtro.
@@ -45,11 +45,10 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Clock IN** mostra BPM estimado; **não comanda o áudio**.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
-- **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético. Não cobre Lighting nem cues numeradas.
+- **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara. Lighting / All-types / `Q_path` / listas ≠ `1` são reconhecidos e recusados. Sem certificação de hardware.
 - Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware).
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
-- **MSC Sound**: SysEx GO/STOP/RESUME; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara (sintético; sem certificação de hardware).
 - Em **Espetáculo**: Delete/renomear/cor/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo. Autosave em background **não corre**. Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
 - O título da janela mostra o nome do projecto, `*` se houver alterações por guardar, e «Espetáculo» no modo ao vivo.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).

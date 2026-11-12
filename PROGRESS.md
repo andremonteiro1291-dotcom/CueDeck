@@ -1,16 +1,16 @@
- PROGRESS — CueDeck
+# PROGRESS — CueDeck
 
 Última actualização: 2026-11-12 (sessão overnight, sem intervenção)
 
 ## Checkpoint
 
-**HEAD:** `b52f1d4` — tooltip notas · sync cosmético · preflight→cue · Wait countdown · religar · notas.
+**HEAD:** (actualizar após commit) — SideNav Timeline · TC meta honesto · tooltips transporte · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME/manual.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release + CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · Pause/Rearmar · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown · preflight→cue · sync só leitura · tooltip lista
+Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · Pause/Rearmar · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown · preflight→cue · sync só leitura · tooltip lista · demo notas · SideNav Timeline · TC sem LOCK falso · tooltips GO/Pausa/Stop/PANIC · Ctrl+. Stop · preflight MidiSend sem OUT · LEIA-ME portátil
 
 ### Ainda por fazer (hardware / fase maior)
 
