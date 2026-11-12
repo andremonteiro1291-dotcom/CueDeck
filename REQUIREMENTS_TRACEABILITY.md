@@ -45,7 +45,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
 | Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito (desligado em Espetáculo) |
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
-| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot/Aplicar Config | parcial (faders/mute/solo ao vivo sem dirty; sync gains/mute/solo à saída; avisos Mixer/Routing) |
+| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot/Aplicar Config | parcial (faders/mute/solo ao vivo sem dirty; refresh do Mixer lê o motor; sync JSON à saída; avisos Mixer/Routing/Biblioteca) |
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
 | Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+A/X/G/S/F/M/C, Alt+↑↓, Ctrl+F filtro, Ctrl+J standby | feito (bloqueados em Espetáculo via AppSession) |
 | Filtro da lista de cues | `CuesView` TextEditor + `visibleRows` | Ctrl+F / Esc; standby/GO usam índice real | feito |
