@@ -113,7 +113,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Exportar folha de cues**: Configurações → Geral ou Ctrl+E — TSV (Nº, Tipo, Nome, Cor, Transição, Duração, Media) em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
 - **Exportar mapa MIDI**: Configurações → Geral — TSV das ligações note/cc/armStandby actuais (inclui Learn) + área de transferência.
 - **Exportar diagnóstico**: Configurações → Geral ou Ctrl+Shift+D — Markdown local em Documentos/CueDeck (sem telemetria).
-- **Preflight**: Ctrl+P abre Configurações → Áudio com o painel Preflight expandido e actualiza o resumo na barra de estado.
+- **Preflight**: Ctrl+P abre Configurações → Áudio com o painel Preflight expandido e actualiza o resumo na barra de estado. **Ir à 1.ª cue** salta para a primeira cue referida num aviso (media em falta, sem nome, Snapshot, etc.).
 - **Copiar caminho do projecto**: Configurações → Geral — caminho absoluto do `.json` actual para a área de transferência.
 - **Restaurar backup .bak**: Configurações → Geral — carrega `.bak1`–`.bak3` mais recente junto do projecto (sem autoplay; bloqueado em Espetáculo).
 

@@ -19,6 +19,8 @@ struct PreflightItem
   PreflightSeverity severity = PreflightSeverity::Warn;
   juce::String code;
   juce::String message;
+  /** Cue associada (opcional). Vazio = aviso de sistema/dispositivo. */
+  juce::String cueId;
 };
 
 struct PreflightResult

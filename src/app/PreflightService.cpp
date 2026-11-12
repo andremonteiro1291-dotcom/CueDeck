@@ -75,12 +75,14 @@ bool secondaryStatusNames(const juce::String& status, const juce::String& device
 void addItem(std::vector<PreflightItem>& items,
              PreflightSeverity severity,
              const char* code,
-             const juce::String& message)
+             const juce::String& message,
+             const juce::String& cueId = {})
 {
   PreflightItem item;
   item.severity = severity;
   item.code = code;
   item.message = message;
+  item.cueId = cueId;
   items.push_back(std::move(item));
 }
 }
@@ -99,16 +101,22 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
 
   {
     int emptyNames = 0;
+    juce::String firstId;
     for (const auto& cue : project.cues)
     {
       if (cue.name.trim().isEmpty())
+      {
         ++emptyNames;
+        if (firstId.isEmpty())
+          firstId = cue.id;
+      }
     }
     if (emptyNames > 0)
     {
       addItem(items, PreflightSeverity::Warn, "cue.empty-name",
               cuedeck::u8s(u8"Há ") + juce::String(emptyNames)
-                + cuedeck::u8s(u8" cue(s) sem nome. Dificulta o GO e a folha de cues."));
+                + cuedeck::u8s(u8" cue(s) sem nome. Dificulta o GO e a folha de cues."),
+              firstId);
     }
   }
 
@@ -251,6 +259,9 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   int missingMedia = 0;
   int emptyMedia = 0;
   int unsafePaths = 0;
+  juce::String firstEmptyMediaId;
+  juce::String firstMissingMediaId;
+  juce::String firstUnsafeId;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
@@ -259,6 +270,8 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     if (cue.mediaPath.isEmpty())
     {
       ++emptyMedia;
+      if (firstEmptyMediaId.isEmpty())
+        firstEmptyMediaId = cue.id;
       continue;
     }
 
@@ -266,35 +279,45 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
         && ! cuedeck::media::isSafeRelativeMediaPath(cue.mediaPath))
     {
       ++unsafePaths;
+      if (firstUnsafeId.isEmpty())
+        firstUnsafeId = cue.id;
       continue;
     }
 
     const auto file = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
     if (! file.existsAsFile())
+    {
       ++missingMedia;
+      if (firstMissingMediaId.isEmpty())
+        firstMissingMediaId = cue.id;
+    }
   }
 
   if (emptyMedia > 0)
   {
     addItem(items, PreflightSeverity::Warn, "media.empty-path",
             cuedeck::u8s(u8"Há ") + juce::String(emptyMedia)
-              + cuedeck::u8s(u8" cue(s) de áudio sem mediaPath. O GO dessa cue não toca."));
+              + cuedeck::u8s(u8" cue(s) de áudio sem mediaPath. O GO dessa cue não toca."),
+            firstEmptyMediaId);
   }
 
   if (unsafePaths > 0)
   {
     addItem(items, PreflightSeverity::Block, "media.unsafe-path",
             cuedeck::u8s(u8"Há ") + juce::String(unsafePaths)
-              + cuedeck::u8s(u8" caminho(s) de media rejeitado(s) (path traversal)."));
+              + cuedeck::u8s(u8" caminho(s) de media rejeitado(s) (path traversal)."),
+            firstUnsafeId);
   }
   if (missingMedia > 0)
   {
     addItem(items, PreflightSeverity::Block, "media.missing",
             cuedeck::u8s(u8"Há ") + juce::String(missingMedia)
-              + cuedeck::u8s(u8" cue(s) de áudio com ficheiro em falta. Religar media antes do ensaio."));
+              + cuedeck::u8s(u8" cue(s) de áudio com ficheiro em falta. Religar media antes do ensaio."),
+            firstMissingMediaId);
   }
 
   int missingSnapshots = 0;
+  juce::String firstMissingSnapCueId;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
@@ -305,6 +328,8 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     if (cue.mediaPath.isEmpty())
     {
       ++missingSnapshots;
+      if (firstMissingSnapCueId.isEmpty())
+        firstMissingSnapCueId = cue.id;
       continue;
     }
     bool found = false;
@@ -317,13 +342,18 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
       }
     }
     if (! found)
+    {
       ++missingSnapshots;
+      if (firstMissingSnapCueId.isEmpty())
+        firstMissingSnapCueId = cue.id;
+    }
   }
   if (missingSnapshots > 0)
   {
     addItem(items, PreflightSeverity::Warn, "snapshot.missing",
             cuedeck::u8s(u8"Há ") + juce::String(missingSnapshots)
-              + cuedeck::u8s(u8" cue(s) Snapshot com id/nome em falta. O GO avança sem alterar gains."));
+              + cuedeck::u8s(u8" cue(s) Snapshot com id/nome em falta. O GO avança sem alterar gains."),
+            firstMissingSnapCueId);
   }
 
   {

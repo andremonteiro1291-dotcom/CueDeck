@@ -69,11 +69,16 @@ public:
   /** Em Espetáculo: cabeçalho lembra que Aplicar/dispositivos estão bloqueados. */
   void setShowLockedHint(bool locked);
 
-  /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
-  void setPreflightLines(const juce::StringArray& lines);
+  /** Linhas de preflight (+ cueIds opcionais alinhados). Vazio mostra «Preflight: a avaliar…». */
+  void setPreflightLines(const juce::StringArray& lines,
+                         const juce::StringArray& cueIds = {});
   /** Abre a secção Áudio com o painel Preflight expandido (atalho Ctrl+P). */
   void openPreflightPanel();
+  /** Primeira cueId associada a um item de preflight (vazia se nenhuma). */
+  juce::String firstPreflightCueId() const;
   void setMasterRecordingStatus(const juce::String& status, bool recording);
+
+  std::function<void()> onJumpFirstPreflightCue;
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
@@ -152,8 +157,10 @@ private:
   juce::TextButton midiClockOutStopButton { "Stop Clock" };
   juce::Label mtcStatusLabel;
   juce::TextButton preflightToggle;
+  juce::TextButton jumpPreflightCueButton { cuedeck::u8s(u8"Ir à 1.ª cue") };
   juce::Label preflightBody;
   juce::StringArray preflightLines;
+  juce::StringArray preflightCueIds;
   bool preflightOpen { true };
   juce::Label masterRecordCaption;
   juce::Label masterRecordStatusLabel;

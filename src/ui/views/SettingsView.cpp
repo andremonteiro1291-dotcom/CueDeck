@@ -365,6 +365,16 @@ SettingsView::SettingsView()
     resized();
   };
   addAndMakeVisible(preflightToggle);
+  jumpPreflightCueButton.setColour(juce::TextButton::buttonColourId, surface);
+  jumpPreflightCueButton.setColour(juce::TextButton::textColourOffId, text);
+  jumpPreflightCueButton.setWantsKeyboardFocus(false);
+  jumpPreflightCueButton.setMouseClickGrabsKeyboardFocus(false);
+  jumpPreflightCueButton.onClick = [this]
+  {
+    if (onJumpFirstPreflightCue)
+      onJumpFirstPreflightCue();
+  };
+  addAndMakeVisible(jumpPreflightCueButton);
 
   preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
   preflightBody.setFont(segoe(12.0f));
@@ -660,7 +670,12 @@ void SettingsView::resized()
     content.removeFromTop(4);
     mtcStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
-    preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
+    {
+      auto pfRow = content.removeFromTop(24);
+      preflightToggle.setBounds(pfRow.removeFromLeft(120));
+      pfRow.removeFromLeft(8);
+      jumpPreflightCueButton.setBounds(pfRow.removeFromLeft(110));
+    }
     content.removeFromTop(4);
     if (preflightOpen)
     {
@@ -736,16 +751,27 @@ void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArr
   repaint();
 }
 
-void SettingsView::setPreflightLines(const juce::StringArray& lines)
+void SettingsView::setPreflightLines(const juce::StringArray& lines,
+                                     const juce::StringArray& cueIds)
 {
-  const bool same = preflightLines == lines;
+  const bool same = preflightLines == lines && preflightCueIds == cueIds;
   preflightLines = lines;
+  preflightCueIds = cueIds;
   if (preflightLines.isEmpty())
     preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
   else
     preflightBody.setText(preflightLines.joinIntoString("\n"), juce::dontSendNotification);
+  jumpPreflightCueButton.setEnabled(firstPreflightCueId().isNotEmpty());
   if (! same && preflightOpen && section == Section::Audio)
     resized();
+}
+
+juce::String SettingsView::firstPreflightCueId() const
+{
+  for (const auto& id : preflightCueIds)
+    if (id.isNotEmpty())
+      return id;
+  return {};
 }
 
 void SettingsView::openPreflightPanel()
@@ -1065,6 +1091,7 @@ void SettingsView::updateSectionVisibility()
   midiClockOutStopButton.setVisible(audio);
   mtcStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
+  jumpPreflightCueButton.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);
   masterRecordStatusLabel.setVisible(audio);

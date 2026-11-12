@@ -939,6 +939,24 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onJumpFirstPreflightCue = [this]
+  {
+    const auto cueId = settingsView.firstPreflightCueId();
+    if (cueId.isEmpty())
+    {
+      statusBar.setText(cuedeck::u8s(u8"Nenhum aviso de preflight aponta para uma cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    showView(cuedeck::app::AppView::Cues);
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    if (session.mode() == cuedeck::app::SessionMode::Ensaio)
+      session.cues().armStandbyById(cueId);
+    statusBar.setText(cuedeck::u8s(u8"Preflight → cue seleccionada."),
+                      juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onRelinkMedia = [this]
   {
     if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
@@ -1395,14 +1413,16 @@ void MainComponent::refreshAll()
   {
     const auto preflight = session.runPreflight();
     juce::StringArray lines;
+    juce::StringArray cueIds;
     for (const auto& item : preflight.items)
     {
       const auto prefix = item.severity == cuedeck::app::PreflightSeverity::Block
                             ? cuedeck::u8s(u8"Bloqueio: ")
                             : cuedeck::u8s(u8"Aviso: ");
       lines.add(prefix + item.message);
+      cueIds.add(item.cueId);
     }
-    settingsView.setPreflightLines(lines);
+    settingsView.setPreflightLines(lines, cueIds);
   }
   settingsView.setMasterRecordingStatus(session.masterRecordingStatus(),
                                         session.isMasterRecording());
