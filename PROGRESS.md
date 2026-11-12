@@ -4,13 +4,14 @@
 
 ## Checkpoint
 
-**HEAD:** `a1c66f2` — sync gains ao sair de Espetáculo + atalhos + Snapshot/Fade/MSC.
-
-Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+**HEAD:** ver `git log -1` em main. Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · atalhos lista · sync gains ao sair de Espetáculo · `Check-WindowsToolchain.ps1` · demo 09–12
+- Snapshot recall + captura (gains) · MSC GO + Q_number · Fade ramp
+- LTC OUT fixture · Espetáculo/Ensaio · sync gains ao sair de Espetáculo
+- Atalhos: Delete, Ctrl+D/N/W/M/T/R/G, Alt+↑↓
+- Demo 09–12 · preflight snapshot · Check-WindowsToolchain.ps1
 
 ### Ainda por fazer (hardware / fase maior)
 
