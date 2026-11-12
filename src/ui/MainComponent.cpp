@@ -175,6 +175,38 @@ void MainComponent::wireCallbacks()
   cuesView.onCueSelected = [this](int row)
   {
     session.cues().selectByIndex(row);
+    if (const auto* cue = session.cues().selectedCue())
+      if (! cue->type.trim().equalsIgnoreCase("Group"))
+        groupCandidateId = cue->id;
+    refreshAll();
+  };
+  cueInspector.onGroupChildrenChanged = [this](const juce::String& groupId,
+                                               const std::vector<juce::String>& childIds)
+  {
+    if (! session.store().updateCueChildren(groupId, childIds))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(groupId);
+    refreshAll();
+  };
+  cueInspector.onDurationChanged = [this](const juce::String& cueId, double durationSec)
+  {
+    // updateCueDuration ainda não existe. Grava durationSec no projecto mutável.
+    bool found = false;
+    for (auto& cue : session.store().getProjectMutable().cues)
+    {
+      if (cue.id != cueId)
+        continue;
+      cue.durationSec = juce::jmax(0.0, durationSec);
+      found = true;
+      break;
+    }
+    if (! found)
+      return;
+
+    session.store().markDirty();
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
     refreshAll();
   };
   cuesView.onArmStandby = [this](int row)
@@ -480,10 +512,36 @@ void MainComponent::refreshAll()
   cuesView.setStandbyIndex(session.cues().standbyIndex());
   cueLibrary.setEntries(session.library().getEntries());
 
+  juce::String candidateLabel;
+  if (groupCandidateId.isNotEmpty())
+  {
+    bool candidateExists = false;
+    for (const auto& cue : project.cues)
+    {
+      if (cue.id != groupCandidateId)
+        continue;
+      candidateExists = true;
+      candidateLabel = cue.number.isNotEmpty() ? cue.number + "  " + cue.name : cue.name;
+      break;
+    }
+    if (! candidateExists)
+      groupCandidateId.clear();
+  }
+  cueInspector.setCatalogue(project.cues);
+  cueInspector.setCandidateMember(groupCandidateId, candidateLabel);
+
   if (const auto* sel = session.cues().selectedCue())
     cueInspector.setCue(sel);
   else
     cueInspector.setCue(nullptr);
+
+  if (cueInspectorViewport.isVisible() && cueInspector.getWidth() > 0)
+  {
+    const int inspectorH = juce::jmax(cueInspectorViewport.getHeight(),
+                                       cueInspector.preferredContentHeight());
+    if (inspectorH != cueInspector.getHeight())
+      cueInspector.setSize(cueInspector.getWidth(), inspectorH);
+  }
 
   juce::StringArray outs;
   for (const auto& b : project.buses)

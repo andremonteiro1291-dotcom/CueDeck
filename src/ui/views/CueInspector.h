@@ -50,6 +50,21 @@ public:
                      bool loop,
                      const juce::String& transition)> onRegionChanged;
 
+  /** Grupo: lista completa de ids dos filhos, por esta ordem. */
+  std::function<void(const juce::String& groupId, const std::vector<juce::String>& childIds)> onGroupChildrenChanged;
+
+  /** Duração da acção de uma cue Wait, em segundos. */
+  std::function<void(const juce::String& cueId, double durationSec)> onDurationChanged;
+
+  /** Catálogo para mostrar número e nome dos filhos. */
+  void setCatalogue(const std::vector<cuedeck::persistence::CueDefinition>& cues);
+
+  /**
+   * Cue que o botão «Adicionar cue seleccionada ao grupo» vai meter no grupo.
+   * É outra cue, não o próprio grupo.
+   */
+  void setCandidateMember(const juce::String& cueId, const juce::String& label);
+
 private:
   /** Picos reais do ficheiro da cue. A leitura corre fora da thread de mensagens. */
   class WaveformPanel final : public juce::Component,
@@ -98,10 +113,28 @@ private:
     bool keyPressed(const juce::KeyPress& key) override;
   };
 
+  class MemberRow final : public juce::Component
+  {
+  public:
+    MemberRow();
+    void resized() override;
+
+    juce::Label title;
+    juce::TextButton removeButton;
+    juce::String childId;
+  };
+
   void emitGainFade();
   void emitRegion();
   void commitCueName();
-  void syncControlsFromCue(bool keepStartText = false, bool keepEndText = false);
+  void syncControlsFromCue(bool keepStartText = false,
+                           bool keepEndText = false,
+                           bool keepDurationText = false);
+  void emitDuration();
+  void rebuildGroupMembers();
+  void publishGroupChildren(std::vector<juce::String> childIds);
+  int groupBlockHeight() const;
+  juce::String memberLabel(const juce::String& childId) const;
   void showTransition(const juce::String& key);
   juce::String transitionKey() const;
   bool dragInProgress() const;
@@ -120,6 +153,8 @@ private:
   juce::Label endLabel;
   SecondsField endEditor;
   juce::Label endHintLabel;
+  juce::Label durationLabel;
+  SecondsField durationEditor;
   juce::Label fadeInLabel;
   juce::Slider fadeInSlider;
   juce::Label fadeInValueLabel;
@@ -135,6 +170,17 @@ private:
   juce::Label outputLabel;
   juce::ComboBox outputCombo;
   juce::Label sendsLabel;
+  juce::Label membersLabel;
+  juce::Label emptyMembersLabel;
+  juce::Label candidateLabel;
+  juce::TextButton addMemberButton;
+  juce::OwnedArray<MemberRow> memberRows;
+
+  std::vector<cuedeck::persistence::CueDefinition> catalogue;
+  juce::String candidateId;
+  juce::String candidateText;
+  bool showGroup = false;
+  bool showWait = false;
 
   std::optional<cuedeck::persistence::CueDefinition> current;
   bool suppressNotify = false;

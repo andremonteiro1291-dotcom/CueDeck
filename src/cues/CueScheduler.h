@@ -41,7 +41,9 @@ public:
   void armStandby(int index);
 
   /** GO: dispara a cue em standby. Não altera a selecção.
-      Audio sem mediaPath: não avança. Marker, Note e Wait não precisam de ficheiro
+      Audio sem mediaPath: não avança. Group sem filhos: não avança.
+      Group com filhos devolve a cue com transição Manual e avança uma vez.
+      Marker, Note e Wait não precisam de ficheiro
       e avançam já (a duração do Wait fica para depois).
       Manual e AutoContinue de áudio avançam uma cue.
       AutoFollow de áudio não avança: o fim da cue no motor arma a seguinte. */

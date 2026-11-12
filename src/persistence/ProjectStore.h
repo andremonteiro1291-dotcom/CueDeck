@@ -31,6 +31,8 @@ struct CueDefinition
   bool loop = false;
   juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
+  /** Filhos de um Group, na ordem do grupo. Ausente no JSON = vazio. */
+  std::vector<juce::String> childCueIds;
 };
 
 struct BusDefinition
@@ -96,6 +98,10 @@ public:
   /** Actualiza o nome do cue e marca o projecto como modificado.
       Devolve false se o id ou o nome estiverem vazios, ou se o cue não existir. */
   bool renameCue(const juce::String& cueId, const juce::String& newName);
+
+  /** Substitui os filhos de um Group. Devolve false se o grupo não existir. */
+  bool updateCueChildren(const juce::String& groupId,
+                         const std::vector<juce::String>& childIds);
 
 private:
   Project project;

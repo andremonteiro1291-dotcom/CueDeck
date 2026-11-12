@@ -31,6 +31,8 @@ constexpr int kLoopH = 26;
 constexpr int kComboH = 28;
 constexpr int kHintH = 14;
 constexpr int kSendsH = 20;
+constexpr int kMemberRowH = 24;
+constexpr int kAddMemberH = 32;
 constexpr double kSecondsMatch = 0.001;
 constexpr double kFadeMatch = 0.05;
 
@@ -100,6 +102,11 @@ int transitionToId(const juce::String& key)
   return 99;
 }
 
+bool isGroupType(const juce::String& type)
+{
+  return type.trim().equalsIgnoreCase("Group");
+}
+
 juce::String formatSends(const std::vector<cuedeck::persistence::BusSend>& sends)
 {
   if (sends.empty())
@@ -145,6 +152,7 @@ CueInspector::~CueInspector()
   nameEditor.onFocusLost = nullptr;
   startEditor.onCommit = nullptr;
   endEditor.onCommit = nullptr;
+  durationEditor.onCommit = nullptr;
   gainSlider.onValueChange = nullptr;
   gainSlider.onDragStart = nullptr;
   gainSlider.onDragEnd = nullptr;
@@ -157,6 +165,33 @@ CueInspector::~CueInspector()
   loopToggle.onClick = nullptr;
   outputCombo.onChange = nullptr;
   transitionCombo.onChange = nullptr;
+  addMemberButton.onClick = nullptr;
+  for (auto* row : memberRows)
+    row->removeButton.onClick = nullptr;
+}
+
+CueInspector::MemberRow::MemberRow()
+{
+  title.setJustificationType(juce::Justification::centredLeft);
+  title.setFont(juce::FontOptions(12.0f));
+  title.setColour(juce::Label::textColourId, tokens::text);
+  title.setMinimumHorizontalScale(0.6f);
+  addAndMakeVisible(title);
+
+  removeButton.setButtonText(cuedeck::u8s(u8"Remover"));
+  removeButton.setWantsKeyboardFocus(false);
+  removeButton.setMouseClickGrabsKeyboardFocus(false);
+  removeButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
+  removeButton.setColour(juce::TextButton::textColourOffId, tokens::danger);
+  addAndMakeVisible(removeButton);
+}
+
+void CueInspector::MemberRow::resized()
+{
+  auto row = getLocalBounds();
+  removeButton.setBounds(row.removeFromRight(76).reduced(0, 1));
+  row.removeFromRight(6);
+  title.setBounds(row);
 }
 
 namespace
@@ -587,6 +622,7 @@ CueInspector::CueInspector()
   styleLabel(nameLabel, "Nome");
   styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
   styleLabel(endLabel, "Fim (s)");
+  styleLabel(durationLabel, cuedeck::u8s(u8"Duração (s)"));
   styleLabel(fadeInLabel, "Fade-in");
   styleLabel(fadeLabel, "Fade-out");
   styleLabel(gainLabel, "Ganho");
@@ -595,6 +631,7 @@ CueInspector::CueInspector()
   addAndMakeVisible(nameLabel);
   addAndMakeVisible(startLabel);
   addAndMakeVisible(endLabel);
+  addChildComponent(durationLabel);
   addAndMakeVisible(fadeInLabel);
   addAndMakeVisible(fadeLabel);
   addAndMakeVisible(gainLabel);
@@ -663,6 +700,14 @@ CueInspector::CueInspector()
   };
   configureSeconds(startEditor);
   configureSeconds(endEditor);
+  configureSeconds(durationEditor);
+  durationEditor.onCommit = [this]
+  {
+    normaliseSecondsEditor(durationEditor);
+    emitDuration();
+  };
+  durationLabel.setVisible(false);
+  durationEditor.setVisible(false);
 
   gainSlider.setRange(-60.0, 12.0, 0.1);
   styleSlider(gainSlider);
@@ -747,6 +792,40 @@ CueInspector::CueInspector()
   sendsLabel.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(sendsLabel);
 
+  membersLabel.setText(cuedeck::u8s(u8"Membros"), juce::dontSendNotification);
+  membersLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+  membersLabel.setColour(juce::Label::textColourId, text);
+  addChildComponent(membersLabel);
+
+  emptyMembersLabel.setText(cuedeck::u8s(u8"sem membros"), juce::dontSendNotification);
+  emptyMembersLabel.setFont(juce::FontOptions(12.0f));
+  emptyMembersLabel.setColour(juce::Label::textColourId, textSecondary);
+  addChildComponent(emptyMembersLabel);
+
+  candidateLabel.setFont(juce::FontOptions(11.0f));
+  candidateLabel.setColour(juce::Label::textColourId, textSecondary);
+  candidateLabel.setJustificationType(juce::Justification::centredLeft);
+  candidateLabel.setMinimumHorizontalScale(0.7f);
+  addChildComponent(candidateLabel);
+
+  addMemberButton.setButtonText(cuedeck::u8s(u8"Adicionar cue seleccionada ao grupo"));
+  addMemberButton.setWantsKeyboardFocus(false);
+  addMemberButton.setMouseClickGrabsKeyboardFocus(false);
+  addMemberButton.setColour(juce::TextButton::buttonColourId, accent);
+  addMemberButton.setColour(juce::TextButton::textColourOffId, background);
+  addMemberButton.onClick = [this]
+  {
+    if (! current.has_value() || candidateId.isEmpty() || candidateId == current->id)
+      return;
+    auto ids = current->childCueIds;
+    for (const auto& id : ids)
+      if (id == candidateId)
+        return;
+    ids.push_back(candidateId);
+    publishGroupChildren(std::move(ids));
+  };
+  addChildComponent(addMemberButton);
+
   syncControlsFromCue();
 }
 
@@ -783,6 +862,7 @@ int CueInspector::preferredContentHeight() const
        + kMetaH + kGapS
        + editorBlock()
        + kMediaH + kGapM
+       + (showWait ? editorBlock() : 0)
        + kWaveH + kAfterWave
        + kLabelH + kRegionGap
        + editorBlock()
@@ -794,7 +874,8 @@ int CueInspector::preferredContentHeight() const
        + comboBlock()
        + sliderBlock()
        + comboBlock()
-       + kSendsH;
+       + kSendsH
+       + groupBlockHeight();
 }
 
 void CueInspector::resized()
@@ -811,6 +892,15 @@ void CueInspector::resized()
 
   mediaLabel.setBounds(area.removeFromTop(kMediaH));
   area.removeFromTop(kGapM);
+
+  durationLabel.setVisible(showWait);
+  durationEditor.setVisible(showWait);
+  if (showWait)
+  {
+    durationLabel.setBounds(area.removeFromTop(kLabelH));
+    durationEditor.setBounds(area.removeFromTop(kEditorH));
+    area.removeFromTop(kGapM);
+  }
 
   waveform.setBounds(area.removeFromTop(kWaveH));
   area.removeFromTop(kAfterWave);
@@ -855,6 +945,36 @@ void CueInspector::resized()
   area.removeFromTop(kGapM);
 
   sendsLabel.setBounds(area.removeFromTop(kSendsH));
+
+  membersLabel.setVisible(showGroup);
+  emptyMembersLabel.setVisible(showGroup && memberRows.isEmpty());
+  candidateLabel.setVisible(showGroup);
+  addMemberButton.setVisible(showGroup);
+  for (auto* row : memberRows)
+    row->setVisible(showGroup);
+
+  if (! showGroup)
+    return;
+
+  area.removeFromTop(kGapM);
+  membersLabel.setBounds(area.removeFromTop(kLabelH));
+  area.removeFromTop(4);
+  if (memberRows.isEmpty())
+  {
+    emptyMembersLabel.setBounds(area.removeFromTop(kLabelH));
+    area.removeFromTop(4);
+  }
+  else
+  {
+    for (auto* row : memberRows)
+    {
+      row->setBounds(area.removeFromTop(kMemberRowH));
+      area.removeFromTop(2);
+    }
+  }
+  candidateLabel.setBounds(area.removeFromTop(kHintH));
+  area.removeFromTop(4);
+  addMemberButton.setBounds(area.removeFromTop(kAddMemberH));
 }
 
 void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
@@ -881,6 +1001,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && std::abs(current->endSec - cue->endSec) < kSecondsMatch
                        && current->loop == cue->loop
                        && current->transition == cue->transition
+                       && current->childCueIds == cue->childCueIds
                        && sameSends(current->busSends, cue->busSends);
     const bool nameStable = nameEditor.hasKeyboardFocus(true)
                          || nameEditor.getText() == cue->name;
@@ -903,7 +1024,10 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     cueMetaLabel.setText("Nenhum cue seleccionado", juce::dontSendNotification);
     mediaLabel.setText(cuedeck::u8s(u8"Ficheiro: —"), juce::dontSendNotification);
     waveform.setMedia({}, 0.0, 0.0, false);
+    showWait = false;
     syncControlsFromCue();
+    rebuildGroupMembers();
+    resized();
     if (! nameEditor.hasKeyboardFocus(true))
       nameEditor.setText({}, juce::dontSendNotification);
     return;
@@ -917,6 +1041,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   const bool editingName = sameId && nameEditor.hasKeyboardFocus(true);
   const bool keepStart = sameId && startEditor.hasKeyboardFocus(true);
   const bool keepEnd = sameId && endEditor.hasKeyboardFocus(true);
+  const bool keepDuration = sameId && durationEditor.hasKeyboardFocus(true);
 
   current = *cue;
   cueMetaLabel.setText(cue->name, juce::dontSendNotification);
@@ -925,8 +1050,112 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
                      juce::dontSendNotification);
   headerLabel.setText(cuedeck::u8s(u8"Inspector do Cue  ·  Cue ") + cue->number, juce::dontSendNotification);
-  waveform.setMedia(cue->mediaPath, cue->startSec, cue->endSec, true);
-  syncControlsFromCue(keepStart, keepEnd);
+  const bool groupWithoutFile = isGroupType(cue->type) && cue->mediaPath.isEmpty();
+  waveform.setMedia(groupWithoutFile ? juce::String() : cue->mediaPath,
+                    cue->startSec, cue->endSec, ! groupWithoutFile);
+  showWait = cue->type.trim().equalsIgnoreCase("Wait");
+  syncControlsFromCue(keepStart, keepEnd, keepDuration);
+  rebuildGroupMembers();
+  resized();
+}
+
+void CueInspector::setCatalogue(const std::vector<cuedeck::persistence::CueDefinition>& cues)
+{
+  catalogue = cues;
+  for (auto* row : memberRows)
+    row->title.setText(memberLabel(row->childId), juce::dontSendNotification);
+}
+
+void CueInspector::setCandidateMember(const juce::String& cueId, const juce::String& label)
+{
+  candidateId = cueId;
+  candidateText = label;
+
+  const bool inGroup = current.has_value()
+                    && isGroupType(current->type)
+                    && cueId.isNotEmpty()
+                    && cueId != current->id;
+  bool already = false;
+  if (inGroup)
+    for (const auto& id : current->childCueIds)
+      if (id == cueId)
+        already = true;
+
+  addMemberButton.setEnabled(inGroup && ! already);
+  if (label.isNotEmpty())
+    candidateLabel.setText(cuedeck::u8s(u8"A adicionar: ") + label, juce::dontSendNotification);
+  else
+    candidateLabel.setText(cuedeck::u8s(u8"Seleccione outra cue antes do grupo."),
+                           juce::dontSendNotification);
+}
+
+juce::String CueInspector::memberLabel(const juce::String& childId) const
+{
+  for (const auto& cue : catalogue)
+  {
+    if (cue.id != childId)
+      continue;
+    if (cue.number.isNotEmpty())
+      return cue.number + "  " + cue.name;
+    return cue.name;
+  }
+  return childId;
+}
+
+int CueInspector::groupBlockHeight() const
+{
+  if (! showGroup)
+    return 0;
+
+  int height = kGapM + kLabelH + 4;
+  if (memberRows.isEmpty())
+    height += kLabelH + 4;
+  else
+    height += memberRows.size() * (kMemberRowH + 2);
+  height += kHintH + 4 + kAddMemberH;
+  return height;
+}
+
+void CueInspector::publishGroupChildren(std::vector<juce::String> childIds)
+{
+  if (! current.has_value() || ! onGroupChildrenChanged)
+    return;
+  onGroupChildrenChanged(current->id, childIds);
+}
+
+void CueInspector::rebuildGroupMembers()
+{
+  for (auto* row : memberRows)
+    row->removeButton.onClick = nullptr;
+  memberRows.clear();
+
+  showGroup = current.has_value() && isGroupType(current->type);
+  if (! showGroup)
+  {
+    addMemberButton.setEnabled(false);
+    return;
+  }
+
+  for (const auto& childId : current->childCueIds)
+  {
+    auto* row = memberRows.add(new MemberRow());
+    row->childId = childId;
+    row->title.setText(memberLabel(childId), juce::dontSendNotification);
+    row->removeButton.onClick = [this, childId]
+    {
+      if (! current.has_value())
+        return;
+      std::vector<juce::String> ids;
+      ids.reserve(current->childCueIds.size());
+      for (const auto& id : current->childCueIds)
+        if (id != childId)
+          ids.push_back(id);
+      publishGroupChildren(std::move(ids));
+    };
+    addAndMakeVisible(row);
+  }
+
+  setCandidateMember(candidateId, candidateText);
 }
 
 void CueInspector::setOutputOptions(const juce::StringArray& options)
@@ -945,6 +1174,19 @@ void CueInspector::setOutputOptions(const juce::StringArray& options)
     outputCombo.setText(previous, juce::dontSendNotification);
   else
     outputCombo.setSelectedItemIndex(0, juce::dontSendNotification);
+}
+
+void CueInspector::emitDuration()
+{
+  if (suppressNotify || ! current.has_value() || ! onDurationChanged)
+    return;
+  if (! current->type.trim().equalsIgnoreCase("Wait"))
+    return;
+
+  const double durationSec = parseSeconds(durationEditor.getText());
+  if (std::abs(current->durationSec - durationSec) < kSecondsMatch)
+    return;
+  onDurationChanged(current->id, durationSec);
 }
 
 void CueInspector::emitGainFade()
@@ -1007,7 +1249,7 @@ void CueInspector::commitCueName()
   onNameChanged(cueId, newName);
 }
 
-void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText)
+void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, bool keepDurationText)
 {
   suppressNotify = true;
 
@@ -1028,6 +1270,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText)
     fadeValueLabel.setText("0.0 s", juce::dontSendNotification);
     showSeconds(startEditor, {}, keepStartText);
     showSeconds(endEditor, {}, keepEndText);
+    showSeconds(durationEditor, {}, keepDurationText);
+    durationEditor.setEnabled(false);
     loopToggle.setToggleState(false, juce::dontSendNotification);
     showTransition("Manual");
     sendsLabel.setText(formatSends({}), juce::dontSendNotification);
@@ -1053,6 +1297,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText)
   nameEditor.setEnabled(true);
   startEditor.setEnabled(true);
   endEditor.setEnabled(true);
+  durationEditor.setEnabled(showWait);
 
   const double fadeOut = displayedFadeOut(*current);
   gainSlider.setValue(current->gainDb, juce::dontSendNotification);
@@ -1063,6 +1308,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText)
   fadeValueLabel.setText(juce::String(fadeOut, 1) + " s", juce::dontSendNotification);
   showSeconds(startEditor, formatSeconds(current->startSec), keepStartText);
   showSeconds(endEditor, formatSeconds(current->endSec), keepEndText);
+  showSeconds(durationEditor, formatSeconds(current->durationSec), keepDurationText);
   loopToggle.setToggleState(current->loop, juce::dontSendNotification);
   showTransition(current->transition);
   sendsLabel.setText(formatSends(current->busSends), juce::dontSendNotification);

@@ -108,6 +108,23 @@ bool ProjectStore::renameCue(const juce::String& cueId, const juce::String& newN
   return false;
 }
 
+bool ProjectStore::updateCueChildren(const juce::String& groupId,
+                                     const std::vector<juce::String>& childIds)
+{
+  if (groupId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != groupId)
+      continue;
+    c.childCueIds = childIds;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)
@@ -179,6 +196,10 @@ juce::var ProjectStore::toVar() const
       sends.add(juce::var(so));
     }
     o->setProperty("busSends", juce::var(sends));
+    juce::Array<juce::var> childIds;
+    for (const auto& childId : c.childCueIds)
+      childIds.add(childId);
+    o->setProperty("childCueIds", juce::var(childIds));
     cues.add(juce::var(o));
   }
   root->setProperty("cues", juce::var(cues));
@@ -265,6 +286,13 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       if (auto* sends = item["busSends"].getArray())
         for (const auto& s : *sends)
           c.busSends.push_back({ s["busId"].toString(), (double) s["gainDb"] });
+      if (auto* childIds = item["childCueIds"].getArray())
+        for (const auto& childId : *childIds)
+        {
+          const auto text = childId.toString();
+          if (text.isNotEmpty())
+            c.childCueIds.push_back(text);
+        }
       next.cues.push_back(std::move(c));
     }
   }

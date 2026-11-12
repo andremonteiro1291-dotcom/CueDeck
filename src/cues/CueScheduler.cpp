@@ -115,8 +115,15 @@ std::optional<PlayRequest> CueScheduler::go()
     return std::nullopt;
 
   const bool withoutMedia = cueRunsWithoutMedia(cue->type);
-  if (! withoutMedia && cue->mediaPath.isEmpty())
+  if (cue->type.equalsIgnoreCase("Group"))
+  {
+    if (cue->childCueIds.empty())
+      return std::nullopt;
+  }
+  else if (! withoutMedia && cue->mediaPath.isEmpty())
+  {
     return std::nullopt;
+  }
 
   PlayRequest req;
   req.cueId = cue->id;
@@ -129,13 +136,15 @@ std::optional<PlayRequest> CueScheduler::go()
   req.endSec = cue->endSec;
   req.fadeInSec = cue->fadeInSec;
   req.loop = cue->loop;
-  req.transition = canonicalTransition(cue->transition);
+  req.transition = cue->type.equalsIgnoreCase("Group")
+                     ? juce::String("Manual")
+                     : canonicalTransition(cue->transition);
   req.generation = generation;
   lastWasPlay = true;
 
   // Marker, Note e Wait avançam já: não há fim de áudio para esperar.
-  // No áudio, AutoFollow fica até a região acabar sozinha.
-  if (withoutMedia || req.transition != "AutoFollow")
+  // Group paralelo avança uma vez, como Manual. No áudio, AutoFollow fica até a região acabar.
+  if (cue->type.equalsIgnoreCase("Group") || withoutMedia || req.transition != "AutoFollow")
     advanceStandby();
 
   return req;

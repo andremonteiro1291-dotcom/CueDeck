@@ -162,6 +162,7 @@ void CommandDispatcher::fireStandbyCue()
   double fadeOutSec = standby->fadeOutSec > 0.0 ? standby->fadeOutSec : standby->fadeSec;
   bool regionLoop = standby->loop;
   juce::String cueType = standby->type;
+  std::vector<juce::String> childCueIds = standby->childCueIds;
 
   // A definição guardada no projecto é a fonte do ficheiro. O scheduler
   // pode estar uma cópia atrás depois de importar.
@@ -181,6 +182,7 @@ void CommandDispatcher::fireStandbyCue()
       regionLoop = cue.loop;
       playedTransition = canonicalTransition(cue.transition);
       cueType = cue.type;
+      childCueIds = cue.childCueIds;
       hasBusTarget = ! cue.busSends.empty();
       if (hasBusTarget)
         busId = cue.busSends.front().busId;
@@ -228,6 +230,12 @@ void CommandDispatcher::fireStandbyCue()
     if (req.has_value())
       lastGeneration = req->generation;
     lastError.clear();
+    return;
+  }
+
+  if (cueType.equalsIgnoreCase("Group"))
+  {
+    fireParallelGroup(childCueIds, scheduler->standbyIndex());
     return;
   }
 
@@ -307,6 +315,121 @@ void CommandDispatcher::fireStandbyCue()
   lastStopFadeSec = req->fadeSec;
   lastError.clear();
   rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
+}
+
+bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& childCueIds, int indexBefore)
+{
+  if (scheduler == nullptr || engine == nullptr)
+    return true;
+
+  if (engine->isPanicked())
+  {
+    lastError = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
+    return true;
+  }
+
+  if (childCueIds.empty())
+  {
+    lastError = cuedeck::u8s(u8"O grupo não tem membros.");
+    return true;
+  }
+
+  const auto generation = scheduler->currentGeneration();
+
+  struct ChildLaunch
+  {
+    juce::File path;
+    juce::String busId;
+    juce::String label;
+    juce::String cueId;
+    double gainDb = 0.0;
+    cuedeck::audio::PlayRegion region;
+  };
+
+  std::vector<ChildLaunch> launches;
+  launches.reserve(childCueIds.size());
+
+  auto findChild = [this](const juce::String& id) -> const cuedeck::persistence::CueDefinition*
+  {
+    if (store == nullptr || id.isEmpty())
+      return nullptr;
+    for (const auto& cue : store->getProject().cues)
+      if (cue.id == id)
+        return &cue;
+    return nullptr;
+  };
+
+  for (const auto& childId : childCueIds)
+  {
+    const auto* child = findChild(childId);
+    if (child == nullptr)
+    {
+      lastError = cuedeck::u8s(u8"O grupo não arranca: membro em falta.");
+      return true;
+    }
+
+    const bool playsFile = child->type.isEmpty() || child->type.equalsIgnoreCase("Audio");
+    if (! playsFile)
+      continue;
+
+    const auto displayName = child->name.isNotEmpty() ? child->name : child->id;
+    if (child->mediaPath.isEmpty())
+    {
+      lastError = cuedeck::u8s(u8"O grupo não arranca: ") + displayName
+                  + cuedeck::u8s(u8" não tem ficheiro.");
+      return true;
+    }
+
+    auto path = juce::File(child->mediaPath);
+    if (! path.existsAsFile())
+      path = cuedeck::media::MediaLibrary::resolvePath(child->mediaPath);
+    if (! path.existsAsFile())
+    {
+      lastError = cuedeck::u8s(u8"O grupo não arranca: ficheiro em falta em ") + displayName
+                  + " (" + child->mediaPath + ").";
+      return true;
+    }
+
+    ChildLaunch launch;
+    launch.path = path;
+    launch.busId = child->busSends.empty() ? "bus.pa" : child->busSends.front().busId;
+    launch.label = child->number + cuedeck::u8s(u8" — ") + child->name;
+    launch.cueId = child->id;
+    launch.gainDb = child->gainDb;
+    launch.region.startSec = child->startSec;
+    launch.region.endSec = child->endSec;
+    launch.region.fadeInSec = child->fadeInSec;
+    launch.region.fadeOutSec = child->fadeOutSec > 0.0 ? child->fadeOutSec : child->fadeSec;
+    launch.region.loop = child->loop;
+    launches.push_back(std::move(launch));
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  for (const auto& launch : launches)
+  {
+    if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+      return true;
+
+    juce::String error;
+    const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
+    if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+    {
+      lastError = error.isNotEmpty()
+                    ? error
+                    : cuedeck::u8s(u8"O grupo não arranca: não foi possível reproduzir ") + label + ".";
+      return true;
+    }
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  scheduler->armStandby(indexBefore + 1);
+  lastGeneration = generation;
+  lastError.clear();
+  return true;
 }
 
 void CommandDispatcher::rememberFollow(const juce::String& cueId,

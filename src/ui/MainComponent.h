@@ -71,6 +71,7 @@ private:
   juce::Label masterLabel;
   juce::Slider masterSlider;
 
+  juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
   double timelineClockSec { 0.0 };
   int lastHighlightedPad { -1 };

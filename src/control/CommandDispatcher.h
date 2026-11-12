@@ -35,6 +35,8 @@ public:
 private:
   /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança. */
   void fireStandbyCue();
+  /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado. */
+  bool fireParallelGroup(const std::vector<juce::String>& childCueIds, int indexBefore);
   void onVoiceEndedNaturally(const juce::String& cueId);
   void rememberFollow(const juce::String& cueId, const juce::String& transition, bool loop, std::uint64_t generation);
 

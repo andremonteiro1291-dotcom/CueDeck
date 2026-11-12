@@ -34,11 +34,36 @@ bool omitsEmptyMediaWarning(const cuedeck::persistence::CueDefinition& cue)
 {
   const auto key = cue.type.trim();
   return isMarkerCue(cue)
+      || key.equalsIgnoreCase("Group")
       || key.equalsIgnoreCase("Wait")
       || key.equalsIgnoreCase("Fade")
       || key.equalsIgnoreCase("Stop")
       || key.equalsIgnoreCase("Pause")
       || key.equalsIgnoreCase("Resume");
+}
+
+bool isGroupCue(const cuedeck::persistence::CueDefinition& cue)
+{
+  return cue.type.trim().equalsIgnoreCase("Group");
+}
+
+juce::String groupTitle(const cuedeck::persistence::CueDefinition& cue)
+{
+  if (! isGroupCue(cue))
+    return cue.name;
+  return cue.name + " (" + juce::String((int) cue.childCueIds.size()) + ")";
+}
+
+juce::String groupMembershipLabel(const cuedeck::persistence::CueDefinition& cue)
+{
+  if (! isGroupCue(cue) || cue.mediaPath.isNotEmpty())
+    return {};
+  const int count = (int) cue.childCueIds.size();
+  if (count <= 0)
+    return cuedeck::u8s(u8"sem membros");
+  if (count == 1)
+    return cuedeck::u8s(u8"1 membro");
+  return juce::String(count) + cuedeck::u8s(u8" membros");
 }
 }
 
@@ -262,7 +287,7 @@ void CuesView::paintListBoxItem(int rowNumber,
   }
   else
   {
-    g.drawText(cue.name,
+    g.drawText(groupTitle(cue),
                cols.nameX, 2, cols.nameW, height / 2,
                juce::Justification::centredLeft, true);
     if (cue.mediaPath.isNotEmpty())
@@ -308,6 +333,14 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.fillRoundedRectangle(bar, 2.0f);
     g.setColour(tokens::playing);
     g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * progress), 2.0f);
+  }
+  else if (const auto members = groupMembershipLabel(cue); members.isNotEmpty())
+  {
+    g.setColour(textColour);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText(members,
+               cols.stateX, 0, cols.stateW, height,
+               juce::Justification::centredLeft, true);
   }
   else if (standby)
   {
