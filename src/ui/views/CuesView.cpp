@@ -85,6 +85,8 @@ CuesView::CuesView()
   addAndMakeVisible(titleLabel);
 
   filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Filtrar nº / nome / tipo / notas (Ctrl+F)"), textSecondary);
+  filterEditor.setTooltip(cuedeck::u8s(
+      u8"Ctrl+F foca o filtro. Enter com nº exacto arma standby. Esc limpa. Ctrl+J salta à standby (limpa filtro se estiver escondida)."));
   filterEditor.setColour(juce::TextEditor::backgroundColourId, panel);
   filterEditor.setColour(juce::TextEditor::outlineColourId, border);
   filterEditor.setColour(juce::TextEditor::textColourId, text);

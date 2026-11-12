@@ -18,11 +18,19 @@ bool isSafeFileName(const juce::String& fileName) noexcept
 
 juce::String sanitizeFileName(const juce::String& fileName)
 {
+  // Não usar juce::File() aqui: «.»/«..» resolvem para o cwd/pai no Windows
+  // (ex.: nome da pasta de build) e mascaram o placeholder.
   auto name = fileName.trim();
-  // Não passar "." / ".." / vazio a juce::File — no Windows resolvem para pastas reais.
   if (name.isEmpty() || name == "." || name == "..")
     return "media.bin";
-  name = juce::File(name).getFileName().trim();
+
+  const int slash = juce::jmax(name.lastIndexOfChar('/'), name.lastIndexOfChar('\\'));
+  if (slash >= 0)
+    name = name.substring(slash + 1).trim();
+
+  if (name.isEmpty() || name == "." || name == "..")
+    return "media.bin";
+
   name = name.replaceCharacter('/', '_').replaceCharacter('\\', '_');
   while (name.contains(".."))
     name = name.replace("..", "_");
