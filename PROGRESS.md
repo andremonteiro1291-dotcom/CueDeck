@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (push a seguir) — MSC Q_list honesto (só lista 1); Espetáculo mute/solo; Ctrl+Shift+X.
+**HEAD:** `f28a647` — MSC Q_list honesto (só lista 1); Espetáculo mute/solo; Ctrl+Shift+X.
 
 Build Release + CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
