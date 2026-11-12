@@ -4,11 +4,11 @@
 
 ## Checkpoint
 
-Sessão sem perguntas ao operador. Build Release e **15/15** testes. Remoto em `57ff152` ou à frente.
+Remoto em `6683984`. Sessão sem perguntas. Build Release e **15/15** testes.
 
-**Feito nesta noite (além do que já estava):** Group paralelo + AutoFollow do último filho; Wait com contagem na audio thread; saída secundária para click sem fallback para o PA; MasterRecorder (FIFO + worker); Playlist sequencial; editor opcional no JSON com `splitClip`/`rippleDelete`; aviso «plugins em processo»; pool de 16 vozes que recusa em vez de roubar; pesquisas Wait/Playlist/editor/escala/VST/preflight.
+**Feito nesta noite:** Group paralelo + AutoFollow do último filho; Wait com `armWait`; saída secundária (click sem fallback para o PA); MasterRecorder; Playlist sequencial; editor no JSON com corte não destrutivo; pool de 16 vozes que recusa em vez de roubar; aviso de plugins em processo; PreflightService + faixa não modal nas definições; pesquisas Wait/Playlist/editor/escala/VST/preflight.
 
-**Ainda por fazer (honestamente):** ASRC entre relógios; falha isolada de dispositivo; 128 vozes/32 masters *medidos*; VST fora de processo; LTC/MTC de espetáculo; instalador/preflight UI; ensaio de carga. Não certificar hardware.
+**Ainda por fazer:** ASRC; falha isolada de dispositivo; 128 vozes/32 masters medidos; VST fora de processo; LTC/MTC de espetáculo; instalador; ensaio de carga. Não certificar hardware.
 
 ## Chats fixos
 
