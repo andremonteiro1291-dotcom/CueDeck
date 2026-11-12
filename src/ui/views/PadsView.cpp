@@ -32,14 +32,14 @@ void PadsView::PadCell::setPad(const cuedeck::cues::PadDefinition& def,
   isPlaying = playing;
   playProgress = progress;
   isHighlighted = highlighted;
-  hasPad = true;
+  hasPad_ = true;
   repaint();
 }
 
 void PadsView::PadCell::paint(juce::Graphics& g)
 {
   auto bounds = getLocalBounds().toFloat().reduced(2.0f);
-  if (! hasPad)
+  if (! hasPad_)
   {
     g.setColour(tokens::surface.withAlpha(0.35f));
     g.fillRoundedRectangle(bounds, 8.0f);
@@ -114,15 +114,9 @@ void PadsView::PadCell::paint(juce::Graphics& g)
   }
 }
 
-void PadsView::PadCell::mouseDown(const juce::MouseEvent&)
-{
-  if (hasPad && onTriggered)
-    onTriggered();
-}
-
 juce::String PadsView::PadCell::getTooltip()
 {
-  if (! hasPad)
+  if (! hasPad_)
     return {};
   juce::String tip = cuedeck::u8s(u8"Disparar «") + pad.name + cuedeck::u8s(u8"» — clique");
   if (pad.mediaPath.isNotEmpty())
@@ -131,6 +125,12 @@ juce::String PadsView::PadCell::getTooltip()
     tip << cuedeck::u8s(u8" · sem media atribuída");
   tip << cuedeck::u8s(u8" · saída ") << (pad.outputLabel.isNotEmpty() ? pad.outputLabel : "?");
   return tip;
+}
+
+void PadsView::PadCell::mouseDown(const juce::MouseEvent&)
+{
+  if (hasPad_ && onTriggered)
+    onTriggered();
 }
 
 //==============================================================================

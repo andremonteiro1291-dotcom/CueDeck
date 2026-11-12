@@ -661,8 +661,11 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_output_routing_test PRIVATE
     tests/audio/output_routing_test.cpp
     tests/ui/cue_interaction_test.cpp
+    tests/ui/pads_inspector_test.cpp
     src/ui/views/CuesView.cpp
     src/ui/views/CueInspector.cpp
+    src/ui/views/PadsView.cpp
+    src/cues/PadBank.cpp
     src/audio/AudioEngine.cpp
     src/audio/AsrcOccupancyController.cpp
     src/audio/AsrcLinearResampler.cpp
@@ -685,6 +688,7 @@ if(CUEDECK_BUILD_TESTS)
   target_link_libraries(cuedeck_output_routing_test PRIVATE juce::juce_audio_utils juce::juce_gui_extra)
   add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
   add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)
+  add_test(NAME pads_inspector COMMAND cuedeck_output_routing_test --pads)
   if(MSVC)
     target_compile_options(cuedeck_output_routing_test PRIVATE /utf-8)
   endif()
