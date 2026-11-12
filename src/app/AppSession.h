@@ -128,6 +128,10 @@ public:
   juce::String insertSnapshotCue(juce::String& error);
   /** Insere cue Fade PA. Bloqueado em Espetáculo. */
   juce::String insertFadeCue(juce::String& error);
+  /** Insere MidiSend Note 36. Bloqueado em Espetáculo. */
+  juce::String insertMidiSendCue(juce::String& error);
+  /** Insere Timecode 01:00:00:00. Bloqueado em Espetáculo. */
+  juce::String insertTimecodeCue(juce::String& error);
   /** Parallel ↔ Sequential no Group seleccionado. Bloqueado em Espetáculo. */
   bool cycleGroupMode(const juce::String& cueId, juce::String& error);
   /** Acrescenta childId ao Group/Playlist parentId. Bloqueado em Espetáculo. */

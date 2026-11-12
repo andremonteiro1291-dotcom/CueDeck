@@ -427,6 +427,30 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onInsertMidiSendCue = [this]
+  {
+    juce::String error;
+    if (session.insertMidiSendCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
+  cuesView.onInsertTimecodeCue = [this]
+  {
+    juce::String error;
+    if (session.insertTimecodeCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   cuesView.onCycleGroupMode = [this](int row)
   {
     if (row < 0 || row >= (int) session.store().getProject().cues.size())

@@ -786,6 +786,38 @@ juce::String AppSession::insertFadeCue(juce::String& error)
   return id;
 }
 
+juce::String AppSession::insertMidiSendCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertMidiSendCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue MidiSend criada (note/36/1/100).");
+  error.clear();
+  return id;
+}
+
+juce::String AppSession::insertTimecodeCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertTimecodeCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue Timecode criada (01:00:00:00).");
+  error.clear();
+  return id;
+}
+
 bool AppSession::cycleGroupMode(const juce::String& cueId, juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)

@@ -494,6 +494,18 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertFadeCue();
     return true;
   }
+  if (key == juce::KeyPress('m', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertMidiSendCue)
+  {
+    onInsertMidiSendCue();
+    return true;
+  }
+  if (key == juce::KeyPress('c', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertTimecodeCue)
+  {
+    onInsertTimecodeCue();
+    return true;
+  }
   if (key == juce::KeyPress('g', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
       && onCycleGroupMode && selectedIndex >= 0)
   {

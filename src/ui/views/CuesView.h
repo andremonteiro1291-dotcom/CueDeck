@@ -61,6 +61,10 @@ public:
   std::function<void()> onInsertSnapshotCue;
   /** Ctrl+Shift+F: nova cue Fade. */
   std::function<void()> onInsertFadeCue;
+  /** Ctrl+Shift+M: nova cue MidiSend. */
+  std::function<void()> onInsertMidiSendCue;
+  /** Ctrl+Shift+C: nova cue Timecode. */
+  std::function<void()> onInsertTimecodeCue;
   /** Ctrl+Shift+G: Parallel ↔ Sequential no Group. */
   std::function<void(int row)> onCycleGroupMode;
   /** Ctrl+Shift+A: acrescentar candidato ao Group/Playlist seleccionado. */

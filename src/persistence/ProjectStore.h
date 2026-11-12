@@ -201,6 +201,10 @@ public:
   juce::String insertSnapshotCue(int afterIndex);
   /** Insere cue Fade (PA −6 dB / 1 s por omissão). */
   juce::String insertFadeCue(int afterIndex);
+  /** Insere MidiSend Note 36 ch1 (GO echo). */
+  juce::String insertMidiSendCue(int afterIndex);
+  /** Insere Timecode 01:00:00:00. */
+  juce::String insertTimecodeCue(int afterIndex);
 
   /** Alterna Group Parallel ↔ Sequential (nunca Stems aqui). */
   bool cycleGroupMode(const juce::String& cueId);
