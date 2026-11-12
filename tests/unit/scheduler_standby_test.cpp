@@ -180,6 +180,19 @@ int main()
       return fail("Wait go() não deve alterar a selecção");
   }
 
+  {
+    cuedeck::cues::CueScheduler editing;
+    editing.setCues(cues);
+    editing.selectByIndex(2);
+    editing.armStandby(1);
+    auto reordered = cues;
+    std::swap(reordered[0], reordered[2]);
+    reordered[0].name = "Renamed cue";
+    editing.setCues(reordered);
+    if (editing.selectedCue()->id != cues[2].id || editing.standbyCue()->id != cues[1].id)
+      return fail("Editing/reordering must preserve selection and standby IDs");
+  }
+
   std::cout << "scheduler_standby_ok\n";
   return 0;
 }
