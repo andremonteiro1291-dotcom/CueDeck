@@ -83,7 +83,7 @@ MainComponent::MainComponent()
   style(loadButton);
   style(importButton);
   style(pluginButton);
-  pluginHostNote.setText(cuedeck::u8s(u8"Plugins em processo — um crash pode derrubar o áudio."),
+  pluginHostNote.setText(cuedeck::u8s(u8"Sem plugins por bus; host VST sem isolamento OOP neste marco."),
                          juce::dontSendNotification);
   pluginHostNote.setFont(juce::FontOptions(11.0f));
   pluginHostNote.setColour(juce::Label::textColourId, tokens::warning);

@@ -1409,9 +1409,25 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
       audioRegionRelevant = false;
       hint = cuedeck::u8s(u8"Snapshot: só gains de bus neste marco (sem plugins).");
     }
-    else if (t.equalsIgnoreCase("MidiSend") || t.equalsIgnoreCase("Timecode")
-             || t.equalsIgnoreCase("Fade") || t.equalsIgnoreCase("Marker")
-             || t.equalsIgnoreCase("Wait") || isChildListType(t))
+    else if (t.equalsIgnoreCase("MidiSend"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"MidiSend: mediaPath note/cc/pc/… — sem SysEx arbitrário.");
+    }
+    else if (t.equalsIgnoreCase("Timecode"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"Timecode: posiciona o TC interno (sem LTC OUT de hardware).");
+    }
+    else if (t.equalsIgnoreCase("Fade"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"Fade: rampa linear por bloco no bus indicado (precisa de busSends).");
+    }
+    else if (t.equalsIgnoreCase("Marker") || t.equalsIgnoreCase("Wait") || isChildListType(t))
     {
       audioRegionRelevant = false;
     }
@@ -1737,10 +1753,12 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   }
 
   const bool audioOk = audioRegionRelevant;
-  gainSlider.setEnabled(audioOk);
+  const bool isFade = current->type.trim().equalsIgnoreCase("Fade");
+  // Fade usa ganho alvo + duração de rampa; não usa região de clip.
+  gainSlider.setEnabled(audioOk || isFade);
   fadeInSlider.setEnabled(audioOk);
-  fadeSlider.setEnabled(audioOk);
-  outputCombo.setEnabled(audioOk);
+  fadeSlider.setEnabled(audioOk || isFade);
+  outputCombo.setEnabled(audioOk || isFade);
   transitionCombo.setEnabled(true);
   loopToggle.setEnabled(audioOk);
   nameEditor.setEnabled(true);

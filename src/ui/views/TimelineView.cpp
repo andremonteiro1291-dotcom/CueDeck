@@ -471,6 +471,12 @@ void TimelineView::paintEditor(juce::Graphics& g) const
   g.setColour(background);
   g.fillRoundedRectangle(wave.toFloat(), 6.0f);
   paintWaveformStub(g, wave.toFloat().reduced(8.0f, 10.0f), accent);
+  g.setColour(textSecondary);
+  g.setFont(segoe(9.0f));
+  g.drawText(cuedeck::u8s(u8"Forma de onda ilustrativa — não peaks do ficheiro"),
+             wave.reduced(10, 6).removeFromBottom(14),
+             juce::Justification::centredLeft,
+             true);
 
   if (clip != nullptr)
   {
