@@ -35,6 +35,7 @@ bool omitsEmptyMediaWarning(const cuedeck::persistence::CueDefinition& cue)
   const auto key = cue.type.trim();
   return isMarkerCue(cue)
       || key.equalsIgnoreCase("Group")
+      || key.equalsIgnoreCase("Playlist")
       || key.equalsIgnoreCase("Wait")
       || key.equalsIgnoreCase("Fade")
       || key.equalsIgnoreCase("Stop")
@@ -42,21 +43,22 @@ bool omitsEmptyMediaWarning(const cuedeck::persistence::CueDefinition& cue)
       || key.equalsIgnoreCase("Resume");
 }
 
-bool isGroupCue(const cuedeck::persistence::CueDefinition& cue)
+bool isChildListCue(const cuedeck::persistence::CueDefinition& cue)
 {
-  return cue.type.trim().equalsIgnoreCase("Group");
+  const auto key = cue.type.trim();
+  return key.equalsIgnoreCase("Group") || key.equalsIgnoreCase("Playlist");
 }
 
 juce::String groupTitle(const cuedeck::persistence::CueDefinition& cue)
 {
-  if (! isGroupCue(cue))
+  if (! isChildListCue(cue))
     return cue.name;
   return cue.name + " (" + juce::String((int) cue.childCueIds.size()) + ")";
 }
 
 juce::String groupMembershipLabel(const cuedeck::persistence::CueDefinition& cue)
 {
-  if (! isGroupCue(cue) || cue.mediaPath.isNotEmpty())
+  if (! isChildListCue(cue) || cue.mediaPath.isNotEmpty())
     return {};
   const int count = (int) cue.childCueIds.size();
   if (count <= 0)
@@ -480,7 +482,7 @@ juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& c
   if (key.equalsIgnoreCase("Resume"))
     return "Retomar";
   if (key.equalsIgnoreCase("Playlist"))
-    return "Playlist";
+    return "Lista";
   if (key.equalsIgnoreCase("Marker") || key.equalsIgnoreCase("Note") || key.equalsIgnoreCase("Memo"))
     return "Marcador";
   return key;

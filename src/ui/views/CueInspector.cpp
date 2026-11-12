@@ -102,9 +102,10 @@ int transitionToId(const juce::String& key)
   return 99;
 }
 
-bool isGroupType(const juce::String& type)
+bool isChildListType(const juce::String& type)
 {
-  return type.trim().equalsIgnoreCase("Group");
+  const auto key = type.trim();
+  return key.equalsIgnoreCase("Group") || key.equalsIgnoreCase("Playlist");
 }
 
 juce::String formatSends(const std::vector<cuedeck::persistence::BusSend>& sends)
@@ -1050,9 +1051,9 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
                      juce::dontSendNotification);
   headerLabel.setText(cuedeck::u8s(u8"Inspector do Cue  ·  Cue ") + cue->number, juce::dontSendNotification);
-  const bool groupWithoutFile = isGroupType(cue->type) && cue->mediaPath.isEmpty();
-  waveform.setMedia(groupWithoutFile ? juce::String() : cue->mediaPath,
-                    cue->startSec, cue->endSec, ! groupWithoutFile);
+  const bool listWithoutFile = isChildListType(cue->type) && cue->mediaPath.isEmpty();
+  waveform.setMedia(listWithoutFile ? juce::String() : cue->mediaPath,
+                    cue->startSec, cue->endSec, ! listWithoutFile);
   showWait = cue->type.trim().equalsIgnoreCase("Wait");
   syncControlsFromCue(keepStart, keepEnd, keepDuration);
   rebuildGroupMembers();
@@ -1072,7 +1073,7 @@ void CueInspector::setCandidateMember(const juce::String& cueId, const juce::Str
   candidateText = label;
 
   const bool inGroup = current.has_value()
-                    && isGroupType(current->type)
+                    && isChildListType(current->type)
                     && cueId.isNotEmpty()
                     && cueId != current->id;
   bool already = false;
@@ -1129,12 +1130,20 @@ void CueInspector::rebuildGroupMembers()
     row->removeButton.onClick = nullptr;
   memberRows.clear();
 
-  showGroup = current.has_value() && isGroupType(current->type);
+  showGroup = current.has_value() && isChildListType(current->type);
   if (! showGroup)
   {
     addMemberButton.setEnabled(false);
     return;
   }
+
+  const bool playlist = current->type.trim().equalsIgnoreCase("Playlist");
+  membersLabel.setText(playlist ? cuedeck::u8s(u8"Membros da playlist")
+                                : cuedeck::u8s(u8"Membros"),
+                       juce::dontSendNotification);
+  addMemberButton.setButtonText(playlist
+                                   ? cuedeck::u8s(u8"Adicionar cue seleccionada à playlist")
+                                   : cuedeck::u8s(u8"Adicionar cue seleccionada ao grupo"));
 
   for (const auto& childId : current->childCueIds)
   {
