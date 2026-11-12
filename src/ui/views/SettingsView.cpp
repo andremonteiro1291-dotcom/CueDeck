@@ -78,6 +78,10 @@ SettingsView::SettingsView()
       onRemoveLastSnapshot();
   };
   addAndMakeVisible(removeLastSnapshotButton);
+  snapshotCountLabel.setFont(segoe(12.0f));
+  snapshotCountLabel.setColour(juce::Label::textColourId, textSecondary);
+  snapshotCountLabel.setText(cuedeck::u8s(u8"Snapshots: 0"), juce::dontSendNotification);
+  addAndMakeVisible(snapshotCountLabel);
   pruneOrphansButton.setColour(juce::TextButton::buttonColourId, surface);
   pruneOrphansButton.setColour(juce::TextButton::textColourOffId, text);
   pruneOrphansButton.onClick = [this]
@@ -498,9 +502,11 @@ void SettingsView::resized()
     captureSnapshotButton.setBounds(row2.removeFromLeft(200));
     content.removeFromTop(8);
     auto row3 = content.removeFromTop(28);
-    removeLastSnapshotButton.setBounds(row3.removeFromLeft(200));
+    removeLastSnapshotButton.setBounds(row3.removeFromLeft(180));
     row3.removeFromLeft(8);
-    pruneOrphansButton.setBounds(row3.removeFromLeft(180));
+    pruneOrphansButton.setBounds(row3.removeFromLeft(160));
+    row3.removeFromLeft(8);
+    snapshotCountLabel.setBounds(row3);
   }
 
   auto content = contentBounds.reduced(14);
@@ -886,6 +892,12 @@ void SettingsView::setRecentProjects(const juce::StringArray& paths)
   recentBox.setSelectedId(1, juce::dontSendNotification);
 }
 
+void SettingsView::setSnapshotCount(int count)
+{
+  snapshotCountLabel.setText(cuedeck::u8s(u8"Snapshots: ") + juce::String(juce::jmax(0, count)),
+                             juce::dontSendNotification);
+}
+
 void SettingsView::updateSectionVisibility()
 {
   const bool audio = section == Section::Audio;
@@ -899,6 +911,7 @@ void SettingsView::updateSectionVisibility()
   captureSnapshotButton.setVisible(geral);
   removeLastSnapshotButton.setVisible(geral);
   pruneOrphansButton.setVisible(geral);
+  snapshotCountLabel.setVisible(geral);
   sampleRateCaption.setVisible(audio);
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);

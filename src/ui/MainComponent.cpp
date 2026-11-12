@@ -1090,6 +1090,7 @@ void MainComponent::refreshAll()
     for (const auto& f : session.recentProjects().entries())
       recent.add(f.getFullPathName());
     settingsView.setRecentProjects(recent);
+    settingsView.setSnapshotCount((int) project.snapshots.size());
   }
   {
     auto secondary = session.engine().secondaryStatus();

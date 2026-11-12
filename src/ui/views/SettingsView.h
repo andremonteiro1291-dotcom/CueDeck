@@ -56,6 +56,7 @@ public:
   void setPrimaryClockLossPolicy(const juce::String& policyId);
   void setPrimaryClockLossStatus(const juce::String& status);
   void setRecentProjects(const juce::StringArray& paths);
+  void setSnapshotCount(int count);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -94,6 +95,7 @@ private:
   juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };
   juce::TextButton pruneOrphansButton { cuedeck::u8s(u8"Limpar filhos órfãos") };
   juce::TextButton clearRecentButton { cuedeck::u8s(u8"Limpar recentes") };
+  juce::Label snapshotCountLabel;
   juce::StringArray recentPaths;
 
   juce::Label sampleRateCaption;
