@@ -416,6 +416,25 @@ juce::String ProjectStore::insertPlaylistCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+bool ProjectStore::cycleGroupMode(const juce::String& cueId)
+{
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    if (! c.type.equalsIgnoreCase("Group"))
+      return false;
+    // Não cicla para Stems: GO recusa até haver cursor único.
+    if (c.groupMode.equalsIgnoreCase("Sequential") || c.groupMode.equalsIgnoreCase("Sequencial"))
+      c.groupMode = "Parallel";
+    else
+      c.groupMode = "Sequential";
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

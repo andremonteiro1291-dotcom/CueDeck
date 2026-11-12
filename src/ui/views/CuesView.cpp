@@ -482,6 +482,12 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertPlaylistCue();
     return true;
   }
+  if (key == juce::KeyPress('g', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onCycleGroupMode && selectedIndex >= 0)
+  {
+    onCycleGroupMode(selectedIndex);
+    return true;
+  }
   return false;
 }
 

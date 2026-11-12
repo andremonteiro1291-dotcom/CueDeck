@@ -192,6 +192,9 @@ public:
   /** Insere Playlist vazia. Devolve o novo id. */
   juce::String insertPlaylistCue(int afterIndex);
 
+  /** Alterna Group Parallel ↔ Sequential (nunca Stems aqui). */
+  bool cycleGroupMode(const juce::String& cueId);
+
 private:
   Project project;
   bool dirty = false;

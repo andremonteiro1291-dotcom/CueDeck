@@ -57,6 +57,8 @@ public:
   std::function<void()> onInsertGroupCue;
   /** Ctrl+L: nova Playlist. */
   std::function<void()> onInsertPlaylistCue;
+  /** Ctrl+Shift+G: Parallel ↔ Sequential no Group. */
+  std::function<void(int row)> onCycleGroupMode;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

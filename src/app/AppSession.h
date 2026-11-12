@@ -120,6 +120,8 @@ public:
   juce::String insertGroupCue(juce::String& error);
   /** Insere Playlist vazia. Bloqueado em Espetáculo. */
   juce::String insertPlaylistCue(juce::String& error);
+  /** Parallel ↔ Sequential no Group seleccionado. Bloqueado em Espetáculo. */
+  bool cycleGroupMode(const juce::String& cueId, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

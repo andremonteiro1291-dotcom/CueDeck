@@ -746,6 +746,32 @@ juce::String AppSession::insertPlaylistCue(juce::String& error)
   return id;
 }
 
+bool AppSession::cycleGroupMode(const juce::String& cueId, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se editam grupos.");
+    statusMessage = error;
+    return false;
+  }
+  if (! projectStore.cycleGroupMode(cueId))
+  {
+    error = cuedeck::u8s(u8"Seleccione um Group para alternar Parallel/Sequential.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(cueId);
+  juce::String mode = "Parallel";
+  for (const auto& c : projectStore.getProject().cues)
+    if (c.id == cueId)
+      mode = c.groupMode;
+  statusMessage = cuedeck::u8s(u8"Modo do grupo: ") + mode
+                  + cuedeck::u8s(u8" (Stems continua recusado no GO).");
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)
