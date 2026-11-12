@@ -47,7 +47,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
 - **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara. Lighting / All-types / `Q_path` / listas ≠ `1` são reconhecidos e recusados. Sem certificação de hardware.
-- Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware).
+- Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware). A barra mostra «TC interno · sem lock HW» até `setFromLtcFrame` (fixture); tick interno **não** inventa LOCK.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - Em **Espetáculo**: Delete/renomear/cor/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo. Autosave em background **não corre**. Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
