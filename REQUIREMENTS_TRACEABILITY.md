@@ -18,7 +18,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Gravação de masters | `MasterRecorder` | UI Definições; não inclui preview/click | feito |
 | MIDI Note On → GO/Stop/Panic/Pause | `MidiCommandRouter`, `AppSession` | `midi_router` | feito |
 | Escolha de porta MIDI sem fallback | `AppSession`, `ProjectStore.midiInput*` | `project_roundtrip` (persistência); preflight | feito |
-| MIDI Learn / feedback / Clock / MSC / MMC | Learn + Clock IN/OUT + feedback GO + MSC Sound + MMC | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder`, `mmc_decoder` | parcial (MSC GO/STOP/RESUME + Q_number + Q_list vazio/`1`; MMC STOP/PAUSE/PLAY=resumeAll; LOCATE reconhecido e recusado; sem multi-list/shuttle) |
+| MIDI Learn / feedback / Clock / MSC / MMC | Learn + Clock IN/OUT + feedback GO + MSC Sound + MMC | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder`, `mmc_decoder` | parcial (MSC Sound GO/STOP/RESUME + Q_number + Q_list vazio/`1`; Lighting/All-types/Q_path recusados; MMC STOP/PAUSE/PLAY=resumeAll; LOCATE recusado; sem multi-list/shuttle) |
 | Impedir suspensão em espetáculo | `WindowsSleepGuard` | modo Espetáculo | feito (Windows; no-op noutros) |
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
