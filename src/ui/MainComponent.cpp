@@ -1133,6 +1133,9 @@ void MainComponent::styleMixerToggle()
   mixerToggle.setColour(juce::TextButton::textColourOffId,
                         cuesMixerOpen ? tokens::background : tokens::text);
   mixerToggle.setColour(juce::TextButton::textColourOnId, tokens::background);
+  mixerToggle.setTooltip(cuesMixerOpen
+                           ? cuedeck::u8s(u8"Ocultar mixer na vista de cues")
+                           : cuedeck::u8s(u8"Mostrar mixer na vista de cues"));
 }
 
 void MainComponent::showView(cuedeck::app::AppView view)
