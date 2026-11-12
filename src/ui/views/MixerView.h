@@ -48,7 +48,6 @@ private:
   private:
     MixerView& owner;
     juce::Label nameLabel;
-    juce::Label vstBadge;
     juce::Label deviceLabel;
     juce::Label gainLabel;
     juce::Slider fader;
@@ -69,7 +68,6 @@ private:
 
   juce::Label titleLabel;
   juce::Label clockNote;
-  juce::Label pluginNote;
   juce::Label liveShowNote;
   juce::OwnedArray<ChannelStrip> strips;
 

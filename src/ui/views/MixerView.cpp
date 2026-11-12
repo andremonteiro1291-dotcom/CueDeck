@@ -33,14 +33,6 @@ MixerView::MixerView()
   clockNote.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(clockNote);
 
-  pluginNote.setText(cuedeck::u8s(u8"Plugins em processo — um crash pode derrubar o áudio."),
-                     juce::dontSendNotification);
-  pluginNote.setFont(segoe(11.0f));
-  pluginNote.setColour(juce::Label::textColourId, warning);
-  pluginNote.setJustificationType(juce::Justification::centredLeft);
-  pluginNote.setMinimumHorizontalScale(0.65f);
-  addAndMakeVisible(pluginNote);
-
   liveShowNote.setText(cuedeck::u8s(u8"Espetáculo: faders/mute/solo ao vivo; sync ao sair do modo."),
                        juce::dontSendNotification);
   liveShowNote.setFont(segoe(11.0f));
@@ -72,7 +64,6 @@ void MixerView::resized()
   auto area = getLocalBounds().reduced(12);
   titleLabel.setBounds(area.removeFromTop(20));
   clockNote.setBounds(area.removeFromTop(16));
-  pluginNote.setBounds(area.removeFromTop(16));
   if (liveShowNote.isVisible())
     liveShowNote.setBounds(area.removeFromTop(16));
   area.removeFromTop(4);
@@ -130,13 +121,6 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
   nameLabel.setColour(juce::Label::textColourId, text);
   nameLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(nameLabel);
-
-  vstBadge.setText("VST3", juce::dontSendNotification);
-  vstBadge.setFont(MixerView::segoe(10.0f, juce::Font::bold));
-  vstBadge.setColour(juce::Label::textColourId, textSecondary);
-  vstBadge.setColour(juce::Label::backgroundColourId, surface);
-  vstBadge.setJustificationType(juce::Justification::centred);
-  addAndMakeVisible(vstBadge);
 
   deviceLabel.setFont(MixerView::segoe(11.0f));
   deviceLabel.setColour(juce::Label::textColourId, textSecondary);
@@ -287,8 +271,6 @@ void MixerView::ChannelStrip::resized()
   area.removeFromTop(6);
 
   auto header = area.removeFromTop(22);
-  vstBadge.setBounds(header.removeFromRight(42).reduced(0, 2));
-  header.removeFromRight(4);
   nameLabel.setBounds(header);
 
   deviceLabel.setBounds(area.removeFromTop(18));

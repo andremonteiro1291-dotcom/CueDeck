@@ -42,6 +42,10 @@ RoutingView::RoutingView()
 void RoutingView::setShowLockedHint(bool locked)
 {
   lockedNote.setVisible(locked);
+  titleLabel.setText(locked
+                       ? cuedeck::u8s(u8"Routing — Espetáculo (só leitura)")
+                       : cuedeck::u8s(u8"Routing — Masters → dispositivos"),
+                     juce::dontSendNotification);
   resized();
 }
 
@@ -116,11 +120,8 @@ void RoutingView::paint(juce::Graphics& g)
     const juce::String status = row.valid ? "OK" : cuedeck::u8s(u8"Inválido");
     g.setColour(row.valid ? playing : danger);
     g.setFont(segoe(11.0f, juce::Font::bold));
-    auto statusCell = cell.reduced(10, 6);
-    g.setColour(row.valid ? playing.withAlpha(0.18f) : danger.withAlpha(0.18f));
-    g.fillRoundedRectangle(statusCell.toFloat().withWidth(72.0f), 10.0f);
-    g.setColour(row.valid ? playing : danger);
-    g.drawText(status, statusCell.withWidth(72), juce::Justification::centred);
+    // Texto simples — não parece botão clicável (routing é só leitura).
+    g.drawText(status, cell.reduced(10, 0), juce::Justification::centredLeft);
   }
 }
 

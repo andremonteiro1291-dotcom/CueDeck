@@ -5,6 +5,8 @@
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
+#include <cmath>
+
 namespace
 {
 constexpr int kCueLibraryWidth = 240;
@@ -1338,7 +1340,24 @@ void MainComponent::refreshAll()
   timelineView.setDocument(session.edit());
   timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
   mixerView.setLiveShowHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
-  mixerView.refresh(project.buses, meters);
+  {
+    // Em Espetáculo o motor é a fonte de verdade; o JSON só sincroniza ao sair.
+    auto liveBuses = project.buses;
+    for (auto& b : liveBuses)
+    {
+      b.gainDb = session.engine().getBusGainDb(b.id);
+      b.muted = session.engine().isBusMuted(b.id);
+      b.solo = session.engine().isBusSolo(b.id);
+    }
+    mixerView.refresh(liveBuses, meters);
+
+    if (! masterSlider.isMouseButtonDown())
+    {
+      const double paDb = session.engine().getBusGainDb("bus.pa");
+      if (std::abs(masterSlider.getValue() - paDb) > 0.05)
+        masterSlider.setValue(paDb, juce::dontSendNotification);
+    }
+  }
   routingView.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
