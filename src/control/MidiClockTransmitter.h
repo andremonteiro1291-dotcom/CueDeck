@@ -27,6 +27,8 @@ public:
 
   /** Liga o gerador e devolve Start (0xFA) se habilitado. */
   std::vector<juce::MidiMessage> start();
+  /** Retoma sem zerar ticks; devolve Continue (0xFB). */
+  std::vector<juce::MidiMessage> continuePlayback();
   /** Para e devolve Stop (0xFC) se estava a correr. */
   std::vector<juce::MidiMessage> stop();
   bool isRunning() const noexcept { return running; }

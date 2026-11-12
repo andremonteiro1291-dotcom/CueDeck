@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar com manual do operador.
+**HEAD:** a actualizar (manual + Clock Continue FB).
 
 Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
@@ -22,7 +22,7 @@ Build Release + **22/22** CTest OK. Sem certificação de hardware.
 | PA perdido isolado | sem fallback de dispositivo |
 | Rastreio + scripts | `REQUIREMENTS_TRACEABILITY`, perfil, portátil+AGPL |
 | VST probe | `outOfProcessHosting=false` |
-| MIDI Clock OUT | F8 + FA/FC; desligado por omissão; não sincroniza o PA |
+| MIDI Clock OUT | F8 + FA/FB/FC; desligado por omissão; não sincroniza o PA |
 | Manual operador | `docs/manual-operador.md` (rascunho) no pacote portátil |
 
 ### Ainda por fazer
@@ -47,4 +47,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Preencher um perfil de carga real no PC de referência; ou Continue (0xFB) no Clock OUT.
+Preencher um perfil de carga real no PC de referência; ou MSI/WiX a partir do folder portátil.

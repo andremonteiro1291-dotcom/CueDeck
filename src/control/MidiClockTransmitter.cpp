@@ -41,6 +41,21 @@ std::vector<juce::MidiMessage> MidiClockTransmitter::start()
   return out;
 }
 
+std::vector<juce::MidiMessage> MidiClockTransmitter::continuePlayback()
+{
+  std::vector<juce::MidiMessage> out;
+  if (! enabled)
+    return out;
+  running = true;
+  // Mantém ticks e phase — Continue não reinicia a posição musical.
+  const juce::uint8 contMsg[] = { 0xFB };
+  const auto msg = juce::MidiMessage(contMsg, 1);
+  out.push_back(msg);
+  if (send)
+    send(msg);
+  return out;
+}
+
 std::vector<juce::MidiMessage> MidiClockTransmitter::stop()
 {
   std::vector<juce::MidiMessage> out;

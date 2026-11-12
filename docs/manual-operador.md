@@ -19,7 +19,7 @@ Versão alinhada ao HEAD `d7a9e54`. Este texto não certifica hardware.
 - Escolha a **entrada** e a **saída** nas Definições. A porta pedida não é trocada por outra em silêncio.
 - **MIDI Learn**: escolha GO/Stop/Panic/Pause e prima uma nota ou CC. A pressão que ensina não dispara o comando. As ligações ficam em `midiBindings` no JSON.
 - **Clock IN** mostra BPM estimado; **não comanda o áudio**.
-- **Clock OUT** está desligado por omissão. Se ligar e fizer Start, emite FA + F8; Stop emite FC. Continua a **não sincronizar o PA**.
+- **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
 
 ## Áudio e interfaces

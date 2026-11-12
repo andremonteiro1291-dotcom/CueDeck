@@ -50,6 +50,19 @@ int main()
     return EXIT_FAILURE;
   }
 
+  const auto before = tx.ticksSent();
+  const auto cont = tx.continuePlayback();
+  if (cont.size() != 1 || (juce::uint8) cont[0].getRawData()[0] != 0xFB)
+  {
+    std::cerr << "Continue deveria emitir FB\n";
+    return EXIT_FAILURE;
+  }
+  if (tx.ticksSent() != before)
+  {
+    std::cerr << "Continue não deve zerar ticks\n";
+    return EXIT_FAILURE;
+  }
+
   std::cout << "midi_clock_out_ok\n";
   return EXIT_SUCCESS;
 }

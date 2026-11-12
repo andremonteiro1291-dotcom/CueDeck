@@ -404,6 +404,12 @@ void MainComponent::wireCallbacks()
     session.midiClockOut().start();
     refreshAll();
   };
+  settingsView.onMidiClockOutContinue = [this]
+  {
+    session.midiClockOut().setEnabled(true);
+    session.midiClockOut().continuePlayback();
+    refreshAll();
+  };
   settingsView.onMidiClockOutStop = [this]
   {
     session.midiClockOut().stop();

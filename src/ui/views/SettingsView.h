@@ -27,6 +27,7 @@ public:
   std::function<void()> onMidiLearnCancel;
   std::function<void(bool enabled)> onMidiClockOutToggle;
   std::function<void()> onMidiClockOutStart;
+  std::function<void()> onMidiClockOutContinue;
   std::function<void()> onMidiClockOutStop;
   int getMidiLearnCommandId() const;
 
@@ -98,6 +99,7 @@ private:
   juce::Label midiClockStatusLabel;
   juce::ToggleButton midiClockOutToggle { cuedeck::u8s(u8"Clock OUT") };
   juce::TextButton midiClockOutStartButton { cuedeck::u8s(u8"Start Clock") };
+  juce::TextButton midiClockOutContinueButton { "Continue" };
   juce::TextButton midiClockOutStopButton { "Stop Clock" };
   juce::Label mtcStatusLabel;
   juce::TextButton preflightToggle;
