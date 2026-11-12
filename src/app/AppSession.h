@@ -16,7 +16,9 @@
 #include "media/EditDocument.h"
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
+#include "diagnostics/DiagnosticExport.h"
 #include "persistence/ProjectStore.h"
+#include "persistence/RecentProjectsStore.h"
 #include "platform/WindowsSleepGuard.h"
 #include "plugins/PluginHostController.h"
 
@@ -84,6 +86,11 @@ public:
   bool loadProject(juce::String& error);
   /** Reabre a partir de .bak1–.bak3 junto do projecto. Sem autoplay. */
   bool restoreProjectFromBackup(juce::String& error);
+  /** Carrega um caminho absoluto da lista de recentes. Sem autoplay. */
+  bool loadProjectFromFile(const juce::File& file, juce::String& error);
+  const cuedeck::persistence::RecentProjectsStore& recentProjects() const noexcept { return recentStore; }
+  /** Escreve diagnóstico local (sem telemetria). Devolve o caminho escrito. */
+  bool exportDiagnostic(juce::File& outFile, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
@@ -149,6 +156,7 @@ private:
   void evaluateExternalClockLock(double hostSec);
 
   cuedeck::persistence::ProjectStore projectStore;
+  cuedeck::persistence::RecentProjectsStore recentStore;
   cuedeck::audio::AudioEngine audioEngine;
   cuedeck::cues::CueScheduler scheduler;
   cuedeck::cues::PadBank padBank;

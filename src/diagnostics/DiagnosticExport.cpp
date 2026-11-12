@@ -1,0 +1,48 @@
+#include "diagnostics/DiagnosticExport.h"
+#include "app/Utf8.h"
+
+namespace cuedeck::diagnostics
+{
+bool writeDiagnosticReport(const juce::File& outFile,
+                           const DiagnosticSnapshot& snap,
+                           juce::String& error)
+{
+  juce::String text;
+  text << "# CueDeck — diagnóstico local\n\n";
+  text << "Gerado: " << juce::Time::getCurrentTime().toString(true, true, true, true) << "\n";
+  text << "Versão: " << snap.appVersion << "\n";
+  text << "SO: " << snap.osName << "\n\n";
+  text << "## Áudio\n\n";
+  text << "- Sample rate: " << snap.sampleRate << "\n";
+  text << "- Buffer: " << snap.bufferSize << "\n";
+  text << "- Tecto de vozes (compilado): " << snap.maxVoices << "\n";
+  text << "- PA aberto: " << (snap.primaryOpen ? "sim" : "não") << "\n";
+  text << "- PA: " << snap.deviceStatus << "\n";
+  text << "- Secundária: " << snap.secondaryStatus << "\n\n";
+  text << "## MIDI / Sync\n\n";
+  text << "- IN: " << snap.midiInputStatus << "\n";
+  text << "- OUT: " << snap.midiOutputStatus << "\n";
+  text << "- Clock: " << snap.midiClockStatus << "\n";
+  text << "- MTC: " << snap.mtcStatus << "\n";
+  text << "- MSC: " << snap.mscStatus << "\n";
+  text << "- Perda de relógio: " << (snap.clockLossStatus.isNotEmpty()
+                                        ? snap.clockLossStatus
+                                        : cuedeck::u8s(u8"(nenhuma)")) << "\n\n";
+  text << "## Preflight\n\n";
+  if (snap.preflightLines.isEmpty())
+    text << "- (vazio)\n";
+  else
+    for (const auto& line : snap.preflightLines)
+      text << "- " << line << "\n";
+  text << "\n## Notas\n\n";
+  text << "- Sem telemetria. Ficheiro só local.\n";
+  text << "- Não é certificação de hardware.\n";
+
+  if (! outFile.replaceWithText(text))
+  {
+    error = cuedeck::u8s(u8"Não foi possível escrever o diagnóstico.");
+    return false;
+  }
+  return true;
+}
+}

@@ -80,6 +80,10 @@ target_sources(CueDeck PRIVATE
   src/ui/views/TimelineView.h
   src/persistence/ProjectStore.cpp
   src/persistence/ProjectStore.h
+  src/persistence/RecentProjectsStore.cpp
+  src/persistence/RecentProjectsStore.h
+  src/diagnostics/DiagnosticExport.cpp
+  src/diagnostics/DiagnosticExport.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
   src/audio/AsrcOccupancyController.cpp
@@ -441,6 +445,38 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_core
   )
   add_test(NAME msc_decoder COMMAND cuedeck_msc_test)
+
+  juce_add_console_app(cuedeck_recent_test PRODUCT_NAME "cuedeck_recent_test")
+  target_sources(cuedeck_recent_test PRIVATE
+    tests/unit/recent_projects_test.cpp
+    src/persistence/RecentProjectsStore.cpp
+  )
+  target_include_directories(cuedeck_recent_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_recent_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_recent_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME recent_projects COMMAND cuedeck_recent_test)
+
+  juce_add_console_app(cuedeck_diag_test PRODUCT_NAME "cuedeck_diag_test")
+  target_sources(cuedeck_diag_test PRIVATE
+    tests/unit/diagnostic_export_test.cpp
+    src/diagnostics/DiagnosticExport.cpp
+  )
+  target_include_directories(cuedeck_diag_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_diag_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_diag_test PRIVATE
+    juce::juce_core
+  )
+  add_test(NAME diagnostic_export COMMAND cuedeck_diag_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE

@@ -21,6 +21,31 @@ SettingsView::SettingsView()
 
   addAndMakeVisible(geralButton);
   addAndMakeVisible(audioButton);
+
+  recentCaption.setText(cuedeck::u8s(u8"Projectos recentes (nesta máquina)"), juce::dontSendNotification);
+  recentCaption.setFont(segoe(12.0f, juce::Font::bold));
+  recentCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(recentCaption);
+  addAndMakeVisible(recentBox);
+  openRecentButton.setColour(juce::TextButton::buttonColourId, surface);
+  openRecentButton.setColour(juce::TextButton::textColourOffId, text);
+  openRecentButton.onClick = [this]
+  {
+    const int id = recentBox.getSelectedId();
+    if (id <= 0 || id > recentPaths.size())
+      return;
+    if (onOpenRecentProject)
+      onOpenRecentProject(juce::File(recentPaths[id - 1]));
+  };
+  addAndMakeVisible(openRecentButton);
+  exportDiagButton.setColour(juce::TextButton::buttonColourId, accent);
+  exportDiagButton.setColour(juce::TextButton::textColourOffId, background);
+  exportDiagButton.onClick = [this]
+  {
+    if (onExportDiagnostic)
+      onExportDiagnostic();
+  };
+  addAndMakeVisible(exportDiagButton);
   geralButton.onClick = [this] { selectSection(Section::Geral); };
   audioButton.onClick = [this] { selectSection(Section::Audio); };
 
@@ -367,16 +392,6 @@ void SettingsView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(syncBounds.toFloat(), 8.0f, 1.0f);
   }
 
-  if (section == Section::Geral && ! contentBounds.isEmpty())
-  {
-    g.setColour(textSecondary);
-    g.setFont(segoe(13.0f));
-    g.drawFittedText(cuedeck::u8s(u8"CueDeck — AGPLv3. Preferências gerais do projecto ")
-                     + cuedeck::u8s(u8"(nome, idioma da UI e arranque) ficam nas próximas iterações. ")
-                     + cuedeck::u8s(u8"Não há certificação de hardware neste pacote."),
-                     contentBounds.reduced(16),
-                     juce::Justification::topLeft, 5);
-  }
 }
 
 void SettingsView::resized()
@@ -401,6 +416,19 @@ void SettingsView::resized()
     geralButton.setBounds(nav.removeFromTop(34));
     nav.removeFromTop(8);
     audioButton.setBounds(nav.removeFromTop(34));
+  }
+
+  if (section == Section::Geral)
+  {
+    auto content = contentBounds;
+    recentCaption.setBounds(content.removeFromTop(22));
+    content.removeFromTop(6);
+    recentBox.setBounds(content.removeFromTop(28));
+    content.removeFromTop(8);
+    auto row = content.removeFromTop(28);
+    openRecentButton.setBounds(row.removeFromLeft(140));
+    row.removeFromLeft(8);
+    exportDiagButton.setBounds(row.removeFromLeft(180));
   }
 
   auto content = contentBounds.reduced(14);
@@ -744,9 +772,28 @@ void SettingsView::selectSection(Section next)
   repaint();
 }
 
+void SettingsView::setRecentProjects(const juce::StringArray& paths)
+{
+  recentPaths = paths;
+  recentBox.clear(juce::dontSendNotification);
+  int id = 1;
+  for (const auto& p : recentPaths)
+  {
+    recentBox.addItem(juce::File(p).getFileName() + " — " + p, id++);
+  }
+  if (recentPaths.isEmpty())
+    recentBox.addItem(cuedeck::u8s(u8"(nenhum recente)"), 1);
+  recentBox.setSelectedId(1, juce::dontSendNotification);
+}
+
 void SettingsView::updateSectionVisibility()
 {
   const bool audio = section == Section::Audio;
+  const bool geral = section == Section::Geral;
+  recentCaption.setVisible(geral);
+  recentBox.setVisible(geral);
+  openRecentButton.setVisible(geral);
+  exportDiagButton.setVisible(geral);
   sampleRateCaption.setVisible(audio);
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);

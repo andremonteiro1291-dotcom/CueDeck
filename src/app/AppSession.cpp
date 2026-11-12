@@ -9,6 +9,7 @@ AppSession::~AppSession() { shutdown(); }
 
 void AppSession::initialise()
 {
+  recentStore.load();
   mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
   demoWav = mediaRoot.getChildFile("sine_440.wav");
   demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -444,16 +445,24 @@ bool AppSession::saveProject(juce::String& error)
   projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
   if (! projectStore.saveToFile(demoProject, error))
     return false;
+  recentStore.touch(demoProject);
   statusMessage = "Projecto guardado.";
   return true;
 }
 
 bool AppSession::loadProject(juce::String& error)
 {
-  if (! projectStore.loadFromFile(demoProject, error))
+  return loadProjectFromFile(demoProject, error);
+}
+
+bool AppSession::loadProjectFromFile(const juce::File& file, juce::String& error)
+{
+  if (! projectStore.loadFromFile(file, error))
     return false;
 
+  demoProject = file;
   applyLoadedProjectState();
+  recentStore.touch(file);
   statusMessage = cuedeck::u8s(u8"Projecto reaberto (sem autoplay).");
   return true;
 }
@@ -464,7 +473,44 @@ bool AppSession::restoreProjectFromBackup(juce::String& error)
     return false;
 
   applyLoadedProjectState();
+  recentStore.touch(demoProject);
   statusMessage = cuedeck::u8s(u8"Projecto recuperado do backup rotativo (sem autoplay).");
+  return true;
+}
+
+bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
+{
+  cuedeck::diagnostics::DiagnosticSnapshot snap;
+  snap.osName = juce::SystemStats::getOperatingSystemName();
+  snap.deviceStatus = audioEngine.deviceStatus();
+  snap.secondaryStatus = audioEngine.secondaryStatus();
+  snap.midiInputStatus = midiStatus;
+  snap.midiOutputStatus = midiOutputStatus;
+  snap.midiClockStatus = midiClockStatus();
+  snap.mtcStatus = mtcDecoder.statusText();
+  snap.mscStatus = mscDecoder.statusText();
+  snap.clockLossStatus = clockLossStatus;
+  snap.sampleRate = audioEngine.sampleRate();
+  snap.bufferSize = audioEngine.bufferSize();
+  snap.maxVoices = cuedeck::audio::AudioEngine::kMaxVoices;
+  snap.primaryOpen = audioEngine.isPrimaryDeviceOpen();
+
+  const auto preflight = runPreflight();
+  for (const auto& item : preflight.items)
+  {
+    juce::String line = item.code + ": " + item.message;
+    snap.preflightLines.add(line);
+  }
+
+  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                     .getChildFile("CueDeck");
+  dir.createDirectory();
+  outFile = dir.getChildFile("diagnostico-"
+                             + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
+                             + ".md");
+  if (! cuedeck::diagnostics::writeDiagnosticReport(outFile, snap, error))
+    return false;
+  statusMessage = cuedeck::u8s(u8"Diagnóstico escrito em ") + outFile.getFullPathName();
   return true;
 }
 

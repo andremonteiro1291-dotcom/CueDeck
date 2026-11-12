@@ -4,36 +4,36 @@
 
 ## Checkpoint
 
-**HEAD:** ea00098 — MSC + sleep guard.
+**HEAD:** a actualizar no push.
 
-Build Release + **24/24** CTest OK. Sem certificação de hardware.
+Build Release + **26/26** CTest OK. Sem certificação de hardware.
 
-### Entregue nesta continuação overnight
+### Entregue nesta continuação overnight (resumo)
 
 | Fatia | Notas |
 | --- | --- |
-| Guardar atómico + backups | `.bak1`–`.bak3`; Reabrir recupera |
-| Espetáculo bloqueia devices | áudio/MIDI/buffer |
-| WiX `.wxs` + script honesto | exit 2 sem WiX |
-| Autosave ~30 s | só se dirty |
+| Clock OUT persistido | enabled/BPM |
+| Guardar atómico + backups | `.bak1`–`.bak3` |
+| Espetáculo bloqueia devices + sem sleep | `SetThreadExecutionState` |
+| WiX `.wxs` honesto | exit 2 sem WiX |
+| Autosave ~30 s | dirty only |
 | Política perda do relógio | ContinueInternal / StopAll |
-| Sem suspensão em Espetáculo | `SetThreadExecutionState` |
-| MSC Sound mínimo | GO / STOP / RESUME SysEx |
+| MSC Sound mínimo | GO/STOP/RESUME |
+| Recentes + diagnóstico | preferências máquina; `.md` local |
 
-### Ainda por fazer
+### Ainda por fazer (hardware / escala)
 
-- ASRC medido com duas placas; VST OOP; LTC/MTC físico; Stems cursor
-- 128 vozes + 4 h no PC de referência; MSI em VM + assinatura
-- MSC com cues numeradas / Lighting
+- ASRC duas placas; VST OOP; LTC/MTC físico; Stems cursor
+- 128 vozes + 4 h; MSI em VM + assinatura
 
 ## Build
 
 ```powershell
-cmake --build --preset windows-msvc-release --config Release
+cmake --build --preset windows-msvc-release --config Release -- /m:1
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
 ```
 
 ## Próxima tarefa exacta
 
-Lista de projectos recentes; ou export de diagnóstico; ou recusar apagar cues em Espetáculo quando existir UI de apagar.
+Continuar fatias M7 sem hardware: research notes MSC; ou religar media externa; ou schema/path-traversal hardening na importação.

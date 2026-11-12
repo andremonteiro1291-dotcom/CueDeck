@@ -30,6 +30,8 @@ public:
   std::function<void()> onMidiClockOutContinue;
   std::function<void()> onMidiClockOutStop;
   std::function<void(const juce::String& policyId)> onPrimaryClockLossPolicyChanged;
+  std::function<void()> onExportDiagnostic;
+  std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
@@ -48,6 +50,7 @@ public:
   void setMtcStatus(const juce::String& status);
   void setPrimaryClockLossPolicy(const juce::String& policyId);
   void setPrimaryClockLossStatus(const juce::String& status);
+  void setRecentProjects(const juce::StringArray& paths);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -75,6 +78,11 @@ private:
   juce::Label titleLabel;
   juce::TextButton geralButton { "Geral" };
   juce::TextButton audioButton { cuedeck::u8s(u8"Áudio") };
+  juce::Label recentCaption;
+  juce::ComboBox recentBox;
+  juce::TextButton openRecentButton { cuedeck::u8s(u8"Abrir recente") };
+  juce::TextButton exportDiagButton { cuedeck::u8s(u8"Exportar diagnóstico") };
+  juce::StringArray recentPaths;
 
   juce::Label sampleRateCaption;
   juce::ComboBox sampleRateBox;

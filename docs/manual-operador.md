@@ -12,6 +12,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 - **Guardar** escreve o JSON de forma atómica e mantém backups rotativos `.bak1`–`.bak3` junto do ficheiro.
 - **Reabrir** carrega o projecto parado (sem autoplay). Se o ficheiro principal falhar, tenta o backup mais recente.
+- **Configurações → Geral**: projectos recentes nesta máquina; **Exportar diagnóstico** escreve um `.md` em Documentos/CueDeck (sem telemetria).
 
 ## Modo Espetáculo
 

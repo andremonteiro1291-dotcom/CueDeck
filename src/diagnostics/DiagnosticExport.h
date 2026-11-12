@@ -1,0 +1,30 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+namespace cuedeck::diagnostics
+{
+/** Relatório local de diagnóstico. Sem telemetria. */
+struct DiagnosticSnapshot
+{
+  juce::String appVersion { "0.1.0" };
+  juce::String osName;
+  juce::String deviceStatus;
+  juce::String secondaryStatus;
+  juce::String midiInputStatus;
+  juce::String midiOutputStatus;
+  juce::String midiClockStatus;
+  juce::String mtcStatus;
+  juce::String mscStatus;
+  juce::String clockLossStatus;
+  juce::StringArray preflightLines;
+  int sampleRate = 0;
+  int bufferSize = 0;
+  int maxVoices = 0;
+  bool primaryOpen = false;
+};
+
+bool writeDiagnosticReport(const juce::File& outFile,
+                           const DiagnosticSnapshot& snap,
+                           juce::String& error);
+}

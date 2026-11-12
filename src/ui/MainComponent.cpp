@@ -423,6 +423,23 @@ void MainComponent::wireCallbacks()
     session.setPrimaryClockLossPolicy(policyId);
     refreshAll();
   };
+  settingsView.onExportDiagnostic = [this]
+  {
+    juce::File out;
+    juce::String error;
+    if (! session.exportDiagnostic(out, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
+  settingsView.onOpenRecentProject = [this](const juce::File& file)
+  {
+    juce::String error;
+    if (! session.loadProjectFromFile(file, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
@@ -692,6 +709,12 @@ void MainComponent::refreshAll()
   settingsView.setSyncLocked(session.timecode().isLocked());
   settingsView.setPrimaryClockLossPolicy(session.primaryClockLossPolicy());
   settingsView.setPrimaryClockLossStatus(session.primaryClockLossStatus());
+  {
+    juce::StringArray recent;
+    for (const auto& f : session.recentProjects().entries())
+      recent.add(f.getFullPathName());
+    settingsView.setRecentProjects(recent);
+  }
   {
     auto secondary = session.engine().secondaryStatus();
     if (session.engine().hasSecondaryOpen())
