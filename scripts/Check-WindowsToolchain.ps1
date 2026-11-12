@@ -83,5 +83,33 @@ else {
 }
 
 Write-Host ""
+# HEAD e artefacto Release — só informação; não corre testes.
+$gitDir = Join-Path $root ".git"
+if ((Test-Path $gitDir) -and $hasGit) {
+  Push-Location $root
+  try {
+    $head = (& git rev-parse --short HEAD 2>$null)
+    $branch = (& git rev-parse --abbrev-ref HEAD 2>$null)
+    if ($head) { Write-Host "[info]  git HEAD $head ($branch)" }
+  }
+  finally { Pop-Location }
+}
+$exe = Join-Path $root "build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe"
+if (Test-Path $exe) {
+  $info = Get-Item $exe
+  Write-Host ("[info]  CueDeck.exe Release → {0:yyyy-MM-dd HH:mm} ({1:N0} bytes)" -f $info.LastWriteTime, $info.Length)
+}
+else {
+  Write-Host "[info]  CueDeck.exe Release ainda não gerado neste preset"
+}
+$portable = Join-Path $root "dist\CueDeck-portable\CueDeck.exe"
+if (Test-Path $portable) {
+  Write-Host "[info]  Pacote portátil presente em dist\CueDeck-portable"
+}
+else {
+  Write-Host "[info]  Pacote portátil ausente (correr Package-CueDeckPortable.ps1)"
+}
+
+Write-Host ""
 Write-Host "Este script não certifica hardware ASIO/WASAPI nem 128 vozes."
 exit 0
