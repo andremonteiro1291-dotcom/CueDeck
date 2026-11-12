@@ -439,6 +439,11 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onDuplicateCue(selectedIndex);
     return true;
   }
+  if (key == juce::KeyPress('n', juce::ModifierKeys::ctrlModifier, 0) && onInsertBlankCue)
+  {
+    onInsertBlankCue();
+    return true;
+  }
   return false;
 }
 

@@ -41,6 +41,8 @@ public:
   std::function<void(int)> onDeleteCue;
   /** Ctrl+D: duplica a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDuplicateCue;
+  /** Ctrl+N: nova cue Áudio vazia. */
+  std::function<void()> onInsertBlankCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

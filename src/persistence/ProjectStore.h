@@ -170,6 +170,9 @@ public:
   /** Duplica a cue (novo id/número). Devolve o novo id ou String vazia. */
   juce::String duplicateCue(const juce::String& cueId);
 
+  /** Insere cue Áudio vazia após a seleccionada (ou no fim). Devolve o novo id. */
+  juce::String insertBlankAudioCue(int afterIndex);
+
 private:
   Project project;
   bool dirty = false;

@@ -47,6 +47,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders ao vivo e transporte continuam.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).
 - **Duplicar cue**: Ctrl+D na lista (bloqueado em Espetáculo).
+- **Nova cue Áudio**: Ctrl+N (vazia; atribuir media depois; bloqueado em Espetáculo).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 

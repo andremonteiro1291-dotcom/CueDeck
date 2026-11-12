@@ -587,6 +587,22 @@ juce::String AppSession::duplicateCue(const juce::String& cueId, juce::String& e
   return id;
 }
 
+juce::String AppSession::insertBlankAudioCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertBlankAudioCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Nova cue Áudio criada (sem ficheiro).");
+  error.clear();
+  return id;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

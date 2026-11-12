@@ -104,6 +104,8 @@ public:
   bool removeCue(const juce::String& cueId, juce::String& error);
   /** Duplica cue. Bloqueado em Espetáculo. Sem autoplay. */
   juce::String duplicateCue(const juce::String& cueId, juce::String& error);
+  /** Insere cue Áudio vazia. Bloqueado em Espetáculo. Sem autoplay. */
+  juce::String insertBlankAudioCue(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
