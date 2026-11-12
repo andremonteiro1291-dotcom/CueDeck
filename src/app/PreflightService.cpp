@@ -326,6 +326,35 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" cue(s) Snapshot com id/nome em falta. O GO avança sem alterar gains."));
   }
 
+  {
+    int unusedSnapshots = 0;
+    for (const auto& snap : project.snapshots)
+    {
+      bool used = false;
+      for (const auto& cue : project.cues)
+      {
+        const auto type = cue.type.trim();
+        if (! type.equalsIgnoreCase("Snapshot")
+            && ! type.equalsIgnoreCase("Recall")
+            && ! type.equalsIgnoreCase("SnapshotRecall"))
+          continue;
+        if (cue.mediaPath == snap.id || cue.mediaPath.equalsIgnoreCase(snap.name))
+        {
+          used = true;
+          break;
+        }
+      }
+      if (! used)
+        ++unusedSnapshots;
+    }
+    if (unusedSnapshots > 0)
+    {
+      addItem(items, PreflightSeverity::Warn, "snapshot.unused",
+              cuedeck::u8s(u8"Há ") + juce::String(unusedSnapshots)
+                + cuedeck::u8s(u8" snapshot(s) sem cue Snapshot. Podem ser removidos em Configurações."));
+    }
+  }
+
   int emptyContainers = 0;
   for (const auto& cue : project.cues)
   {

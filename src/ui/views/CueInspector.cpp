@@ -709,6 +709,7 @@ void CueInspector::setShowLockedHint(bool locked)
                         ? cuedeck::u8s(u8"Inspector do Cue (Espetáculo — edição limitada)")
                         : juce::String("Inspector do Cue"),
                       juce::dontSendNotification);
+  colourBar.setEnabledBar(! locked && current.has_value());
 }
 
 CueInspector::CueInspector()

@@ -14,6 +14,8 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "SO: " << snap.osName << "\n";
   text << cuedeck::u8s(u8"Projecto: ") << (snap.projectName.isNotEmpty() ? snap.projectName : "(sem nome)") << "\n";
   text << "Modo: " << (snap.sessionMode.isNotEmpty() ? snap.sessionMode : "?") << "\n";
+  text << cuedeck::u8s(u8"Por guardar: ") << (snap.projectDirty ? "sim" : "não") << "\n";
+  text << "PANIC: " << (snap.panicked ? "sim" : "não") << "\n";
   text << "Cues: " << snap.cueCount << "\n";
   text << "Snapshots: " << snap.snapshotCount << "\n";
   if (! snap.snapshotNames.isEmpty())
@@ -41,6 +43,12 @@ bool writeDiagnosticReport(const juce::File& outFile,
     text << "- (vazio)\n";
   else
     for (const auto& line : snap.preflightLines)
+      text << "- " << line << "\n";
+  text << "\n## Mapa MIDI\n\n";
+  if (snap.midiMapLines.isEmpty())
+    text << cuedeck::u8s(u8"- (sem ligações)\n");
+  else
+    for (const auto& line : snap.midiMapLines)
       text << "- " << line << "\n";
   text << "\n## Notas\n\n";
   text << "- Sem telemetria. Ficheiro só local.\n";

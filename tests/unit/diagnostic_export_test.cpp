@@ -16,6 +16,9 @@ int main()
   snap.maxVoices = 16;
   snap.primaryOpen = true;
   snap.preflightLines.add("ok.demo");
+  snap.midiMapLines.add("note #36 ch0 → Go");
+  snap.projectDirty = true;
+  snap.panicked = false;
 
   const auto out = juce::File::getSpecialLocation(juce::File::tempDirectory)
                      .getChildFile("cuedeck_diag_test.md");
@@ -27,7 +30,9 @@ int main()
   }
   const auto text = out.loadFileAsString();
   if (! text.contains("48000") || ! text.contains("PA OK") || ! text.contains("ok.demo")
-      || ! text.contains("Show Demo") || ! text.contains("Ensaio") || ! text.contains("Cues: 7"))
+      || ! text.contains("Show Demo") || ! text.contains("Ensaio") || ! text.contains("Cues: 7")
+      || ! text.contains("Mapa MIDI") || ! text.contains("note #36")
+      || ! text.contains("Por guardar: sim") || ! text.contains("PANIC: não"))
   {
     std::cerr << "conteúdo do diagnóstico incompleto\n";
     return 1;

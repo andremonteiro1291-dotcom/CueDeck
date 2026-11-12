@@ -24,10 +24,13 @@ struct DiagnosticSnapshot
   juce::String mscStatus;
   juce::String clockLossStatus;
   juce::StringArray preflightLines;
+  juce::StringArray midiMapLines;
   int sampleRate = 0;
   int bufferSize = 0;
   int maxVoices = 0;
   bool primaryOpen = false;
+  bool projectDirty = false;
+  bool panicked = false;
 };
 
 bool writeDiagnosticReport(const juce::File& outFile,

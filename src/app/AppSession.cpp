@@ -1184,12 +1184,22 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
   snap.maxVoices = cuedeck::audio::AudioEngine::kMaxVoices;
   snap.activeVoices = audioEngine.activeVoiceCount();
   snap.primaryOpen = audioEngine.isPrimaryDeviceOpen();
+  snap.projectDirty = projectStore.isDirty();
+  snap.panicked = audioEngine.isPanicked();
 
   const auto preflight = runPreflight();
   for (const auto& item : preflight.items)
   {
     juce::String line = item.code + ": " + item.message;
     snap.preflightLines.add(line);
+  }
+
+  persistMidiBindings();
+  for (const auto& b : midiRouter.exportBindings())
+  {
+    snap.midiMapLines.add(b.kind + " #" + juce::String(b.number)
+                          + " ch" + juce::String(b.channel)
+                          + (b.command.isNotEmpty() ? (" → " + b.command) : juce::String(" → armStandby")));
   }
 
   const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
