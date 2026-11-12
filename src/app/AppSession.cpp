@@ -42,6 +42,8 @@ void AppSession::initialise()
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
   commands.bind(scheduler, audioEngine, projectStore);
+  commands.setTimecodeEnabled(false);
+  audioEngine.setRouting(project.routing);
   commands.onMidiSendMessage = [this](const juce::MidiMessage& msg)
   {
     if (midiOutput == nullptr)
@@ -59,14 +61,6 @@ void AppSession::initialise()
       midiOutput->sendMessageNow(off);
     }
     statusMessage = cuedeck::u8s(u8"MidiSend emitido.");
-  };
-  commands.onTimecodeCue = [this](const cuedeck::sync::TimecodeFrame& frame)
-  {
-    tcClock.setFromLtcFrame(frame);
-    // Cue Timecode posiciona o TC interno; não é lock de hardware.
-    tcClock.clearLock();
-    statusMessage = cuedeck::u8s(u8"Timecode posicionado: ")
-                    + juce::String(tcClock.getDisplayString());
   };
   commands.onSnapshotRecall = [this](const juce::String& idOrName, juce::String& error) -> bool
   {
@@ -117,7 +111,7 @@ void AppSession::initialise()
     midiLoopGuard.rememberOutbound(msg, hostSec);
     midiOutput->sendMessageNow(msg);
   });
-  tcClock.setRunning(true);
+  tcClock.setRunning(false);
   if (! (sessionLock != nullptr && sessionLock->previousSessionCrashed()))
     statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
@@ -460,12 +454,7 @@ void AppSession::setMode(SessionMode next) noexcept
 
 void AppSession::tick(double deltaSec)
 {
-  if (! tcClock.isRunning())
-    tcClock.setRunning(true);
-  tcClock.tick(deltaSec);
   midiClockTx.advance(deltaSec);
-  const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
-  evaluateExternalClockLock(hostSec);
 }
 
 void AppSession::setPrimaryClockLossPolicy(const juce::String& policyId)
@@ -879,18 +868,8 @@ juce::String AppSession::insertMidiSendCue(juce::String& error)
 
 juce::String AppSession::insertTimecodeCue(juce::String& error)
 {
-  if (sessionMode == SessionMode::Espetaculo)
-  {
-    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
-    statusMessage = error;
-    return {};
-  }
-  const auto id = projectStore.insertTimecodeCue(scheduler.selectedIndex());
-  scheduler.setCues(projectStore.getProject().cues);
-  scheduler.selectById(id);
-  statusMessage = cuedeck::u8s(u8"Cue Timecode criada (01:00:00:00).");
-  error.clear();
-  return id;
+  error = cuedeck::u8s(u8"LTC / MTC desativados a pedido do operador.");
+  return {};
 }
 
 juce::String AppSession::insertStopCue(juce::String& error)
@@ -1231,7 +1210,7 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
   snap.midiInputStatus = midiStatus;
   snap.midiOutputStatus = midiOutputStatus;
   snap.midiClockStatus = midiClockStatus();
-  snap.mtcStatus = mtcDecoder.statusText();
+  snap.mtcStatus = mtcStatus();
   snap.mscStatus = mscDecoder.statusText() + " | " + mmcDecoder.statusText();
   snap.clockLossStatus = clockLossStatus;
   {
@@ -1391,9 +1370,11 @@ bool AppSession::exportMidiMap(juce::File& outFile, juce::String& error)
 
 void AppSession::applyLoadedProjectState()
 {
+  const bool wasDirty = projectStore.isDirty();
   audioEngine.stopAllImmediate();
   scheduler.setCues(projectStore.getProject().cues);
   audioEngine.setBuses(projectStore.getProject().buses);
+  audioEngine.setRouting(projectStore.getProject().routing);
   editDocument = projectStore.getProject().editor;
   midiRouter.applyBindings(projectStore.getProject().midiBindings);
   openMidiInputFromPreference();
@@ -1407,14 +1388,30 @@ void AppSession::applyLoadedProjectState()
   lastExternalTcHostSec = -1.0;
   externalTcLocked = false;
   clockLossStatus.clear();
+  audioEngine.closeSecondaryOutput();
+  juce::String primaryName;
+  for (const auto& route : projectStore.getProject().routing)
+    if (route.deviceEndpointId == "dev.primary") { primaryName = route.deviceLabel; break; }
+  juce::String deviceError;
+  if (primaryName.isNotEmpty())
+    applyAudioSettings(projectStore.getProject().sampleRate, projectStore.getProject().bufferSize, primaryName, deviceError);
+  else
+    for (const auto& route : projectStore.getProject().routing)
+      if (route.deviceEndpointId == "dev.secondary")
+      {
+        audioEngine.openSecondaryOutput(route.deviceLabel, projectStore.getProject().sampleRate,
+                                         projectStore.getProject().bufferSize, deviceError);
+        break;
+      }
   tcClock.clearLock();
+  if (! wasDirty) projectStore.clearDirty();
 }
 
 bool AppSession::playMediaRelative(const juce::String& relativePath,
                                    const juce::String& busId,
                                    const juce::String& voiceLabel,
                                    juce::String& error,
-                                   double gainDb)
+                                   double gainDb, const juce::String& voiceId)
 {
   if (audioEngine.isPanicked())
   {
@@ -1431,7 +1428,7 @@ bool AppSession::playMediaRelative(const juce::String& relativePath,
     return false;
   }
 
-  const bool ok = audioEngine.playFile(path, busId, voiceLabel, gainDb, error);
+  const bool ok = audioEngine.playFile(path, busId, voiceLabel, gainDb, voiceId, error);
   if (! ok)
     statusMessage = error;
   return ok;
@@ -1493,7 +1490,9 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
   const auto cueId = cue->id;
   juce::String storedPath;
   const auto destDir = mediaRoot.getChildFile("imported");
-  if (! cuedeck::media::MediaImporter::importFile(source, destDir, storedPath, error))
+  if (source.isAChildOf(mediaRoot))
+    storedPath = source.getFullPathName();
+  else if (! cuedeck::media::MediaImporter::importFile(source, destDir, storedPath, error))
   {
     statusMessage = error;
     return false;
@@ -1524,6 +1523,111 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
   error = cuedeck::u8s(u8"Cue não encontrada no projecto.");
   statusMessage = error;
   return false;
+}
+
+bool AppSession::importLibraryFiles(const juce::StringArray& paths, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A importação está bloqueada em Espetáculo.");
+    return false;
+  }
+  int imported = 0;
+  juce::StringArray failures;
+  for (const auto& path : paths)
+  {
+    const juce::File source(path);
+    juce::String stored, reason;
+    double duration = 0.0;
+    if (! cuedeck::media::MediaLibrary::probeReadable(source, duration, reason)
+        || ! cuedeck::media::MediaImporter::importFile(source, mediaRoot.getChildFile("imported"), stored, reason))
+      failures.add(source.getFileName() + ": " + reason);
+    else
+      ++imported;
+  }
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  error = failures.joinIntoString("\n");
+  statusMessage = juce::String(imported) + cuedeck::u8s(u8" ficheiro(s) importado(s) para a biblioteca.");
+  return imported > 0;
+}
+
+bool AppSession::configureOutput(const juce::String& busId, const juce::String& name,
+                                  const juce::String& endpoint, const juce::String& device,
+                                  int leftChannel, int rightChannel, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo || name.trim().isEmpty())
+  {
+    error = cuedeck::u8s(u8"Defina um nome em modo Preparação ou Ensaio.");
+    return false;
+  }
+  auto& project = projectStore.getProjectMutable();
+  auto bus = std::find_if(project.buses.begin(), project.buses.end(), [&](const auto& item) { return item.id == busId; });
+  if (bus == project.buses.end()) return false;
+  if (endpoint != "dev.primary" && endpoint != "dev.secondary" && endpoint != "") return false;
+  if (endpoint.isNotEmpty())
+  {
+    auto* primary = audioEngine.getDeviceManager().getCurrentAudioDevice();
+    const int channels = endpoint == "dev.secondary" ? 2 : (primary != nullptr ? primary->getOutputChannelNames().size() : 0);
+    if (leftChannel < 0 || rightChannel < 0 || leftChannel >= channels || rightChannel >= channels)
+    {
+      error = cuedeck::u8s(u8"Canais indisponíveis. Escolha canais ativos do dispositivo.");
+      return false;
+    }
+    if (endpoint == "dev.primary")
+    {
+      auto& manager = audioEngine.getDeviceManager();
+      const auto previousSetup = manager.getAudioDeviceSetup();
+      auto setup = previousSetup;
+      const int lastChannel = juce::jmax(leftChannel, rightChannel, setup.outputChannels.getHighestBit());
+      setup.outputChannels.setRange(0, lastChannel + 1, true);
+      setup.useDefaultOutputChannels = false;
+      if (setup.outputChannels != previousSetup.outputChannels)
+      {
+        error = manager.setAudioDeviceSetup(setup, true);
+        if (error.isNotEmpty())
+        {
+          manager.setAudioDeviceSetup(previousSetup, true);
+          return false;
+        }
+      }
+    }
+    if (endpoint == "dev.secondary")
+    {
+      for (const auto& route : project.routing)
+        if (route.busId != busId && route.deviceEndpointId == endpoint && route.deviceLabel != device)
+        {
+          error = cuedeck::u8s(u8"A saída secundária já usa outro dispositivo. Configure o mesmo dispositivo em todos os envios secundários.");
+          return false;
+        }
+      if (primary != nullptr && primary->getName() == device)
+      {
+        error = cuedeck::u8s(u8"Este dispositivo já é a saída principal. Escolha Saída principal para partilhar os canais.");
+        return false;
+      }
+      if (! audioEngine.hasSecondaryOpen() || ! audioEngine.secondaryStatus().startsWith(device + " @ "))
+      {
+        const auto previousDevice = audioEngine.hasSecondaryOpen()
+                                      ? audioEngine.secondaryStatus().upToFirstOccurrenceOf(" @ ", false, false) : juce::String();
+        if (! audioEngine.openSecondaryOutput(device, project.sampleRate, project.bufferSize, error))
+        {
+          juce::String restoreError;
+          if (previousDevice.isNotEmpty()) audioEngine.openSecondaryOutput(previousDevice, project.sampleRate, project.bufferSize, restoreError);
+          return false;
+        }
+      }
+    }
+  }
+  auto* primary = audioEngine.getDeviceManager().getCurrentAudioDevice();
+  const auto deviceLabel = endpoint == "dev.secondary" ? device : (endpoint == "dev.primary" && primary != nullptr ? primary->getName() : juce::String("Sem dispositivo"));
+  bus->name = name.trim();
+  bus->deviceLabel = deviceLabel;
+  auto route = std::find_if(project.routing.begin(), project.routing.end(), [&](const auto& item) { return item.busId == busId; });
+  const cuedeck::persistence::RoutingEntry entry { busId, endpoint, deviceLabel, endpoint.isEmpty() ? std::vector<int>{} : std::vector<int>{leftChannel, rightChannel} };
+  if (route == project.routing.end()) project.routing.push_back(entry); else *route = entry;
+  projectStore.markDirty();
+  audioEngine.setBuses(project.buses);
+  audioEngine.setRouting(project.routing);
+  return true;
 }
 
 bool AppSession::importAudioForSelectedCue(juce::String& error)
@@ -1605,37 +1709,23 @@ bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
   projectStore.getProjectMutable().bufferSize = bufferSize;
   projectStore.markDirty();
   audioEngine.setBuses(projectStore.getProject().buses);
+  audioEngine.setRouting(projectStore.getProject().routing);
 
-  const auto& project = projectStore.getProject();
-  juce::String paLabel;
-  juce::String clickLabel;
-  for (const auto& entry : project.routing)
+  juce::String secondaryName;
+  auto* primary = audioEngine.getDeviceManager().getCurrentAudioDevice();
+  for (auto& route : projectStore.getProjectMutable().routing)
   {
-    if (entry.busId == "bus.pa" && paLabel.isEmpty())
-      paLabel = entry.deviceLabel;
-    if (entry.busId == "bus.click" && clickLabel.isEmpty())
-      clickLabel = entry.deviceLabel;
+    if (route.deviceEndpointId == "dev.primary" && primary != nullptr) route.deviceLabel = primary->getName();
+    if (route.deviceEndpointId == "dev.secondary") secondaryName = route.deviceLabel;
   }
-  for (const auto& bus : project.buses)
-  {
-    if (bus.id == "bus.pa" && paLabel.isEmpty())
-      paLabel = bus.deviceLabel;
-    if ((bus.id == "bus.click" || bus.role.equalsIgnoreCase("Click")) && clickLabel.isEmpty())
-      clickLabel = bus.deviceLabel;
-  }
-
-  if (clickLabel.isNotEmpty() && ! clickLabel.equalsIgnoreCase(paLabel))
+  if (secondaryName.isNotEmpty())
   {
     juce::String secondaryError;
-    if (! audioEngine.openSecondaryOutput(clickLabel, sampleRate, bufferSize, secondaryError))
-    {
-      statusMessage = cuedeck::u8s(u8"PA aplicado. A saída do click ficou em silêncio: ") + secondaryError;
-      return true;
-    }
-
-    statusMessage = cuedeck::u8s(u8"Áudio aplicado: ") + juce::String(sampleRate) + " Hz, buffer "
-                    + juce::String(bufferSize)
-                    + cuedeck::u8s(u8". Click na saída secundária, sem sincronismo de amostra com o PA.");
+    if (! audioEngine.openSecondaryOutput(secondaryName, sampleRate, bufferSize, secondaryError))
+      statusMessage = secondaryError;
+    else
+      statusMessage = cuedeck::u8s(u8"Dispositivos de áudio atualizados.");
+    audioEngine.setRouting(projectStore.getProject().routing);
     return true;
   }
 
@@ -1725,14 +1815,8 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
   if (midiClockIn.handleMessage(message, hostSec))
     return; // Clock/transporte MIDI não dispara comandos de espectáculo.
 
-  if (auto mtc = mtcDecoder.handleMessage(message))
-  {
-    tcClock.setFromLtcFrame(*mtc);
-    lastExternalTcHostSec = hostSec;
-    externalTcLocked = true;
-    clockLossStatus.clear();
+  if (message.isQuarterFrame() || message.isFullFrame())
     return;
-  }
 
   if (auto msc = mscDecoder.handleMessage(message))
   {
