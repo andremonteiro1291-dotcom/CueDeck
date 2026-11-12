@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar após picker MIDI OUT.
+**HEAD:** `a48b314` — MTC Full Frame SysEx + picker MIDI OUT.
 
 Build Release + **21/21** CTest OK. Sem certificação de hardware.
 
@@ -23,6 +23,7 @@ Build Release + **21/21** CTest OK. Sem certificação de hardware.
 | MTC QF IN | sintético → TimecodeClock |
 | Feedback GO | OUT + `MidiLoopGuard`; Thru off |
 | Picker MIDI OUT | `midiOutputDeviceId` sem fallback |
+| MTC Full Frame | SysEx F0 7F … 01 01 … F7 sintético |
 
 ### Ainda por fazer
 
@@ -30,7 +31,6 @@ Build Release + **21/21** CTest OK. Sem certificação de hardware.
 - VST fora de processo
 - LTC/MTC físico (não só fixtures)
 - Cursor Stems real (hoje: recusa honesta)
-- Full Frame MTC SysEx
 - 128 vozes medidas no PC de referência
 - MSI/assinatura; ensaio de carga 4 h
 
@@ -47,4 +47,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Full Frame MTC SysEx IN sintético; ou ensaio de carga no PC de referência.
+Ensaio de carga no PC de referência (`Run-VoiceLoadProfile.ps1`); ou isolamento VST fora de processo.

@@ -312,10 +312,11 @@ void SettingsView::paint(juce::Graphics& g)
   {
     g.setColour(textSecondary);
     g.setFont(segoe(13.0f));
-    g.drawFittedText(cuedeck::u8s(u8"Preferências gerais do projecto (nome, idioma da UI e arranque) ")
-                     + cuedeck::u8s(u8"ficam disponíveis nas próximas iterações."),
+    g.drawFittedText(cuedeck::u8s(u8"CueDeck — AGPLv3. Preferências gerais do projecto ")
+                     + cuedeck::u8s(u8"(nome, idioma da UI e arranque) ficam nas próximas iterações. ")
+                     + cuedeck::u8s(u8"Não há certificação de hardware neste pacote."),
                      contentBounds.reduced(16),
-                     juce::Justification::topLeft, 4);
+                     juce::Justification::topLeft, 5);
   }
 }
 
