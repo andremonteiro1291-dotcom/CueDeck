@@ -61,6 +61,8 @@ public:
   std::function<void(int row)> onCycleGroupMode;
   /** Ctrl+Shift+A: acrescentar candidato ao Group/Playlist seleccionado. */
   std::function<void()> onAppendCandidateChild;
+  /** Ctrl+Shift+X: remover candidato do Group/Playlist seleccionado. */
+  std::function<void()> onRemoveCandidateChild;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

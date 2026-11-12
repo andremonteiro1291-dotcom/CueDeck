@@ -181,6 +181,14 @@ bool AudioEngine::isBusMuted(const juce::String& busId) const
   return false;
 }
 
+bool AudioEngine::isBusSolo(const juce::String& busId) const
+{
+  const juce::ScopedLock sl(lock);
+  for (const auto& b : buses)
+    if (b.id == busId) return b.solo;
+  return false;
+}
+
 void AudioEngine::freeVoice(Voice& v)
 {
   // setSource(nullptr) corta a voz sem esperar pelo callback.

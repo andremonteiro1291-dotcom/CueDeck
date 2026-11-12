@@ -494,6 +494,12 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onAppendCandidateChild();
     return true;
   }
+  if (key == juce::KeyPress('x', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onRemoveCandidateChild)
+  {
+    onRemoveCandidateChild();
+    return true;
+  }
   return false;
 }
 

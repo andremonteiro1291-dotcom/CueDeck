@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `fedc012`+ — Ctrl+Shift+A filho ao grupo; atalhos + Snapshot/Fade/MSC.
+**HEAD:** a actualizar no push — Espetáculo mute/solo sem dirty; sync buses à saída; Ctrl+Shift+X remove filho.
 
-Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+Build Release + CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains · atalhos lista (incl. Group/Playlist) · Check-WindowsToolchain · demo 09–12
+Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains/mute/solo · faders sem dirty em show · atalhos lista (Group/Playlist + Ctrl+Shift+X) · Preflight group.empty · Check-WindowsToolchain · demo 09–12
 
 ### Ainda por fazer (hardware / fase maior)
 

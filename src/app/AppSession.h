@@ -124,6 +124,8 @@ public:
   bool cycleGroupMode(const juce::String& cueId, juce::String& error);
   /** Acrescenta childId ao Group/Playlist parentId. Bloqueado em Espetáculo. */
   bool appendCueChild(const juce::String& parentId, const juce::String& childId, juce::String& error);
+  /** Remove childId do Group/Playlist parentId (cue continua na lista). Bloqueado em Espetáculo. */
+  bool removeCueChild(const juce::String& parentId, const juce::String& childId, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

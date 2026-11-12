@@ -437,6 +437,25 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onRemoveCandidateChild = [this]
+  {
+    const auto* parent = session.cues().selectedCue();
+    if (parent == nullptr || groupCandidateId.isEmpty())
+    {
+      statusBar.setText(cuedeck::u8s(u8"Seleccione um Group/Playlist e um candidato membro."),
+                        juce::dontSendNotification);
+      return;
+    }
+    juce::String error;
+    if (! session.removeCueChild(parent->id, groupCandidateId, error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 
   cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
   {
@@ -549,6 +568,8 @@ void MainComponent::wireCallbacks()
   mixerView.onMute = [this](const juce::String& busId, bool muted)
   {
     session.engine().setBusMuted(busId, muted);
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
     for (auto& b : session.store().getProjectMutable().buses)
       if (b.id == busId) { b.muted = muted; break; }
     session.store().markDirty();
@@ -557,6 +578,8 @@ void MainComponent::wireCallbacks()
   mixerView.onSolo = [this](const juce::String& busId, bool solo)
   {
     session.engine().setBusSolo(busId, solo);
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
     for (auto& b : session.store().getProjectMutable().buses)
       if (b.id == busId) { b.solo = solo; break; }
     session.store().markDirty();

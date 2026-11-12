@@ -44,7 +44,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - **MSC Sound**: SysEx GO/STOP/RESUME; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara (sintético; sem certificação de hardware).
-- Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders ao vivo e transporte continuam **sem** marcar o projecto sujo (evita autosave a meio do show). Ao sair de Espetáculo, os gains vivos dos buses são gravados no projecto.
+- Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo (evita autosave a meio do show). Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).
 - **Duplicar cue**: Ctrl+D na lista (bloqueado em Espetáculo).
 - **Nova cue Áudio**: Ctrl+N (vazia; atribuir media depois; bloqueado em Espetáculo).
@@ -57,6 +57,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Nova Playlist**: Ctrl+L (vazia; itens no inspector; bloqueado em Espetáculo).
 - **Modo do Group**: Ctrl+Shift+G alterna Parallel ↔ Sequential (nunca Stems; bloqueado em Espetáculo).
 - **Acrescentar ao grupo**: Ctrl+Shift+A — a última cue Áudio/Wait/… clicada (candidato) entra no Group/Playlist seleccionado.
+- **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 

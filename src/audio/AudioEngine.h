@@ -78,6 +78,7 @@ public:
   void setBusSolo(const juce::String& busId, bool solo);
   double getBusGainDb(const juce::String& busId) const;
   bool isBusMuted(const juce::String& busId) const;
+  bool isBusSolo(const juce::String& busId) const;
 
   bool playFile(const juce::File& file,
                 const juce::String& busId,

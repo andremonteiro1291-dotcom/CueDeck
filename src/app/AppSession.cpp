@@ -3,6 +3,8 @@
 #include "control/PrimaryClockLossPolicy.h"
 #include "media/MediaRelinker.h"
 
+#include <algorithm>
+
 namespace cuedeck::app
 {
 AppSession::AppSession() = default;
@@ -433,13 +435,17 @@ void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMes
 
 void AppSession::setMode(SessionMode next) noexcept
 {
-  // Ao sair de Espetáculo, grava os gains vivos dos faders no projecto.
+  // Ao sair de Espetáculo, grava gains/mute/solo vivos dos faders no projecto.
   if (sessionMode == SessionMode::Espetaculo && next != SessionMode::Espetaculo)
   {
     for (auto& bus : projectStore.getProjectMutable().buses)
+    {
       bus.gainDb = audioEngine.getBusGainDb(bus.id);
+      bus.muted = audioEngine.isBusMuted(bus.id);
+      bus.solo = audioEngine.isBusSolo(bus.id);
+    }
     projectStore.markDirty();
-    statusMessage = cuedeck::u8s(u8"Saída de Espetáculo: gains de bus gravados no projecto.");
+    statusMessage = cuedeck::u8s(u8"Saída de Espetáculo: estado dos buses gravado no projecto.");
   }
   sessionMode = next;
   // Só Espetáculo impede suspensão; Preparação/Ensaio libertam o SO.
@@ -828,6 +834,67 @@ bool AppSession::appendCueChild(const juce::String& parentId, const juce::String
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(parentId);
   statusMessage = cuedeck::u8s(u8"Filho acrescentado ao grupo/lista.");
+  error.clear();
+  return true;
+}
+
+bool AppSession::removeCueChild(const juce::String& parentId,
+                                const juce::String& childId,
+                                juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram grupos.");
+    statusMessage = error;
+    return false;
+  }
+  if (parentId.isEmpty() || childId.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Pai/filho inválidos para remoção do grupo.");
+    statusMessage = error;
+    return false;
+  }
+
+  std::vector<juce::String> children;
+  bool foundParent = false;
+  for (const auto& c : projectStore.getProject().cues)
+  {
+    if (c.id != parentId)
+      continue;
+    if (! c.type.equalsIgnoreCase("Group") && ! c.type.equalsIgnoreCase("Playlist"))
+    {
+      error = cuedeck::u8s(u8"A cue seleccionada não é Group nem Playlist.");
+      statusMessage = error;
+      return false;
+    }
+    children = c.childCueIds;
+    foundParent = true;
+    break;
+  }
+  if (! foundParent)
+  {
+    error = cuedeck::u8s(u8"Group/Playlist não encontrado.");
+    statusMessage = error;
+    return false;
+  }
+
+  const auto before = children.size();
+  children.erase(std::remove(children.begin(), children.end(), childId), children.end());
+  if (children.size() == before)
+  {
+    error = cuedeck::u8s(u8"O candidato não é filho deste grupo.");
+    statusMessage = error;
+    return false;
+  }
+  if (! projectStore.updateCueChildren(parentId, children))
+  {
+    error = cuedeck::u8s(u8"Falha ao actualizar filhos.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(parentId);
+  statusMessage = cuedeck::u8s(u8"Filho removido do grupo/lista (cue mantida).");
   error.clear();
   return true;
 }
