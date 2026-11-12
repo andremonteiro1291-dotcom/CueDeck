@@ -4,17 +4,19 @@
 
 ## Checkpoint
 
-**HEAD:** `41e34da` — path safety media.
+**HEAD:** `a89941d` — preflight media + MSC research.
 
 Build Release + **27/27** CTest OK. Sem certificação de hardware.
 
-### Entregue nesta noite (continuação)
+### Continuação overnight (esta sessão)
 
-Guardar atómico/backups, Espetáculo (devices + sem sleep), WiX .wxs, autosave, clock-loss policy, MSC Sound, recentes, diagnóstico, path-traversal media.
+- Clock OUT persistido; guardar atómico + backups; Espetáculo (devices + anti-sleep)
+- WiX `.wxs`; autosave; clock-loss; MSC Sound; recentes; diagnóstico
+- Path traversal media; preflight media em falta; `praticas-msc.md`
 
 ### Ainda por fazer
 
-ASRC duas placas; VST OOP; LTC/MTC físico; Stems; 128 vozes + 4 h; MSI VM + assinatura.
+ASRC duas placas; VST OOP; LTC/MTC físico; Stems; 128 vozes + 4 h; MSI VM + assinatura; MSC com Q_number.
 
 ## Build
 
@@ -23,7 +25,3 @@ cmake --build --preset windows-msvc-release --config Release -- /m:1
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
 ```
-
-## Próxima tarefa exacta
-
-Research MSC/lighting ou religar media em falta no preflight; continuar sem intervenção.
