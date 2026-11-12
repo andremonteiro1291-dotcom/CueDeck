@@ -4,24 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** ver `git log -1`. Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+**HEAD:** `fedc012`+ — Ctrl+Shift+A filho ao grupo; atalhos + Snapshot/Fade/MSC.
+
+Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-| Área | Estado |
-| --- | --- |
-| Snapshot recall + captura | só gains de bus |
-| MSC Sound + Q_number | feito (sem Q_list) |
-| Fade bus ramp | `fadeBusGainDb` |
-| LTC OUT | fixture áudio (sem bus TC) |
-| Espetáculo | bloqueios + sync gains ao sair |
-| Ensaio | select → standby |
-| Atalhos lista | Delete, Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+G, Alt+↑↓ |
-| Toolchain | `Check-WindowsToolchain.ps1` (WiX ausente) |
+Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains · atalhos lista (incl. Group/Playlist) · Check-WindowsToolchain · demo 09–12
 
 ### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · MSC Q_list · OSC real · plugins em snapshot
 
 ## Build
 

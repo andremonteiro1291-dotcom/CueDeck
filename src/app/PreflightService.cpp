@@ -281,6 +281,22 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" cue(s) Snapshot com id/nome em falta. O GO avança sem alterar gains."));
   }
 
+  int emptyContainers = 0;
+  for (const auto& cue : project.cues)
+  {
+    const auto type = cue.type.trim();
+    if (! type.equalsIgnoreCase("Group") && ! type.equalsIgnoreCase("Playlist"))
+      continue;
+    if (cue.childCueIds.empty())
+      ++emptyContainers;
+  }
+  if (emptyContainers > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "group.empty",
+            cuedeck::u8s(u8"Há ") + juce::String(emptyContainers)
+              + cuedeck::u8s(u8" Group/Playlist sem filhos. O GO não avança nessas cues."));
+  }
+
   return items;
 }
 }
