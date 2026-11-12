@@ -1,16 +1,16 @@
-# PROGRESS — CueDeck
+﻿# PROGRESS — CueDeck
 
 Última actualização: 2026-11-12 (sessão overnight, sem intervenção)
 
 ## Checkpoint
 
-**HEAD:** `30da723` — diagnóstico alargado · ClipRegion CTest · SideNav Timeline · TC honesto · Ctrl+.
+**HEAD:** `513e427` — Pads help · Settings Espetáculo · preflight nº · mapa MIDI · docs 33.
 
-Build Release + **33/33** CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release + **33/33** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · cor · título * · Ctrl+P · TSV · Pause/Rearmar · Learn Arm · notas · Stop/Pause/Resume All · religar · Wait countdown · tooltips · SideNav Timeline · TC sem LOCK falso · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME · diagnóstico (caminho/VST/ASRC/TC) · teste ClipRegion
+SideNav Timeline · TC honesto · Ctrl+. · tooltips · MidiSend OUT · LEIA-ME · diagnóstico alargado · ClipRegion · Pads help · Settings lock · preflight cueId/nº vazio · mapa MIDI ordenado · docs
 
 ### Ainda por fazer (hardware / fase maior)
 
