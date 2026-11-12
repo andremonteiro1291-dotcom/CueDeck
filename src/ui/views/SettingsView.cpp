@@ -806,7 +806,7 @@ void SettingsView::setPreflightLines(const juce::StringArray& lines,
   preflightLines = lines;
   preflightCueIds = cueIds;
   if (preflightLines.isEmpty())
-    preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
+    preflightBody.setText(cuedeck::u8s(u8"Preflight: sem avisos."), juce::dontSendNotification);
   else
     preflightBody.setText(preflightLines.joinIntoString("\n"), juce::dontSendNotification);
   jumpPreflightCueButton.setEnabled(firstPreflightCueId().isNotEmpty());

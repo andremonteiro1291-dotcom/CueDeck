@@ -174,7 +174,7 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
     repaint();
   };
 
-  muteButton.setTooltip("Mute");
+  muteButton.setTooltip(cuedeck::u8s(u8"Mute do bus no PA"));
   soloButton.setTooltip(cuedeck::u8s(u8"Solo-in-place: cala os outros buses no PA (não é PFL)"));
   styleToggle(muteButton, false, tokens::danger);
   styleToggle(soloButton, false, tokens::warning);

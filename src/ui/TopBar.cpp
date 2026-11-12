@@ -55,6 +55,9 @@ TopBar::TopBar()
   setupMode(preparacaoButton, cuedeck::u8s(u8"Preparação"), 0);
   setupMode(espetaculoButton, cuedeck::u8s(u8"Espetáculo"), 1);
   setupMode(ensaioButton, cuedeck::u8s(u8"Ensaio"), 2);
+  preparacaoButton.setTooltip(cuedeck::u8s(u8"Preparação — edição livre do projecto"));
+  espetaculoButton.setTooltip(cuedeck::u8s(u8"Espetáculo — estrutura bloqueada; faders/mute/solo ao vivo"));
+  ensaioButton.setTooltip(cuedeck::u8s(u8"Ensaio — clique na lista arma a standby"));
   applyMode(0, false);
 
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));

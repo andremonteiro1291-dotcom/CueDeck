@@ -163,7 +163,16 @@ void CuesView::paint(juce::Graphics& g)
   auto colHeader = headerArea.removeFromTop(22);
   paintHeader(g, colHeader);
 
-  if (filterEditor.getText().trim().isNotEmpty() && visibleRows.empty())
+  if (cues.empty())
+  {
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(13.0f));
+    g.drawText(cuedeck::u8s(u8"Projecto sem cues — Ctrl+N ou Biblioteca para começar."),
+               list.getBounds().reduced(16, 24),
+               juce::Justification::centredTop,
+               true);
+  }
+  else if (filterEditor.getText().trim().isNotEmpty() && visibleRows.empty())
   {
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(13.0f));

@@ -154,9 +154,9 @@ private:
   juce::Label midiLearnStatusLabel;
   juce::Label midiClockStatusLabel;
   juce::ToggleButton midiClockOutToggle { cuedeck::u8s(u8"Clock OUT") };
-  juce::TextButton midiClockOutStartButton { cuedeck::u8s(u8"Start Clock") };
-  juce::TextButton midiClockOutContinueButton { "Continue" };
-  juce::TextButton midiClockOutStopButton { "Stop Clock" };
+  juce::TextButton midiClockOutStartButton { cuedeck::u8s(u8"Iniciar Clock") };
+  juce::TextButton midiClockOutContinueButton { cuedeck::u8s(u8"Continuar") };
+  juce::TextButton midiClockOutStopButton { cuedeck::u8s(u8"Parar Clock") };
   juce::Label mtcStatusLabel;
   juce::TextButton preflightToggle;
   juce::TextButton jumpPreflightCueButton { cuedeck::u8s(u8"Ir à 1.ª cue") };
