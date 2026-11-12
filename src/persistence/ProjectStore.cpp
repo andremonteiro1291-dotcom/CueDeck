@@ -64,6 +64,11 @@ Project ProjectStore::makeDemoProject()
   addCue("06", cuedeck::u8s(u8"Saída de cena"), "assets/demo/saida_cena.wav", 4.0, -2.0, 1.5);
   addCue("07", "Click guia", "assets/demo/click_guia.wav", 0.08, -6.0, 0.0, "bus.click");
   addCue("08", "Aplauso", "assets/demo/aplauso.wav", 3.5, -1.0, 0.3);
+  // Notas de ensaio no demo (não afectam o GO).
+  if (p.cues.size() >= 4)
+    p.cues[3].notes = cuedeck::u8s(u8"Entrada: confirmar luz 2 e microfone sem fio.");
+  if (p.cues.size() >= 5)
+    p.cues[4].notes = cuedeck::u8s(u8"Tema longo — não Panic a meio se houver solo ao vivo.");
 
   SnapshotDefinition snap;
   snap.id = "snap.demo.quiet";

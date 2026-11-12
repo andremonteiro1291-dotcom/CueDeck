@@ -84,7 +84,7 @@ CuesView::CuesView()
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
 
-  filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Filtrar nº / nome / tipo (Ctrl+F)"), textSecondary);
+  filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Filtrar nº / nome / tipo / notas (Ctrl+F)"), textSecondary);
   filterEditor.setColour(juce::TextEditor::backgroundColourId, panel);
   filterEditor.setColour(juce::TextEditor::outlineColourId, border);
   filterEditor.setColour(juce::TextEditor::textColourId, text);
