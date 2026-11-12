@@ -109,6 +109,19 @@ int main()
       std::cerr << "updateCueColour falhou\n";
       return 1;
     }
+    if (! mut.updateCueNotes(id, "nota de ensaio")
+        || mut.getProject().cues.front().notes != "nota de ensaio")
+    {
+      std::cerr << "updateCueNotes falhou\n";
+      return 1;
+    }
+    if (mut.insertStopCue(-1).isEmpty()
+        || mut.insertPauseCue(-1).isEmpty()
+        || mut.insertResumeCue(-1).isEmpty())
+    {
+      std::cerr << "insert Stop/Pause/Resume falhou\n";
+      return 1;
+    }
     const auto before = mut.getProject().cues.size();
     const auto dupId = mut.duplicateCue(id);
     if (dupId.isEmpty() || mut.getProject().cues.size() != before + 1)

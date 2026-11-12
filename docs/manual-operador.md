@@ -66,6 +66,8 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista). No inspector, cada membro tem Remover e setas para reordenar.
 - **Número da cue**: campo Nº no inspector (MSC Q_number). Preflight avisa números repetidos. Bloqueado em Espetáculo.
 - **Cor na lista**: paleta no inspector (barra colorida na lista de cues). Bloqueado em Espetáculo.
+- **Notas**: campo no inspector (persistido no JSON; não afecta o GO). Incluídas no filtro Ctrl+F e na folha TSV. Bloqueado em Espetáculo.
+- **Stop All / Pause All / Resume All**: Ctrl+Shift+K · Ctrl+Alt+P · Ctrl+Shift+U — cues de transporte que actuam em **todas** as vozes (não é stop por cue). Bloqueado em Espetáculo.
 - **Nova Snapshot**: Ctrl+Shift+S (liga ao último snapshot capturado, se existir).
 - **Nova Fade**: Ctrl+Shift+F (PA −6 dB / 1 s).
 - **Nova MidiSend**: Ctrl+Shift+M (note/36/1/100). mediaPath: `note`, `noteoff`, `cc`, `pc`, `pb`, `cp` (channel pressure), `kp` (poly aftertouch).

@@ -35,6 +35,7 @@ constexpr int kSendsH = 20;
 constexpr int kMemberRowH = 24;
 constexpr int kAddMemberH = 32;
 constexpr int kSwatchH = 22;
+constexpr int kNotesH = 44;
 constexpr double kSecondsMatch = 0.001;
 constexpr double kFadeMatch = 0.05;
 
@@ -183,6 +184,7 @@ CueInspector::~CueInspector()
   numberEditor.onFocusLost = nullptr;
   nameEditor.onReturnKey = nullptr;
   nameEditor.onFocusLost = nullptr;
+  notesEditor.onFocusLost = nullptr;
   mediaPathEditor.onReturnKey = nullptr;
   mediaPathEditor.onFocusLost = nullptr;
   startEditor.onCommit = nullptr;
@@ -710,6 +712,7 @@ void CueInspector::setShowLockedHint(bool locked)
                         : juce::String("Inspector do Cue"),
                       juce::dontSendNotification);
   colourBar.setEnabledBar(! locked && current.has_value());
+  notesEditor.setEnabled(! locked && current.has_value());
 }
 
 CueInspector::CueInspector()
@@ -790,6 +793,7 @@ CueInspector::CueInspector()
 
   styleLabel(nameLabel, cuedeck::u8s(u8"Nº · Nome"));
   styleLabel(colourLabel, cuedeck::u8s(u8"Cor na lista"));
+  styleLabel(notesLabel, cuedeck::u8s(u8"Notas"));
   styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
   styleLabel(endLabel, "Fim (s)");
   styleLabel(durationLabel, cuedeck::u8s(u8"Duração (s)"));
@@ -807,6 +811,20 @@ CueInspector::CueInspector()
     onColourChanged(current->id, hex);
   };
   addAndMakeVisible(colourBar);
+  addAndMakeVisible(notesLabel);
+  notesEditor.setMultiLine(true);
+  notesEditor.setReturnKeyStartsNewLine(true);
+  notesEditor.setScrollbarsShown(true);
+  notesEditor.setCaretVisible(true);
+  notesEditor.setPopupMenuEnabled(true);
+  notesEditor.setFont(juce::Font(juce::FontOptions(13.0f)));
+  notesEditor.setIndents(8, 4);
+  notesEditor.setColour(juce::TextEditor::backgroundColourId, tokens::surface);
+  notesEditor.setColour(juce::TextEditor::textColourId, tokens::text);
+  notesEditor.setColour(juce::TextEditor::outlineColourId, tokens::border);
+  notesEditor.setColour(juce::TextEditor::focusedOutlineColourId, tokens::accent);
+  notesEditor.onFocusLost = [this] { commitCueNotes(); };
+  addAndMakeVisible(notesEditor);
   addAndMakeVisible(startLabel);
   addAndMakeVisible(endLabel);
   addChildComponent(durationLabel);
@@ -1084,6 +1102,7 @@ int CueInspector::preferredContentHeight() const
        + kMetaH + kGapS
        + editorBlock()
        + kLabelH + kSwatchH + kGapM
+       + kLabelH + kNotesH + kGapM
        + kMediaH + kGapM
        + (showPathEditor ? (kEditorH + kGapM) : 0)
        + (showWait ? editorBlock() : 0)
@@ -1120,6 +1139,9 @@ void CueInspector::resized()
   area.removeFromTop(kGapM);
   colourLabel.setBounds(area.removeFromTop(kLabelH));
   colourBar.setBounds(area.removeFromTop(kSwatchH));
+  area.removeFromTop(kGapM);
+  notesLabel.setBounds(area.removeFromTop(kLabelH));
+  notesEditor.setBounds(area.removeFromTop(kNotesH));
   area.removeFromTop(kGapM);
 
   mediaLabel.setBounds(area.removeFromTop(kMediaH));
@@ -1257,11 +1279,14 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && current->childCueIds == cue->childCueIds
                        && current->groupMode == cue->groupMode
                        && current->colourHex.equalsIgnoreCase(cue->colourHex)
+                       && current->notes == cue->notes
                        && sameSends(current->busSends, cue->busSends);
     const bool nameStable = nameEditor.hasKeyboardFocus(true)
                          || nameEditor.getText() == cue->name;
     const bool numberStable = numberEditor.hasKeyboardFocus(true)
                            || numberEditor.getText() == cue->number;
+    const bool notesStable = notesEditor.hasKeyboardFocus(true)
+                          || notesEditor.getText() == cue->notes;
     const bool pathStable = ! isPathEditableType(cue->type)
                          || mediaPathEditor.hasKeyboardFocus(true)
                          || mediaPathEditor.getText() == cue->mediaPath;
@@ -1269,7 +1294,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                           || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsMatch;
     const bool endStable = endEditor.hasKeyboardFocus(true)
                         || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsMatch;
-    if (sameCore && nameStable && numberStable && pathStable && startStable && endStable)
+    if (sameCore && nameStable && numberStable && notesStable && pathStable && startStable && endStable)
       return;
   }
 
@@ -1279,6 +1304,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
       commitCueNumber();
     if (nameEditor.hasKeyboardFocus(true))
       commitCueName();
+    if (notesEditor.hasKeyboardFocus(true))
+      commitCueNotes();
     if (mediaPathEditor.hasKeyboardFocus(true))
       commitMediaPath();
     if (startEditor.hasKeyboardFocus(true) || endEditor.hasKeyboardFocus(true))
@@ -1297,6 +1324,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
       numberEditor.setText({}, juce::dontSendNotification);
     if (! nameEditor.hasKeyboardFocus(true))
       nameEditor.setText({}, juce::dontSendNotification);
+    if (! notesEditor.hasKeyboardFocus(true))
+      notesEditor.setText({}, juce::dontSendNotification);
     if (! mediaPathEditor.hasKeyboardFocus(true))
       mediaPathEditor.setText({}, juce::dontSendNotification);
     return;
@@ -1309,6 +1338,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
 
   const bool editingName = sameId && nameEditor.hasKeyboardFocus(true);
   const bool editingNumber = sameId && numberEditor.hasKeyboardFocus(true);
+  const bool editingNotes = sameId && notesEditor.hasKeyboardFocus(true);
   const bool editingPath = sameId && mediaPathEditor.hasKeyboardFocus(true);
   const bool keepStart = sameId && startEditor.hasKeyboardFocus(true);
   const bool keepEnd = sameId && endEditor.hasKeyboardFocus(true);
@@ -1320,6 +1350,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     numberEditor.setText(cue->number, juce::dontSendNotification);
   if (! editingName)
     nameEditor.setText(cue->name, juce::dontSendNotification);
+  if (! editingNotes)
+    notesEditor.setText(cue->notes, juce::dontSendNotification);
   showPathEditor = isPathEditableType(cue->type);
   if (showPathEditor)
   {
@@ -1338,7 +1370,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   waveform.setMedia(hideWave ? juce::String() : cue->mediaPath,
                     cue->startSec, cue->endSec, ! hideWave);
   showWait = cue->type.trim().equalsIgnoreCase("Wait");
-  syncControlsFromCue(keepStart, keepEnd, keepDuration, editingPath);
+  syncControlsFromCue(keepStart, keepEnd, keepDuration, editingPath, editingNotes);
   rebuildGroupMembers();
   resized();
 }
@@ -1602,8 +1634,17 @@ void CueInspector::commitMediaPath()
   onMediaPathChanged(cueId, mediaPathEditor.getText().trim());
 }
 
+void CueInspector::commitCueNotes()
+{
+  if (suppressNotify || ! current.has_value() || ! onNotesChanged)
+    return;
+
+  const auto cueId = current->id;
+  onNotesChanged(cueId, notesEditor.getText());
+}
+
 void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, bool keepDurationText,
-                                       bool keepMediaPathText)
+                                       bool keepMediaPathText, bool keepNotesText)
 {
   suppressNotify = true;
 
@@ -1627,6 +1668,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     showSeconds(durationEditor, {}, keepDurationText);
     if (! keepMediaPathText)
       mediaPathEditor.setText({}, juce::dontSendNotification);
+    if (! keepNotesText)
+      notesEditor.setText({}, juce::dontSendNotification);
     durationEditor.setEnabled(false);
     loopToggle.setToggleState(false, juce::dontSendNotification);
     showTransition("Manual");
@@ -1638,6 +1681,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     fadeSlider.setEnabled(false);
     loopToggle.setEnabled(false);
     nameEditor.setEnabled(false);
+    notesEditor.setEnabled(false);
     colourBar.setEnabledBar(false);
     startEditor.setEnabled(false);
     endEditor.setEnabled(false);
@@ -1652,6 +1696,9 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   transitionCombo.setEnabled(true);
   loopToggle.setEnabled(true);
   nameEditor.setEnabled(true);
+  notesEditor.setEnabled(true);
+  if (! keepNotesText && notesEditor.getText() != current->notes)
+    notesEditor.setText(current->notes, juce::dontSendNotification);
   colourBar.setEnabledBar(true);
   colourBar.setSelectedHex(current->colourHex);
   startEditor.setEnabled(true);

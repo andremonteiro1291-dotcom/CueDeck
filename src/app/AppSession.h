@@ -145,6 +145,12 @@ public:
   juce::String insertMidiSendCue(juce::String& error);
   /** Insere Timecode 01:00:00:00. Bloqueado em Espetáculo. */
   juce::String insertTimecodeCue(juce::String& error);
+  /** Cue Stop (= StopAll no motor). Bloqueado em Espetáculo. */
+  juce::String insertStopCue(juce::String& error);
+  /** Cue Pause (= PauseAll). Bloqueado em Espetáculo. */
+  juce::String insertPauseCue(juce::String& error);
+  /** Cue Resume (= ResumeAll). Bloqueado em Espetáculo. */
+  juce::String insertResumeCue(juce::String& error);
   /** Parallel ↔ Sequential no Group seleccionado. Bloqueado em Espetáculo. */
   bool cycleGroupMode(const juce::String& cueId, juce::String& error);
   /** Acrescenta childId ao Group/Playlist parentId. Bloqueado em Espetáculo. */

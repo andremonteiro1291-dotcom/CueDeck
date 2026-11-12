@@ -67,6 +67,12 @@ public:
   std::function<void()> onInsertMidiSendCue;
   /** Ctrl+Shift+C: nova cue Timecode. */
   std::function<void()> onInsertTimecodeCue;
+  /** Ctrl+Shift+K: nova cue Stop All. */
+  std::function<void()> onInsertStopCue;
+  /** Ctrl+Alt+P: nova cue Pause All. */
+  std::function<void()> onInsertPauseCue;
+  /** Ctrl+Shift+U: nova cue Resume All. */
+  std::function<void()> onInsertResumeCue;
   /** Ctrl+Shift+G: Parallel ↔ Sequential no Group. */
   std::function<void(int row)> onCycleGroupMode;
   /** Ctrl+Shift+A: acrescentar candidato ao Group/Playlist seleccionado. */

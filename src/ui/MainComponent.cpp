@@ -463,6 +463,42 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onInsertStopCue = [this]
+  {
+    juce::String error;
+    if (session.insertStopCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
+  cuesView.onInsertPauseCue = [this]
+  {
+    juce::String error;
+    if (session.insertPauseCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
+  cuesView.onInsertResumeCue = [this]
+  {
+    juce::String error;
+    if (session.insertResumeCue(error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   cuesView.onCycleGroupMode = [this](int row)
   {
     if (row < 0 || row >= (int) session.store().getProject().cues.size())
@@ -554,6 +590,20 @@ void MainComponent::wireCallbacks()
       return;
     }
     if (! session.store().updateCueColour(cueId, colourHex))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
+  cueInspector.onNotesChanged = [this](const juce::String& cueId, const juce::String& notes)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se alteram notas de cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (! session.store().updateCueNotes(cueId, notes))
       return;
     session.cues().setCues(session.store().getProject().cues);
     session.cues().selectById(cueId);

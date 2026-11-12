@@ -893,6 +893,54 @@ juce::String AppSession::insertTimecodeCue(juce::String& error)
   return id;
 }
 
+juce::String AppSession::insertStopCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertStopCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue Stop All criada (para todas as vozes; fade 0,25 s).");
+  error.clear();
+  return id;
+}
+
+juce::String AppSession::insertPauseCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertPauseCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue Pause All criada (pausa todas as vozes).");
+  error.clear();
+  return id;
+}
+
+juce::String AppSession::insertResumeCue(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertResumeCue(scheduler.selectedIndex());
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue Resume All criada (retoma vozes em pausa).");
+  error.clear();
+  return id;
+}
+
 bool AppSession::cycleGroupMode(const juce::String& cueId, juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)
@@ -1220,7 +1268,7 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
   juce::String text;
   text << cuedeck::u8s(u8"# Folha de cues — ") << project.name << "\n";
   text << cuedeck::u8s(u8"# Gerado pelo CueDeck (TSV). Não é o projecto .json.\n");
-  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tCor\tTransição\tDuração_s\tMedia\n");
+  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tCor\tNotas\tTransição\tDuração_s\tMedia\n");
   for (const auto& cue : project.cues)
   {
     auto cell = [](juce::String s)
@@ -1231,6 +1279,7 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
          << cell(cue.type) << "\t"
          << cell(cue.name) << "\t"
          << cell(cue.colourHex) << "\t"
+         << cell(cue.notes) << "\t"
          << cell(cue.transition.isNotEmpty() ? cue.transition : "Manual") << "\t"
          << juce::String(cue.durationSec, 3) << "\t"
          << cell(cue.mediaPath) << "\n";

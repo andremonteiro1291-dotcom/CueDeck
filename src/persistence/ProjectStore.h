@@ -23,6 +23,8 @@ struct CueDefinition
   juce::String type { "Audio" };
   juce::String mediaPath;
   juce::String colourHex { "39BFD0" };
+  /** Nota de ensaio/show (não afecta o GO). */
+  juce::String notes;
   double durationSec = 30.0;
   double startSec = 0.0;
   double endSec = 0.0;
@@ -161,6 +163,9 @@ public:
   /** Cor da cue na lista (RRGGBB, sem #). Vazio rejeitado. */
   bool updateCueColour(const juce::String& cueId, const juce::String& colourHex);
 
+  /** Notas de ensaio/show. String vazia é permitida (limpar). */
+  bool updateCueNotes(const juce::String& cueId, const juce::String& notes);
+
   /** Substitui os filhos de um Group. Devolve false se o grupo não existir. */
   bool updateCueChildren(const juce::String& groupId,
                          const std::vector<juce::String>& childIds);
@@ -218,6 +223,12 @@ public:
   juce::String insertMidiSendCue(int afterIndex);
   /** Insere Timecode 01:00:00:00. */
   juce::String insertTimecodeCue(int afterIndex);
+  /** Insere cue Stop (StopAll no motor). */
+  juce::String insertStopCue(int afterIndex);
+  /** Insere cue Pause (PauseAll no motor). */
+  juce::String insertPauseCue(int afterIndex);
+  /** Insere cue Resume (ResumeAll no motor). */
+  juce::String insertResumeCue(int afterIndex);
 
   /** Alterna Group Parallel ↔ Sequential (nunca Stems aqui). */
   bool cycleGroupMode(const juce::String& cueId);

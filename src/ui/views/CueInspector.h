@@ -42,6 +42,8 @@ public:
   std::function<void(const juce::String& cueId, const juce::String& newNumber)> onNumberChanged;
   /** Cor RRGGBB da lista. Bloqueio Espetáculo no AppSession/UI. */
   std::function<void(const juce::String& cueId, const juce::String& colourHex)> onColourChanged;
+  /** Notas de ensaio/show. Bloqueio Espetáculo no AppSession/UI. */
+  std::function<void(const juce::String& cueId, const juce::String& notes)> onNotesChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
   std::function<void(const juce::File& file)> onFileDropped;
@@ -160,11 +162,13 @@ private:
   void emitRegion();
   void commitCueName();
   void commitCueNumber();
+  void commitCueNotes();
   void commitMediaPath();
   void syncControlsFromCue(bool keepStartText = false,
                            bool keepEndText = false,
                            bool keepDurationText = false,
-                           bool keepMediaPathText = false);
+                           bool keepMediaPathText = false,
+                           bool keepNotesText = false);
   void emitDuration();
   void rebuildGroupMembers();
   void publishGroupChildren(std::vector<juce::String> childIds);
@@ -182,6 +186,8 @@ private:
   juce::TextEditor nameEditor;
   juce::Label colourLabel;
   ColourSwatchBar colourBar;
+  juce::Label notesLabel;
+  juce::TextEditor notesEditor;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;
   juce::TextEditor mediaPathEditor;

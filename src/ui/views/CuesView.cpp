@@ -188,7 +188,8 @@ void CuesView::rebuildVisibleRows()
       continue;
     }
     const auto& cue = cues[(size_t) i];
-    const auto hay = (cue.number + " " + cue.name + " " + typeLabelFor(cue) + " " + cue.type).toLowerCase();
+    const auto hay = (cue.number + " " + cue.name + " " + cue.notes + " "
+                      + typeLabelFor(cue) + " " + cue.type).toLowerCase();
     if (hay.contains(q.toLowerCase()))
       visibleRows.push_back(i);
   }
@@ -671,6 +672,24 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertTimecodeCue();
     return true;
   }
+  if (key == juce::KeyPress('k', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertStopCue)
+  {
+    onInsertStopCue();
+    return true;
+  }
+  if (key == juce::KeyPress('p', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::altModifier, 0)
+      && onInsertPauseCue)
+  {
+    onInsertPauseCue();
+    return true;
+  }
+  if (key == juce::KeyPress('u', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onInsertResumeCue)
+  {
+    onInsertResumeCue();
+    return true;
+  }
   if (key == juce::KeyPress('g', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
       && onCycleGroupMode && selectedIndex >= 0)
   {
@@ -755,11 +774,11 @@ juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& c
   if (key.equalsIgnoreCase("Fade"))
     return "Fade";
   if (key.equalsIgnoreCase("Stop"))
-    return "Parar";
+    return "StopAll";
   if (key.equalsIgnoreCase("Pause"))
-    return "Pausa";
+    return "PauseAll";
   if (key.equalsIgnoreCase("Resume"))
-    return "Retomar";
+    return "ResumeAll";
   if (key.equalsIgnoreCase("Playlist"))
     return "Lista";
   if (key.equalsIgnoreCase("Marker") || key.equalsIgnoreCase("Note") || key.equalsIgnoreCase("Memo"))

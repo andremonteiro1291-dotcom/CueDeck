@@ -230,6 +230,24 @@ bool ProjectStore::updateCueColour(const juce::String& cueId, const juce::String
   return false;
 }
 
+bool ProjectStore::updateCueNotes(const juce::String& cueId, const juce::String& notes)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    if (c.notes == notes)
+      return true;
+    c.notes = notes;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueChildren(const juce::String& groupId,
                                      const std::vector<juce::String>& childIds)
 {
@@ -613,6 +631,65 @@ juce::String ProjectStore::insertTimecodeCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+juce::String ProjectStore::insertStopCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = cuedeck::u8s(u8"Stop All");
+  c.type = "Stop";
+  c.durationSec = 0.0;
+  c.fadeSec = 0.25;
+  c.fadeOutSec = 0.25;
+  c.colourHex = "E85D5D";
+  c.transition = "Manual";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
+juce::String ProjectStore::insertPauseCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = "Pause All";
+  c.type = "Pause";
+  c.durationSec = 0.0;
+  c.colourHex = "E6B45D";
+  c.transition = "Manual";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
+juce::String ProjectStore::insertResumeCue(int afterIndex)
+{
+  CueDefinition c;
+  c.id = newId();
+  c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
+  c.name = "Resume All";
+  c.type = "Resume";
+  c.durationSec = 0.0;
+  c.colourHex = "54C78A";
+  c.transition = "Manual";
+
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  project.cues.insert(project.cues.begin() + insertAt, std::move(c));
+  dirty = true;
+  return project.cues[(size_t) insertAt].id;
+}
+
 juce::String ProjectStore::insertPlaylistCue(int afterIndex)
 {
   CueDefinition c;
@@ -745,6 +822,7 @@ juce::var ProjectStore::toVar() const
     o->setProperty("type", c.type);
     o->setProperty("mediaPath", c.mediaPath);
     o->setProperty("colourHex", c.colourHex);
+    o->setProperty("notes", c.notes);
     o->setProperty("durationSec", c.durationSec);
     o->setProperty("startSec", c.startSec);
     o->setProperty("endSec", c.endSec);
@@ -888,6 +966,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.type = item["type"].toString();
       c.mediaPath = item["mediaPath"].toString();
       c.colourHex = item.getProperty("colourHex", "39BFD0").toString();
+      c.notes = item.getProperty("notes", {}).toString();
       c.durationSec = (double) item.getProperty("durationSec", 30.0);
       c.startSec = (double) item.getProperty("startSec", 0.0);
       c.endSec = (double) item.getProperty("endSec", 0.0);
