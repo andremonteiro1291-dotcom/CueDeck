@@ -61,6 +61,9 @@ public:
   juce::File demoProjectPath() const { return demoProject; }
   juce::String lastStatus() const { return statusMessage; }
   juce::String midiInputStatus() const { return midiStatus; }
+  juce::String currentMidiInputDeviceId() const { return openMidiDeviceId; }
+  juce::StringArray availableMidiInputNames() const;
+  juce::StringArray availableMidiInputIds() const;
 
   bool saveProject(juce::String& error);
   bool loadProject(juce::String& error);
@@ -74,6 +77,11 @@ public:
   bool importAudioForPad(int padNumber, juce::String& error);
   bool applyAudioSettings(int sampleRate, int bufferSize,
                           const juce::String& deviceName, juce::String& error);
+
+  /** Abre a entrada MIDI pedida. Preferência gravada: sem substituir por outro dispositivo. */
+  bool applyMidiInputDevice(const juce::String& deviceId,
+                            const juce::String& deviceName,
+                            juce::String& error);
 
   /** Lista bloqueios e avisos. Não abre dispositivos, não mostra diálogo e não toca. */
   PreflightResult runPreflight();
@@ -92,7 +100,11 @@ public:
 
 private:
   void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
-  void openDefaultMidiInput();
+  void openMidiInputFromPreference();
+  bool openMidiInputById(const juce::String& deviceId,
+                         const juce::String& deviceNameHint,
+                         bool allowFirstAvailableFallback,
+                         juce::String& error);
   void closeMidiInput();
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
@@ -109,6 +121,7 @@ private:
   cuedeck::control::MidiCommandRouter midiRouter;
   std::unique_ptr<juce::MidiInput> midiInput;
   juce::String midiStatus;
+  juce::String openMidiDeviceId;
   std::atomic<bool> midiDispatchEnabled { false };
 
   AppView view { AppView::Cues };

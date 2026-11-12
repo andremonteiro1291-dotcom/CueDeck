@@ -348,6 +348,10 @@ void MainComponent::wireCallbacks()
   {
     juce::String error;
     session.applyAudioSettings(sr, buf, settingsView.getSelectedDeviceName(), error);
+    juce::String midiError;
+    session.applyMidiInputDevice(settingsView.getSelectedMidiInputId(),
+                                 settingsView.getSelectedMidiInputName(),
+                                 midiError);
     refreshAll();
   };
 
@@ -603,6 +607,14 @@ void MainComponent::refreshAll()
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
+  {
+    const auto preferredMidiId = project.midiInputDeviceId.isNotEmpty()
+                                   ? project.midiInputDeviceId
+                                   : session.currentMidiInputDeviceId();
+    settingsView.setMidiInputDevices(session.availableMidiInputNames(),
+                                     session.availableMidiInputIds(),
+                                     preferredMidiId);
+  }
   settingsView.setSyncLocked(session.timecode().isLocked());
   settingsView.setSecondaryDeviceStatus(session.engine().secondaryStatus());
   settingsView.setMidiInputStatus(session.midiInputStatus());

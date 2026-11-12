@@ -183,6 +183,8 @@ juce::var ProjectStore::toVar() const
   root->setProperty("name", project.name);
   root->setProperty("sampleRate", project.sampleRate);
   root->setProperty("bufferSize", project.bufferSize);
+  root->setProperty("midiInputDeviceId", project.midiInputDeviceId);
+  root->setProperty("midiInputDeviceName", project.midiInputDeviceName);
 
   juce::Array<juce::var> cues;
   for (const auto& c : project.cues)
@@ -275,6 +277,8 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.name = root["name"].toString();
   next.sampleRate = (int) root["sampleRate"];
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
+  next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
+  next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
   if (next.id.isEmpty() || next.name.isEmpty() || next.sampleRate <= 0)
   {
     error = cuedeck::u8s(u8"Campos obrigatórios em falta.");

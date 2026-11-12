@@ -66,6 +66,10 @@ struct Project
   juce::String name;
   int sampleRate = 48000;
   int bufferSize = 256;
+  /** Preferência de perfil: identificador JUCE da entrada MIDI. Vazio = sem preferência gravada. */
+  juce::String midiInputDeviceId;
+  /** Nome legível da entrada MIDI preferida (só para UI e diagnósticos). */
+  juce::String midiInputDeviceName;
   std::vector<CueDefinition> cues;
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;

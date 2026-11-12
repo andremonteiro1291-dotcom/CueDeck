@@ -25,6 +25,9 @@ public:
   std::function<void()> onCancelMasterRecording;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
+  void setMidiInputDevices(const juce::StringArray& names,
+                           const juce::StringArray& ids,
+                           const juce::String& selectedId);
   void setSyncLocked(bool locked);
   void setSecondaryDeviceStatus(const juce::String& status);
   void setMidiInputStatus(const juce::String& status);
@@ -36,6 +39,8 @@ public:
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
   juce::String getSelectedDeviceName() const;
+  juce::String getSelectedMidiInputId() const;
+  juce::String getSelectedMidiInputName() const;
 
 private:
   enum class Section
@@ -61,6 +66,10 @@ private:
   juce::Label clockNote;
   juce::Label secondaryStatusLabel;
   juce::Label midiMapNote;
+  juce::Label midiInputCaption;
+  juce::ComboBox midiInputBox;
+  juce::StringArray midiInputIds;
+  juce::StringArray midiInputNames;
   juce::Label midiInputStatusLabel;
   juce::TextButton preflightToggle;
   juce::Label preflightBody;

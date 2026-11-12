@@ -7,6 +7,8 @@ int main()
   cuedeck::persistence::ProjectStore store;
   store.setProject(cuedeck::persistence::ProjectStore::makeDemoProject());
   store.getProjectMutable().editor.setEditMode("ripple");
+  store.getProjectMutable().midiInputDeviceId = "midi.test.device";
+  store.getProjectMutable().midiInputDeviceName = "Teclado de teste";
 
   const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
                       .getChildFile("cuedeck_roundtrip_test.json");
@@ -43,6 +45,13 @@ int main()
   if (b.editor.editMode() != "ripple")
   {
     std::cerr << "A chave editor não sobreviveu ao save/load\n";
+    return 1;
+  }
+
+  if (b.midiInputDeviceId != "midi.test.device"
+      || b.midiInputDeviceName != "Teclado de teste")
+  {
+    std::cerr << "A preferência MIDI não sobreviveu ao save/load\n";
     return 1;
   }
 

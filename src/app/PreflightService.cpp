@@ -173,7 +173,9 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   if (midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"nenhum dispositivo"))
-      || midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"não foi possível abrir")))
+      || midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"não foi possível abrir"))
+      || midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"não está disponível"))
+      || midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"nenhuma entrada")))
   {
     addItem(items, PreflightSeverity::Warn, "midi.input",
             midiInputStatus.isNotEmpty()

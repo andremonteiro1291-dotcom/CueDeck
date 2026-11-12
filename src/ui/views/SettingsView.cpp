@@ -71,6 +71,14 @@ SettingsView::SettingsView()
   midiMapNote.setMinimumHorizontalScale(0.6f);
   addAndMakeVisible(midiMapNote);
 
+  midiInputCaption.setText(cuedeck::u8s(u8"Entrada MIDI"), juce::dontSendNotification);
+  midiInputCaption.setFont(segoe(12.0f));
+  midiInputCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(midiInputCaption);
+
+  midiInputBox.setTextWhenNothingSelected(cuedeck::u8s(u8"Nenhuma entrada"));
+  addAndMakeVisible(midiInputBox);
+
   midiInputStatusLabel.setFont(segoe(12.0f));
   midiInputStatusLabel.setColour(juce::Label::textColourId, text);
   midiInputStatusLabel.setJustificationType(juce::Justification::centredLeft);
@@ -293,6 +301,9 @@ void SettingsView::resized()
     content.removeFromTop(4);
     midiMapNote.setBounds(content.removeFromTop(36));
     content.removeFromTop(2);
+    midiInputCaption.setBounds(content.removeFromTop(18));
+    midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
+    content.removeFromTop(4);
     midiInputStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
@@ -383,6 +394,28 @@ void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
                                juce::dontSendNotification);
 }
 
+void SettingsView::setMidiInputDevices(const juce::StringArray& names,
+                                       const juce::StringArray& ids,
+                                       const juce::String& selectedId)
+{
+  midiInputNames = names;
+  midiInputIds = ids;
+  midiInputBox.clear(juce::dontSendNotification);
+  midiInputBox.addItem(cuedeck::u8s(u8"(nenhuma entrada)"), 1);
+
+  const int count = juce::jmin(names.size(), ids.size());
+  int selectedItemId = 1;
+  for (int i = 0; i < count; ++i)
+  {
+    const int itemId = i + 2;
+    midiInputBox.addItem(names[i], itemId);
+    if (selectedId.isNotEmpty() && ids[i] == selectedId)
+      selectedItemId = itemId;
+  }
+
+  midiInputBox.setSelectedId(selectedItemId, juce::dontSendNotification);
+}
+
 void SettingsView::setMidiInputStatus(const juce::String& status)
 {
   midiInputStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI: sem estado."),
@@ -428,6 +461,28 @@ juce::String SettingsView::getSelectedDeviceName() const
   return {};
 }
 
+juce::String SettingsView::getSelectedMidiInputId() const
+{
+  const int itemId = midiInputBox.getSelectedId();
+  if (itemId <= 1)
+    return {};
+  const int index = itemId - 2;
+  if (juce::isPositiveAndBelow(index, midiInputIds.size()))
+    return midiInputIds[index];
+  return {};
+}
+
+juce::String SettingsView::getSelectedMidiInputName() const
+{
+  const int itemId = midiInputBox.getSelectedId();
+  if (itemId <= 1)
+    return {};
+  const int index = itemId - 2;
+  if (juce::isPositiveAndBelow(index, midiInputNames.size()))
+    return midiInputNames[index];
+  return {};
+}
+
 void SettingsView::selectSection(Section next)
 {
   section = next;
@@ -450,6 +505,8 @@ void SettingsView::updateSectionVisibility()
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
   midiMapNote.setVisible(audio);
+  midiInputCaption.setVisible(audio);
+  midiInputBox.setVisible(audio);
   midiInputStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
