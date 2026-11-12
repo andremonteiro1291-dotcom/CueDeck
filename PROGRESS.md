@@ -1,16 +1,16 @@
-﻿# PROGRESS — CueDeck
+ PROGRESS — CueDeck
 
 Última actualização: 2026-11-12 (sessão overnight, sem intervenção)
 
 ## Checkpoint
 
-**HEAD:** `c20cd7c` — filtro/Ctrl+J · folha cues · MMC LOCATE · preflight Espetáculo · Wait≤0.
+**HEAD:** `545b288` — filtro/Enter/Ctrl+J · folha cues · MMC LOCATE · preflight Osc/Stems/Wait/Fade · Espetáculo status.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-filtro Ctrl+F · Ctrl+J standby · folha cues TSV · MMC LOCATE recusado · preflight clocks/media/Wait · Espetáculo status preflight · TopBar cues/vozes · makeBlankProject · MSC/MMC · MidiSend · Guardar como · docs/limitacoes.md
+filtro Ctrl+F + Enter Nº · Ctrl+J standby · folha cues TSV · MMC LOCATE recusado · preflight clocks/media/Wait/Fade/Osc/Stems/disco · Espetáculo status preflight · transporte Nº—nome · TopBar cues/vozes · makeBlankProject · MSC/MMC · MidiSend · Guardar como · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
