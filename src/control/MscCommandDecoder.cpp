@@ -5,8 +5,9 @@ namespace cuedeck::control
 {
 namespace
 {
-juce::String parseQNumber(const juce::uint8* data, int n, int start) noexcept
+juce::String parseAsciiField(const juce::uint8* data, int n, int start, int& next) noexcept
 {
+  next = start;
   if (data == nullptr || start >= n)
     return {};
   juce::String out;
@@ -14,13 +15,30 @@ juce::String parseQNumber(const juce::uint8* data, int n, int start) noexcept
   {
     const auto b = (uint8_t) data[i];
     if (b == 0x00)
-      break; // separador Q_list / fim do Q_number
-    // Q_number MSC: ASCII imprimível (dígitos, '.', etc.). Ignorar bytes altos.
-    if (b < 0x20 || b > 0x7E)
+    {
+      next = i + 1; // byte a seguir ao separador
       break;
+    }
+    // Campo MSC: ASCII imprimível. Ignorar bytes altos.
+    if (b < 0x20 || b > 0x7E)
+    {
+      next = i;
+      break;
+    }
     out += (juce::juce_wchar) b;
+    next = i + 1;
   }
   return out.trim();
+}
+
+void fillQFields(MscDecoded& decoded, const juce::uint8* data, int n) noexcept
+{
+  int pos = 5;
+  decoded.cueNumber = parseAsciiField(data, n, pos, pos);
+  decoded.cueList = parseAsciiField(data, n, pos, pos);
+  // Lista única do projecto: vazio ou "1". Outros valores = recusa honesta.
+  if (decoded.cueList.isNotEmpty() && decoded.cueList != "1")
+    decoded.unsupportedCueList = true;
 }
 }
 
@@ -44,15 +62,28 @@ std::optional<MscDecoded> MscCommandDecoder::handleMessage(const juce::MidiMessa
 
   const auto cmd = (uint8_t) data[4];
   MscDecoded decoded;
-  decoded.cueNumber = parseQNumber(data, n, 5);
+  fillQFields(decoded, data, n);
 
   switch (cmd)
   {
     case 0x01:
       decoded.command = MscCommand::Go;
-      lastStatus = decoded.cueNumber.isNotEmpty()
-                     ? (cuedeck::u8s(u8"MSC Sound GO Q_number=") + decoded.cueNumber)
-                     : cuedeck::u8s(u8"MSC Sound GO recebido (sintético).");
+      if (decoded.unsupportedCueList)
+      {
+        lastStatus = cuedeck::u8s(u8"MSC Sound GO: Q_list «") + decoded.cueList
+                     + cuedeck::u8s(u8"» não suportado (só lista 1).");
+      }
+      else if (decoded.cueNumber.isNotEmpty())
+      {
+        lastStatus = cuedeck::u8s(u8"MSC Sound GO Q_number=") + decoded.cueNumber
+                     + (decoded.cueList.isNotEmpty()
+                          ? (cuedeck::u8s(u8" Q_list=") + decoded.cueList)
+                          : juce::String());
+      }
+      else
+      {
+        lastStatus = cuedeck::u8s(u8"MSC Sound GO recebido (sintético).");
+      }
       return decoded;
     case 0x02:
       decoded.command = MscCommand::Stop;

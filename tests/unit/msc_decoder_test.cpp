@@ -10,12 +10,18 @@ static juce::MidiMessage makeMscSound(uint8_t device, uint8_t cmd)
   return juce::MidiMessage::createSysExMessage(payload, (int) sizeof(payload));
 }
 
-static juce::MidiMessage makeMscGoWithQ(uint8_t device, const char* qNumber)
+static juce::MidiMessage makeMscGoWithQ(uint8_t device, const char* qNumber, const char* qList = nullptr)
 {
   std::vector<uint8_t> payload { 0x7F, device, 0x02, 0x10, 0x01 };
   for (const char* p = qNumber; *p != '\0'; ++p)
     payload.push_back((uint8_t) *p);
-  payload.push_back(0x00); // fim Q_number / início Q_list vazio
+  payload.push_back(0x00); // fim Q_number / início Q_list
+  if (qList != nullptr)
+  {
+    for (const char* p = qList; *p != '\0'; ++p)
+      payload.push_back((uint8_t) *p);
+    payload.push_back(0x00);
+  }
   return juce::MidiMessage::createSysExMessage(payload.data(), (int) payload.size());
 }
 
@@ -55,6 +61,21 @@ int main()
   if (! goDecimal || goDecimal->cueNumber != "1.5")
   {
     std::cerr << "MSC GO Q_number decimal falhou\n";
+    return 1;
+  }
+
+  auto goList1 = dec.handleMessage(makeMscGoWithQ(0x7F, "02", "1"));
+  if (! goList1 || goList1->cueNumber != "02" || goList1->cueList != "1"
+      || goList1->unsupportedCueList)
+  {
+    std::cerr << "MSC GO Q_list=1 falhou\n";
+    return 1;
+  }
+
+  auto goBadList = dec.handleMessage(makeMscGoWithQ(0x7F, "03", "2"));
+  if (! goBadList || ! goBadList->unsupportedCueList || goBadList->cueList != "2")
+  {
+    std::cerr << "MSC GO Q_list≠1 deveria marcar unsupported\n";
     return 1;
   }
 

@@ -28,11 +28,12 @@ SysEx Universal Real-Time:
 
 - RESUME → `AudioEngine::resumeAll` (não é PauseAll).
 - Device ID qualquer (incl. broadcast).
-- Q_list / Q_path ainda ignorados após o primeiro `00`.
+- Q_list vazio ou `"1"` = lista única do projecto; outros valores = GO recusado com status honesto (sem multi-list).
 
 ### Rejeitar
 
 - Lighting (`01`) e All-types (`7F`) neste marco.
+- Multi-cue-list / Q_path completo.
 - Inventar respostas closed-loop (MSC 1.0 é open-loop).
 
 ## Encaminhamento

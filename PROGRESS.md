@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar no push — Espetáculo mute/solo sem dirty; sync buses à saída; Ctrl+Shift+X remove filho.
+**HEAD:** (push a seguir) — MSC Q_list honesto (só lista 1); Espetáculo mute/solo; Ctrl+Shift+X.
 
 Build Release + CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains/mute/solo · faders sem dirty em show · atalhos lista (Group/Playlist + Ctrl+Shift+X) · Preflight group.empty · Check-WindowsToolchain · demo 09–12
+Snapshot recall/captura · MSC Q_number + Q_list (recusa ≠1) · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains/mute/solo · faders sem dirty em show · atalhos lista (Group/Playlist + Ctrl+Shift+X) · Preflight group.empty · Check-WindowsToolchain · demo 09–12
 
 ### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · multi-cue-list MSC · OSC real · plugins em snapshot
 
 ## Build
 

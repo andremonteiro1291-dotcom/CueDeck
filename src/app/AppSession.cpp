@@ -1337,6 +1337,11 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     switch (msc->command)
     {
       case cuedeck::control::MscCommand::Go:
+        if (msc->unsupportedCueList)
+        {
+          statusMessage = mscDecoder.statusText();
+          return;
+        }
         if (msc->cueNumber.isNotEmpty() && ! scheduler.armStandbyByNumber(msc->cueNumber))
         {
           statusMessage = cuedeck::u8s(u8"MSC GO: cue «") + msc->cueNumber

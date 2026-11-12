@@ -14,12 +14,16 @@ enum class MscCommand
   Resume
 };
 
-/** Resultado MSC: comando + Q_number opcional (ASCII até 0x00). */
+/** Resultado MSC: comando + Q_number/Q_list opcionais (ASCII até 0x00). */
 struct MscDecoded
 {
   MscCommand command = MscCommand::Go;
-  /** Vazio = usar a standby actual. Ex.: "01", "1.5". Sem cue list nesta fase. */
+  /** Vazio = usar a standby actual. Ex.: "01", "1.5". */
   juce::String cueNumber;
+  /** Q_list após o 00. Vazio ou "1" = lista única do projecto. */
+  juce::String cueList;
+  /** true se Q_list veio preenchido com valor ≠ "1" (CueDeck só tem uma lista). */
+  bool unsupportedCueList = false;
 };
 
 /**
