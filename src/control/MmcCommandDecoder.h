@@ -12,8 +12,8 @@ enum class MmcCommand
   Stop,
   Play,
   Pause,
-  /** LOCATE reconhecido e recusado — sem transporte nem GO. */
-  LocateRefused
+  /** LOCATE / shuttle / record / deferred — reconhecidos e recusados. */
+  Refused
 };
 
 struct MmcDecoded

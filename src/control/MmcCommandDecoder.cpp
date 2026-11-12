@@ -34,8 +34,28 @@ std::optional<MmcDecoded> MmcCommandDecoder::handleMessage(const juce::MidiMessa
       decoded.command = MmcCommand::Pause;
       lastStatus = cuedeck::u8s(u8"MMC PAUSE recebido (sintético).");
       return decoded;
+    case 0x03: // Deferred Play
+      decoded.command = MmcCommand::Refused;
+      lastStatus = cuedeck::u8s(u8"MMC Deferred Play reconhecido e recusado (não implementado).");
+      return decoded;
+    case 0x04: // Fast Forward
+      decoded.command = MmcCommand::Refused;
+      lastStatus = cuedeck::u8s(u8"MMC Fast Forward reconhecido e recusado (não implementado).");
+      return decoded;
+    case 0x05: // Rewind
+      decoded.command = MmcCommand::Refused;
+      lastStatus = cuedeck::u8s(u8"MMC Rewind reconhecido e recusado (não implementado).");
+      return decoded;
+    case 0x06: // Record Strobe
+    case 0x07: // Record Exit
+    case 0x08: // Record Pause
+      decoded.command = MmcCommand::Refused;
+      lastStatus = cuedeck::u8s(u8"MMC Record 0x")
+                   + juce::String::toHexString((int) cmd)
+                   + cuedeck::u8s(u8" reconhecido e recusado (não implementado).");
+      return decoded;
     case 0x44: // Locate (e variantes com payload)
-      decoded.command = MmcCommand::LocateRefused;
+      decoded.command = MmcCommand::Refused;
       lastStatus = cuedeck::u8s(u8"MMC LOCATE reconhecido e recusado (não implementado).");
       return decoded;
     default:

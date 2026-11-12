@@ -34,7 +34,7 @@ int main()
   }
 
   auto locate = dec.handleMessage(makeMmc(0x7F, 0x44));
-  if (! locate || locate->command != cuedeck::control::MmcCommand::LocateRefused)
+  if (! locate || locate->command != cuedeck::control::MmcCommand::Refused)
   {
     std::cerr << "MMC LOCATE deve ser reconhecido e recusado\n";
     return 1;
@@ -43,6 +43,14 @@ int main()
       && ! dec.statusText().containsIgnoreCase("não implementado"))
   {
     std::cerr << "MMC LOCATE sem mensagem honesta\n";
+    return 1;
+  }
+
+  auto ff = dec.handleMessage(makeMmc(0x7F, 0x04));
+  if (! ff || ff->command != cuedeck::control::MmcCommand::Refused
+      || ! dec.statusText().containsIgnoreCase("Fast Forward"))
+  {
+    std::cerr << "MMC Fast Forward deve ser recusado com estado honesto\n";
     return 1;
   }
 

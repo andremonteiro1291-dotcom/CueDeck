@@ -1623,8 +1623,8 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
         commands.dispatch(cuedeck::control::Command::PauseAll);
         statusMessage = mmcDecoder.statusText();
         break;
-      case cuedeck::control::MmcCommand::LocateRefused:
-        // Sem locate/shuttle: só estado honesto, sem transporte.
+      case cuedeck::control::MmcCommand::Refused:
+        // Locate/shuttle/record/deferred: só estado honesto, sem transporte.
         statusMessage = mmcDecoder.statusText();
         break;
     }
