@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `46e7f7f` — tooltips UI honestos · Routing/LEIA-ME TC fixture · PathSafety · **35/35** CTest.
+**HEAD:** `27b0aae` — tooltips honestos (UI/OSC/ASRC/Wait) · PathSafety · **35/35** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
