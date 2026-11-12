@@ -1182,9 +1182,15 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     onPanic();
     return true;
   }
-  if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0))
+  if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0)
+      && ! key.getModifiers().isShiftDown())
   {
     onSave();
+    return true;
+  }
+  if (key == juce::KeyPress('o', juce::ModifierKeys::ctrlModifier, 0))
+  {
+    onLoad();
     return true;
   }
   if (juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 's'
