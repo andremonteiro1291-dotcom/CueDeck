@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(CUEDECK_BUILD_TESTS "Build CueDeck unit/integration tests" ON)
 option(CUEDECK_FETCH_JUCE "Fetch JUCE via FetchContent" ON)
-option(CUEDECK_WITH_VST3 "Enable VST3 host (requires Steinberg SDK)" OFF)
+option(CUEDECK_WITH_VST3 "Enable VST3 host (JUCE embedded VST3 SDK)" ON)
 
 set(CUEDECK_JUCE_GIT_TAG "9.0.5" CACHE STRING "Pinned JUCE git tag")
 set(CUEDECK_JUCE_GIT_COMMIT "d60b7a78030661574a615b586d9325ba7a7fa7dd" CACHE STRING "Pinned JUCE commit")
@@ -59,6 +59,10 @@ target_sources(CueDeck PRIVATE
   src/sync/LtcRoundTrip.h
   src/plugins/PluginHostProbe.cpp
   src/plugins/PluginHostProbe.h
+  src/plugins/DemoGainProcessor.cpp
+  src/plugins/DemoGainProcessor.h
+  src/plugins/PluginHostController.cpp
+  src/plugins/PluginHostController.h
 )
 
 target_include_directories(CueDeck PRIVATE
@@ -74,7 +78,8 @@ target_compile_definitions(CueDeck PRIVATE
   JUCE_USE_FLAC=1
   JUCE_USE_OGGVORBIS=1
   JUCE_USE_MP3AUDIOFORMAT=1
-  JUCE_PLUGINHOST_VST3=0
+  JUCE_PLUGINHOST_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
+  JUCE_VST3_CAN_REPLACE_VST2=0
   JUCE_DISPLAY_SPLASH_SCREEN=0
   JUCE_REPORT_APP_USAGE=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_PRODUCT_NAME>"
@@ -86,6 +91,7 @@ target_compile_definitions(CueDeck PRIVATE
 target_link_libraries(CueDeck PRIVATE
   juce::juce_gui_extra
   juce::juce_audio_utils
+  juce::juce_audio_processors
   juce::juce_audio_formats
   juce::juce_audio_devices
   juce::juce_audio_basics
@@ -143,8 +149,11 @@ if(CUEDECK_BUILD_TESTS)
     src/plugins/PluginHostProbe.cpp
   )
   target_include_directories(cuedeck_vst_probe_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_compile_definitions(cuedeck_vst_probe_test PRIVATE CUEDECK_WITH_VST3=0)
+  target_compile_definitions(cuedeck_vst_probe_test PRIVATE CUEDECK_WITH_VST3=0 JUCE_PLUGINHOST_VST3=0)
   add_test(NAME vst3_probe_honest COMMAND cuedeck_vst_probe_test)
+
+  add_executable(cuedeck_fade_test tests/unit/fade_stop_test.cpp)
+  add_test(NAME fade_stop_math COMMAND cuedeck_fade_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE

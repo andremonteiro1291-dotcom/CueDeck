@@ -22,6 +22,8 @@ public:
   void prepare(int sampleRate, int blockSize);
   void shutdown();
   void setBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
+  void setBusGainDb(const juce::String& busId, double gainDb);
+  double getBusGainDb(const juce::String& busId) const;
 
   bool playFile(const juce::File& file, const juce::String& busId, juce::String& error);
   void stopAllWithFade(int fadeMs);
@@ -29,10 +31,12 @@ public:
   void pauseAll();
   void resumeAll();
   void panic();
+  void clearPanic();
 
   int activeVoiceCount() const;
   int maxVoices() const noexcept { return kMaxVoices; }
   juce::String deviceStatus() const;
+  bool isPanicked() const noexcept { return panicked.load(); }
 
 private:
   struct Voice
@@ -42,6 +46,9 @@ private:
     juce::String busId;
     bool inUse = false;
     bool paused = false;
+    float fadeGain = 1.0f;
+    float fadeStep = 0.0f; // por amostra; <0 a fade-out
+    bool stopping = false;
   };
 
   void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
@@ -55,6 +62,7 @@ private:
 
   int findFreeVoice() const;
   float busGainLinear(const juce::String& busId) const;
+  void freeVoice(Voice& v);
 
   juce::AudioDeviceManager deviceManager;
   juce::AudioFormatManager formatManager;

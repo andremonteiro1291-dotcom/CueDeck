@@ -12,7 +12,8 @@ Data: 2026-11-12. Actualizar estado só com evidência (comando/teste).
 | R-M0-03 | Guarda/reabre projecto sem autoplay | src/persistence | project_roundtrip | testado automaticamente | CTest `project_roundtrip`; UI Load chama stopAll |
 | R-M0-04 | Multi-interface / falha explícita | src/devices | devices_no_silent_fallback | testado automaticamente | CTest + ADR 0003; ASIO físico pendente |
 | R-M0-05 | Ciclo LTC offline | src/sync | ltc_roundtrip | testado automaticamente | Fixture CueDeck 80-bit; libltc/hardware pendente |
-| R-M0-06 | Janela VST3 mínima | src/plugins | vst3_probe_honest | implementado (bloqueado SDK) | Probe `NotConfigured`; ADR 0002 |
+| R-M0-06 | Janela VST3 / editor plugin | src/plugins | app + ADR 0002 | compilado / testado parcialmente | Host VST3 ON; editor de prova; scan sistema se houver plugins |
+| R-M1-02 | Stop com fade | src/audio | fade_stop_math | testado automaticamente | CTest `fade_stop_math`; StopAll 100 ms |
 | R-BUS-01 | Preview nunca cai no PA por fallback | src/audio | código + contrato | implementado | Callback ignora `bus.preview` no mix PA |
 | R-CMD-01 | Select ≠ Play; GO uma vez | src/cues | scheduler_go | testado automaticamente | CTest `scheduler_go` |
 | R-M1-01 | Scheduler + 16 vozes + masters | src/cues, src/audio | scheduler_go + AudioEngine::kMaxVoices | implementado / testado parcialmente | 16 vozes no motor; GO testado; masters no projecto demo |

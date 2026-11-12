@@ -18,6 +18,7 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
 {
   currentSampleRate = sampleRate;
   currentBlockSize = blockSize;
+  panicked.store(false);
 
   juce::String error = deviceManager.initialiseWithDefaultDevices(0, 2);
   if (error.isNotEmpty())
@@ -44,18 +45,46 @@ void AudioEngine::setBuses(const std::vector<cuedeck::persistence::BusDefinition
   buses = next;
 }
 
+void AudioEngine::setBusGainDb(const juce::String& busId, double gainDb)
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& b : buses)
+  {
+    if (b.id == busId)
+    {
+      b.gainDb = gainDb;
+      return;
+    }
+  }
+}
+
+double AudioEngine::getBusGainDb(const juce::String& busId) const
+{
+  const juce::ScopedLock sl(lock);
+  for (const auto& b : buses)
+    if (b.id == busId)
+      return b.gainDb;
+  return 0.0;
+}
+
+void AudioEngine::freeVoice(Voice& v)
+{
+  v.transport.stop();
+  v.transport.setSource(nullptr);
+  v.source.reset();
+  v.inUse = false;
+  v.paused = false;
+  v.stopping = false;
+  v.fadeGain = 1.0f;
+  v.fadeStep = 0.0f;
+}
+
 bool AudioEngine::playFile(const juce::File& file, const juce::String& busId, juce::String& error)
 {
   if (panicked.load())
   {
-    error = "Motor em PANIC; rearme necessário.";
+    error = "Motor em PANIC; use Clear Panic / reabrir fluxo.";
     return false;
-  }
-
-  if (busId == "bus.preview")
-  {
-    // Preview nunca é misturado automaticamente no PA neste motor M0:
-    // a voz é marcada com busId e o callback só escreve no destino pedido.
   }
 
   std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
@@ -74,35 +103,41 @@ bool AudioEngine::playFile(const juce::File& file, const juce::String& busId, ju
   }
 
   auto& v = voices[(size_t) idx];
-  v.transport.stop();
-  v.transport.setSource(nullptr);
+  freeVoice(v);
   v.source = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
   v.transport.setSource(v.source.get(), 0, nullptr, v.source->getAudioFormatReader()->sampleRate);
   v.busId = busId;
   v.inUse = true;
   v.paused = false;
+  v.stopping = false;
+  v.fadeGain = 1.0f;
+  v.fadeStep = 0.0f;
   v.transport.setPosition(0.0);
   v.transport.start();
   return true;
 }
 
-void AudioEngine::stopAllWithFade(int /*fadeMs*/)
+void AudioEngine::stopAllWithFade(int fadeMs)
 {
-  // M0: fade real chega em M1; por agora stop limpo.
-  stopAllImmediate();
+  const int ms = juce::jmax(1, fadeMs);
+  const juce::ScopedLock sl(lock);
+  const float samples = (float) currentSampleRate * ((float) ms / 1000.0f);
+  const float step = samples > 0.0f ? (-1.0f / samples) : -1.0f;
+
+  for (auto& v : voices)
+  {
+    if (! v.inUse)
+      continue;
+    v.stopping = true;
+    v.fadeStep = step;
+  }
 }
 
 void AudioEngine::stopAllImmediate()
 {
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
-  {
-    v.transport.stop();
-    v.transport.setSource(nullptr);
-    v.source.reset();
-    v.inUse = false;
-    v.paused = false;
-  }
+    freeVoice(v);
 }
 
 void AudioEngine::pauseAll()
@@ -139,6 +174,12 @@ void AudioEngine::panic()
   panicked.store(true);
   stopAllImmediate();
   status = "PANIC";
+}
+
+void AudioEngine::clearPanic()
+{
+  panicked.store(false);
+  status = "WASAPI/default OK";
 }
 
 int AudioEngine::activeVoiceCount() const
@@ -220,15 +261,36 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     juce::AudioSourceChannelInfo info(&temp, 0, numSamples);
     v.transport.getNextAudioBlock(info);
 
-    if (v.transport.hasStreamFinished())
+    for (int i = 0; i < numSamples; ++i)
     {
-      v.transport.setSource(nullptr);
-      v.source.reset();
-      v.inUse = false;
+      if (v.stopping)
+      {
+        v.fadeGain += v.fadeStep;
+        if (v.fadeGain <= 0.0f)
+        {
+          v.fadeGain = 0.0f;
+          // Liberta no fim do bloco para manter RT simples.
+        }
+      }
+
+      const float g = v.fadeGain;
+      for (int ch = 0; ch < temp.getNumChannels(); ++ch)
+        temp.getWritePointer(ch)[i] *= g;
+    }
+
+    if (v.stopping && v.fadeGain <= 0.0f)
+    {
+      freeVoice(v);
       continue;
     }
 
-    // M0: PA usa canais 0/1. Preview tem busId distinto e NÃO é somado ao PA.
+    if (v.transport.hasStreamFinished())
+    {
+      freeVoice(v);
+      continue;
+    }
+
+    // Preview nunca soma ao PA neste motor.
     if (v.busId == "bus.preview")
       continue;
 

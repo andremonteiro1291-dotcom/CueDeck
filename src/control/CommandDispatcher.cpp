@@ -44,7 +44,7 @@ void CommandDispatcher::dispatch(Command command)
       engine->pauseAll();
       break;
     case Command::StopAll:
-      engine->stopAllWithFade(50);
+      engine->stopAllWithFade(100);
       break;
     case Command::Panic:
       scheduler->invalidateGenerations();
