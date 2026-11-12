@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar no push.
+**HEAD:** 440d35f — recentes + diagnóstico.
 
 Build Release + **26/26** CTest OK. Sem certificação de hardware.
 
