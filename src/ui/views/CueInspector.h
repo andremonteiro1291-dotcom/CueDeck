@@ -36,6 +36,8 @@ public:
   int preferredContentHeight() const;
 
   std::function<void(const juce::String& cueId, const juce::String& newName)> onNameChanged;
+  /** Número da cue (MSC Q_number). Bloqueio Espetáculo no AppSession/UI. */
+  std::function<void(const juce::String& cueId, const juce::String& newNumber)> onNumberChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
   std::function<void(const juce::File& file)> onFileDropped;
@@ -133,6 +135,7 @@ private:
   void emitGainFade();
   void emitRegion();
   void commitCueName();
+  void commitCueNumber();
   void syncControlsFromCue(bool keepStartText = false,
                            bool keepEndText = false,
                            bool keepDurationText = false);
@@ -149,6 +152,7 @@ private:
 
   juce::Label headerLabel;
   juce::Label nameLabel;
+  juce::TextEditor numberEditor;
   juce::TextEditor nameEditor;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;

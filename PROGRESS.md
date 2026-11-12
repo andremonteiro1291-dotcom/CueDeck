@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `f28a647` — MSC Q_list honesto (só lista 1); Espetáculo mute/solo; Ctrl+Shift+X.
+**HEAD:** (push) — número de cue editável; preflight duplicate-number; MSC Q_list; reordenar membros.
 
-Build Release + CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
+Build Release + **31/31** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot recall/captura · MSC Q_number + Q_list (recusa ≠1) · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · sync gains/mute/solo · faders sem dirty em show · atalhos lista (Group/Playlist + Ctrl+Shift+X) · Preflight group.empty · Check-WindowsToolchain · demo 09–12
+Snapshot · MSC Q_number/Q_list · Fade · LTC fixture · Espetáculo mute/solo sync · Ctrl+Shift+X · reorder membros · edit Nº · preflight group.empty + cue.duplicate-number
 
 ### Ainda por fazer (hardware / fase maior)
 

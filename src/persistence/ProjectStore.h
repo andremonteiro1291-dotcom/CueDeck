@@ -151,6 +151,9 @@ public:
       Devolve false se o id ou o nome estiverem vazios, ou se o cue não existir. */
   bool renameCue(const juce::String& cueId, const juce::String& newName);
 
+  /** Actualiza o número da cue (MSC Q_number). Vazio não é aceite. */
+  bool updateCueNumber(const juce::String& cueId, const juce::String& newNumber);
+
   /** Substitui os filhos de um Group. Devolve false se o grupo não existir. */
   bool updateCueChildren(const juce::String& groupId,
                          const std::vector<juce::String>& childIds);

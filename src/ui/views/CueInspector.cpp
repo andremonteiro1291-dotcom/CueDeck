@@ -168,6 +168,8 @@ bool CueInspector::SecondsField::keyPressed(const juce::KeyPress& key)
 
 CueInspector::~CueInspector()
 {
+  numberEditor.onReturnKey = nullptr;
+  numberEditor.onFocusLost = nullptr;
   nameEditor.onReturnKey = nullptr;
   nameEditor.onFocusLost = nullptr;
   startEditor.onCommit = nullptr;
@@ -661,7 +663,7 @@ CueInspector::CueInspector()
     box.setColour(juce::ComboBox::arrowColourId, tokens::textSecondary);
   };
 
-  styleLabel(nameLabel, "Nome");
+  styleLabel(nameLabel, cuedeck::u8s(u8"Nº · Nome"));
   styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
   styleLabel(endLabel, "Fim (s)");
   styleLabel(durationLabel, cuedeck::u8s(u8"Duração (s)"));
@@ -691,20 +693,31 @@ CueInspector::CueInspector()
   endHintLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(endHintLabel);
 
-  nameEditor.setMultiLine(false);
-  nameEditor.setReturnKeyStartsNewLine(false);
-  nameEditor.setScrollbarsShown(false);
-  nameEditor.setCaretVisible(true);
-  nameEditor.setPopupMenuEnabled(true);
-  nameEditor.setFont(juce::Font(juce::FontOptions(14.0f)));
-  nameEditor.setIndents(8, 4);
-  nameEditor.setColour(juce::TextEditor::backgroundColourId, surface);
-  nameEditor.setColour(juce::TextEditor::textColourId, text);
-  nameEditor.setColour(juce::TextEditor::highlightColourId, accent.withAlpha(0.35f));
-  nameEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
-  nameEditor.setColour(juce::TextEditor::outlineColourId, border);
-  nameEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
-  nameEditor.setColour(juce::CaretComponent::caretColourId, text);
+  auto styleNameLikeEditor = [&](juce::TextEditor& editor)
+  {
+    editor.setMultiLine(false);
+    editor.setReturnKeyStartsNewLine(false);
+    editor.setScrollbarsShown(false);
+    editor.setCaretVisible(true);
+    editor.setPopupMenuEnabled(true);
+    editor.setFont(juce::Font(juce::FontOptions(14.0f)));
+    editor.setIndents(8, 4);
+    editor.setColour(juce::TextEditor::backgroundColourId, surface);
+    editor.setColour(juce::TextEditor::textColourId, text);
+    editor.setColour(juce::TextEditor::highlightColourId, accent.withAlpha(0.35f));
+    editor.setColour(juce::TextEditor::highlightedTextColourId, text);
+    editor.setColour(juce::TextEditor::outlineColourId, border);
+    editor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
+    editor.setColour(juce::CaretComponent::caretColourId, text);
+  };
+  styleNameLikeEditor(numberEditor);
+  numberEditor.setInputRestrictions(16, "0123456789.");
+  numberEditor.setJustification(juce::Justification::centred);
+  numberEditor.onReturnKey = [this] { commitCueNumber(); };
+  numberEditor.onFocusLost = [this] { commitCueNumber(); };
+  addAndMakeVisible(numberEditor);
+
+  styleNameLikeEditor(nameEditor);
   nameEditor.onReturnKey = [this] { commitCueName(); };
   nameEditor.onFocusLost = [this] { commitCueName(); };
   addAndMakeVisible(nameEditor);
@@ -962,7 +975,12 @@ void CueInspector::resized()
   area.removeFromTop(kGapS);
 
   nameLabel.setBounds(area.removeFromTop(kLabelH));
-  nameEditor.setBounds(area.removeFromTop(kEditorH));
+  {
+    auto row = area.removeFromTop(kEditorH);
+    numberEditor.setBounds(row.removeFromLeft(56));
+    row.removeFromLeft(8);
+    nameEditor.setBounds(row);
+  }
   area.removeFromTop(kGapM);
 
   mediaLabel.setBounds(area.removeFromTop(kMediaH));
@@ -1096,16 +1114,20 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && sameSends(current->busSends, cue->busSends);
     const bool nameStable = nameEditor.hasKeyboardFocus(true)
                          || nameEditor.getText() == cue->name;
+    const bool numberStable = numberEditor.hasKeyboardFocus(true)
+                           || numberEditor.getText() == cue->number;
     const bool startStable = startEditor.hasKeyboardFocus(true)
                           || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsMatch;
     const bool endStable = endEditor.hasKeyboardFocus(true)
                         || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsMatch;
-    if (sameCore && nameStable && startStable && endStable)
+    if (sameCore && nameStable && numberStable && startStable && endStable)
       return;
   }
 
   if (cue == nullptr)
   {
+    if (numberEditor.hasKeyboardFocus(true))
+      commitCueNumber();
     if (nameEditor.hasKeyboardFocus(true))
       commitCueName();
     if (startEditor.hasKeyboardFocus(true) || endEditor.hasKeyboardFocus(true))
@@ -1119,6 +1141,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     syncControlsFromCue();
     rebuildGroupMembers();
     resized();
+    if (! numberEditor.hasKeyboardFocus(true))
+      numberEditor.setText({}, juce::dontSendNotification);
     if (! nameEditor.hasKeyboardFocus(true))
       nameEditor.setText({}, juce::dontSendNotification);
     return;
@@ -1130,12 +1154,15 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     emitRegion();
 
   const bool editingName = sameId && nameEditor.hasKeyboardFocus(true);
+  const bool editingNumber = sameId && numberEditor.hasKeyboardFocus(true);
   const bool keepStart = sameId && startEditor.hasKeyboardFocus(true);
   const bool keepEnd = sameId && endEditor.hasKeyboardFocus(true);
   const bool keepDuration = sameId && durationEditor.hasKeyboardFocus(true);
 
   current = *cue;
   cueMetaLabel.setText(cue->name, juce::dontSendNotification);
+  if (! editingNumber)
+    numberEditor.setText(cue->number, juce::dontSendNotification);
   if (! editingName)
     nameEditor.setText(cue->name, juce::dontSendNotification);
   mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
@@ -1383,6 +1410,21 @@ void CueInspector::commitCueName()
   const auto cueId = current->id;
   const auto newName = nameEditor.getText();
   onNameChanged(cueId, newName);
+}
+
+void CueInspector::commitCueNumber()
+{
+  if (suppressNotify || ! current.has_value() || ! onNumberChanged)
+    return;
+
+  const auto cueId = current->id;
+  const auto newNumber = numberEditor.getText().trim();
+  if (newNumber.isEmpty())
+  {
+    numberEditor.setText(current->number, juce::dontSendNotification);
+    return;
+  }
+  onNumberChanged(cueId, newNumber);
 }
 
 void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, bool keepDurationText)

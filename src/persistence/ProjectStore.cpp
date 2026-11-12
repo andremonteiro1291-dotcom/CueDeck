@@ -164,6 +164,25 @@ bool ProjectStore::renameCue(const juce::String& cueId, const juce::String& newN
   return false;
 }
 
+bool ProjectStore::updateCueNumber(const juce::String& cueId, const juce::String& newNumber)
+{
+  const auto trimmed = newNumber.trim();
+  if (cueId.isEmpty() || trimmed.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+
+    c.number = trimmed;
+    dirty = true;
+    return true;
+  }
+
+  return false;
+}
+
 bool ProjectStore::updateCueChildren(const juce::String& groupId,
                                      const std::vector<juce::String>& childIds)
 {

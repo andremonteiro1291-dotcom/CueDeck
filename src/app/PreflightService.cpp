@@ -297,6 +297,37 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" Group/Playlist sem filhos. O GO não avança nessas cues."));
   }
 
+  // Números duplicados: MSC GO por Q_number arma a primeira coincidência.
+  int duplicateNumbers = 0;
+  {
+    juce::StringArray seen;
+    juce::StringArray dupes;
+    for (const auto& cue : project.cues)
+    {
+      const auto num = cue.number.trim();
+      if (num.isEmpty())
+        continue;
+      if (seen.contains(num, true))
+      {
+        if (! dupes.contains(num, true))
+        {
+          dupes.add(num);
+          ++duplicateNumbers;
+        }
+      }
+      else
+      {
+        seen.add(num);
+      }
+    }
+  }
+  if (duplicateNumbers > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "cue.duplicate-number",
+            cuedeck::u8s(u8"Há ") + juce::String(duplicateNumbers)
+              + cuedeck::u8s(u8" número(s) de cue repetido(s). MSC GO arma a primeira coincidência."));
+  }
+
   return items;
 }
 }
