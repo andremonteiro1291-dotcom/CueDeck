@@ -62,3 +62,8 @@ docs/reports/
 
 # FetchContent downloads (prefer pinned in build/)
 third_party/downloaded/
+
+# Media importada localmente (nao versionar)
+assets/demo/imported/
+assets/demo/imported*/
+CueDeck_Logo_Pads.zip
