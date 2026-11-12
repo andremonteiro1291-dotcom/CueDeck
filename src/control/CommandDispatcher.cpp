@@ -41,7 +41,10 @@ bool cueRunsWithoutMedia(const juce::String& type)
       || type.equalsIgnoreCase("Note")
       || type.equalsIgnoreCase("Marker/Note")
       || type.equalsIgnoreCase("MidiSend")
-      || type.equalsIgnoreCase("Timecode");
+      || type.equalsIgnoreCase("Timecode")
+      || type.equalsIgnoreCase("Snapshot")
+      || type.equalsIgnoreCase("Recall")
+      || type.equalsIgnoreCase("SnapshotRecall");
 }
 
 std::optional<cuedeck::sync::TimecodeFrame> parseTimecodePath(const juce::String& path, int defaultRate)
@@ -365,6 +368,17 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       {
         lastError = cuedeck::u8s(u8"Timecode: mediaPath inválido (ex. 01:00:00:00).");
       }
+      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
+        fireStandbyCue(autoContinueDepth + 1);
+      return;
+    }
+
+    if (cueType.equalsIgnoreCase("Snapshot")
+        || cueType.equalsIgnoreCase("Recall")
+        || cueType.equalsIgnoreCase("SnapshotRecall"))
+    {
+      lastError = cuedeck::u8s(
+        u8"Recall de snapshots ainda não implementado. A cue avançou sem alterar gains/plugins.");
       if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
         fireStandbyCue(autoContinueDepth + 1);
       return;
