@@ -1,4 +1,4 @@
-#include "ui/views/PadsView.h"
+﻿#include "ui/views/PadsView.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -254,6 +254,7 @@ PadsView::PadsView()
   nowPlayingHeader.setText(cuedeck::u8s(u8"Em reprodução"), juce::dontSendNotification);
   nowPlayingHeader.setFont(juce::FontOptions(14.0f, juce::Font::bold));
   nowPlayingHeader.setColour(juce::Label::textColourId, text);
+  nowPlayingHeader.setTooltip(cuedeck::u8s(u8"Vozes activas do motor — progresso ilustrativo, não pico de medidor calibrado"));
   addAndMakeVisible(nowPlayingHeader);
   addAndMakeVisible(nowPlaying);
 

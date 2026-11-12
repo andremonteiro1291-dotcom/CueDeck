@@ -1,4 +1,4 @@
-#include "TransportBar.h"
+﻿#include "TransportBar.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -53,7 +53,7 @@ TransportBar::TransportBar()
   remainingLabel.setFont(segoe(13.0f));
   remainingLabel.setColour(juce::Label::textColourId, textSecondary);
   remainingLabel.setJustificationType(juce::Justification::centredLeft);
-  remainingLabel.setTooltip(cuedeck::u8s(u8"Tempo restante / countdown Wait activos"));
+  remainingLabel.setTooltip(cuedeck::u8s(u8"Tempo restante / countdown Wait (amostras do motor → UI; AutoFollow continua no motor)"));
   addAndMakeVisible(remainingLabel);
 
   styleButton(pauseButton, surface, text);
