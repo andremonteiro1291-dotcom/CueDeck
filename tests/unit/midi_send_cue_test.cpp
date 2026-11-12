@@ -22,6 +22,13 @@ int main()
     std::cerr << "noteoff MidiSend falhou\n";
     return 1;
   }
+  auto pc = cuedeck::control::parseMidiSendPath("pc/12/3");
+  if (! pc || ! pc->isProgramChange() || pc->getProgramChangeNumber() != 12
+      || pc->getChannel() != 3)
+  {
+    std::cerr << "pc MidiSend falhou\n";
+    return 1;
+  }
   if (cuedeck::control::parseMidiSendPath("wav/foo"))
   {
     std::cerr << "path inválido aceite\n";

@@ -35,6 +35,12 @@ inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& pa
       return std::nullopt;
     return juce::MidiMessage::controllerEvent(channel, number, value);
   }
+  if (kind == "pc" || kind == "program")
+  {
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::programChange(channel, number);
+  }
   return std::nullopt;
 }
 }
