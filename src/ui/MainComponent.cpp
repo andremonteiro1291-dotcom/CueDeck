@@ -1230,10 +1230,14 @@ void MainComponent::refreshAll()
       if (t.equalsIgnoreCase("Group")) return "Group";
       if (t.equalsIgnoreCase("Playlist")) return "Playlist";
       if (t.equalsIgnoreCase("Fade")) return "Fade";
+      if (t.equalsIgnoreCase("Stop")) return "StopAll";
+      if (t.equalsIgnoreCase("Pause")) return "PauseAll";
+      if (t.equalsIgnoreCase("Resume")) return "ResumeAll";
       if (t.equalsIgnoreCase("Snapshot") || t.equalsIgnoreCase("Recall")) return "Snapshot";
       if (t.equalsIgnoreCase("MidiSend")) return "MIDI";
       if (t.equalsIgnoreCase("Timecode")) return "TC";
       if (t.equalsIgnoreCase("Marker") || t.equalsIgnoreCase("Note")) return "Marcador";
+      if (t.equalsIgnoreCase("OscSend")) return "OSC";
       return t;
     }();
     transportBar.setNextCueText(next->number + " · " + typeLabel

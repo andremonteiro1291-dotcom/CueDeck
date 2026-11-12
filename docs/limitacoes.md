@@ -8,14 +8,16 @@ Data: 2026-11-12 (overnight). Esta lista descreve o que **não** está feito ou 
 - Sem ASRC entre duas placas de áudio distintas.
 - Sem isolamento OOP de VST; plugins de terceiros não são «à prova de crash».
 - LTC OUT é fixture sintético (`renderLtcAudioFrame`); **não** há bus TC ligado a hardware nem certificação de LTC/MTC físico.
+- Group **Stems**: sem cursor único no motor — o GO não toca (preflight avisa).
 
 ## Controlo
 
 - MSC Sound: GO/STOP/RESUME + Q_number; Q_list só vazio ou `"1"`. Q_path / Lighting / All-types: reconhecidos e **recusados**. Sem multi-cue-list nem closed-loop.
 - MMC: STOP/PAUSE/PLAY mínimos; PLAY = `resumeAll` (**não** é GO de cue). LOCATE / FF / Rewind / Record / Deferred Play: reconhecidos e **recusados**.
-- OSC: stub «não implementado» — não há servidor de porto.
+- OSC: stub «não implementado» — não há servidor de porto. Cues OscSend avançam sem rede.
 - Stream Deck / Companion: só pesquisa; sem integração de produto.
 - Snapshots: **só gains de bus**. Sem plugins, EQ, envios complexos nem estado de UI.
+- Cues **Stop / Pause / Resume** na lista são **All** (todas as vozes), não stop por cue alvo.
 
 ## Espetáculo / Windows
 
