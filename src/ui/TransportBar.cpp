@@ -41,16 +41,19 @@ TransportBar::TransportBar()
   nextCueCaption.setFont(segoe(11.0f, juce::Font::bold));
   nextCueCaption.setColour(juce::Label::textColourId, textSecondary);
   nextCueCaption.setJustificationType(juce::Justification::centredLeft);
+  nextCueCaption.setTooltip(cuedeck::u8s(u8"Cue em standby — Ctrl+J na lista para saltar até ela"));
   addAndMakeVisible(nextCueCaption);
 
   nextCueLabel.setFont(segoe(18.0f, juce::Font::bold));
   nextCueLabel.setColour(juce::Label::textColourId, text);
   nextCueLabel.setJustificationType(juce::Justification::centredLeft);
+  nextCueLabel.setTooltip(cuedeck::u8s(u8"Cue em standby (GO dispara esta)"));
   addAndMakeVisible(nextCueLabel);
 
   remainingLabel.setFont(segoe(13.0f));
   remainingLabel.setColour(juce::Label::textColourId, textSecondary);
   remainingLabel.setJustificationType(juce::Justification::centredLeft);
+  remainingLabel.setTooltip(cuedeck::u8s(u8"Tempo restante / countdown Wait activos"));
   addAndMakeVisible(remainingLabel);
 
   styleButton(pauseButton, surface, text);

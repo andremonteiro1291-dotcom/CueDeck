@@ -24,6 +24,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (caminho, VST probe, ASRC counters, TC lock; sem telemetria) |
 | Notas por cue | `CueDefinition.notes` + inspector + filtro + TSV | `project_roundtrip` | feito |
 | ClipRegion helpers | `ClipRegion` | `clip_region` | feito |
+| EditDocument split / roundtrip | `EditDocument` | `edit_document` | feito |
 | Mapa MIDI TSV | `AppSession::exportMidiMap` | UI / clipboard | feito (ordenado; cabeçalho IN/OUT) |
 | Transporte teclado Stop | `MainComponent` Ctrl+. | UI + tooltips | feito |
 | Path traversal media | `PathSafety` + import/resolve | `path_safety` | feito |
