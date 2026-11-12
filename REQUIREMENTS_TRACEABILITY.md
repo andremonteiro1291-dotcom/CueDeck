@@ -41,6 +41,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Modo Espetáculo bloqueia edição perigosa | `AppSession` (media + devices) | UI + mensagens | parcial (devices/media; apagar cues ainda não) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
+| OSC de controlo | UI aviso + `praticas-osc.md` | sem servidor | pendente (stub honesto; não implementado) |
+| Fade Stop All configurável | `Project.stopAllFadeSec` | `project_roundtrip` + Definições | feito |
 
 ## Próxima fatia exacta
 

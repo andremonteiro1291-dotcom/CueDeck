@@ -99,6 +99,7 @@ private:
   juce::Label clockNote;
   juce::Label secondaryStatusLabel;
   juce::Label midiMapNote;
+  juce::Label oscStatusLabel;
   juce::Label midiInputCaption;
   juce::ComboBox midiInputBox;
   juce::StringArray midiInputIds;

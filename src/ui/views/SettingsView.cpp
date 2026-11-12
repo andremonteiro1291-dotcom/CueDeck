@@ -116,6 +116,14 @@ SettingsView::SettingsView()
   midiMapNote.setMinimumHorizontalScale(0.6f);
   addAndMakeVisible(midiMapNote);
 
+  oscStatusLabel.setFont(segoe(11.0f));
+  oscStatusLabel.setColour(juce::Label::textColourId, warning);
+  oscStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  oscStatusLabel.setMinimumHorizontalScale(0.6f);
+  oscStatusLabel.setText(cuedeck::u8s(u8"OSC: não implementado neste marco (ver docs/research/praticas-osc.md)."),
+                         juce::dontSendNotification);
+  addAndMakeVisible(oscStatusLabel);
+
   midiInputCaption.setText(cuedeck::u8s(u8"Entrada MIDI"), juce::dontSendNotification);
   midiInputCaption.setFont(segoe(12.0f));
   midiInputCaption.setColour(juce::Label::textColourId, textSecondary);
@@ -855,6 +863,7 @@ void SettingsView::updateSectionVisibility()
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
   midiMapNote.setVisible(audio);
+  oscStatusLabel.setVisible(audio);
   midiInputCaption.setVisible(audio);
   midiInputBox.setVisible(audio);
   midiOutputCaption.setVisible(audio);
