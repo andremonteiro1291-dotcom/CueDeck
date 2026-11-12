@@ -51,6 +51,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Nova Wait**: Ctrl+W (1 s, AutoContinue; bloqueado em Espetáculo).
 - **Reordenar cues**: Alt+↑ / Alt+↓ (bloqueado em Espetáculo).
 - **Novo Marcador**: Ctrl+M (bloqueado em Espetáculo).
+- **Ciclar transição**: Ctrl+T (Manual → AutoContinue → AutoFollow; bloqueado em Espetáculo).
 - Cue **Fade**: `busSends[0].busId` + `gainDb` alvo; `fadeSec`/`fadeOutSec` = duração da rampa linear (0 = instantâneo). Não grava o projecto.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 

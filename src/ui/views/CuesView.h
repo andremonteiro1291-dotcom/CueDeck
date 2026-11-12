@@ -49,6 +49,8 @@ public:
   std::function<void(int row, int delta)> onMoveCue;
   /** Ctrl+M: novo Marcador. */
   std::function<void()> onInsertMarkerCue;
+  /** Ctrl+T: ciclar transição. */
+  std::function<void(int row)> onCycleTransition;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

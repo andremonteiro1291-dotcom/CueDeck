@@ -112,6 +112,8 @@ public:
   bool moveCue(const juce::String& cueId, int delta, juce::String& error);
   /** Insere Marcador. Bloqueado em Espetáculo. */
   juce::String insertMarkerCue(juce::String& error);
+  /** Cicla transição da cue. Bloqueado em Espetáculo. */
+  bool cycleCueTransition(const juce::String& cueId, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

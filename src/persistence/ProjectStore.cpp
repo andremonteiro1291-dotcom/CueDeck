@@ -350,6 +350,26 @@ juce::String ProjectStore::insertMarkerCue(int afterIndex)
   return project.cues[(size_t) insertAt].id;
 }
 
+bool ProjectStore::cycleCueTransition(const juce::String& cueId)
+{
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    const auto t = c.transition.trim();
+    if (t.equalsIgnoreCase("Manual") || t.isEmpty())
+      c.transition = "AutoContinue";
+    else if (t.equalsIgnoreCase("AutoContinue") || t.equalsIgnoreCase("Auto-Continue")
+             || t.equalsIgnoreCase("Auto-continua"))
+      c.transition = "AutoFollow";
+    else
+      c.transition = "Manual";
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

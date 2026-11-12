@@ -181,6 +181,9 @@ public:
   /** Insere Marcador/Note após a selecção. Devolve o novo id. */
   juce::String insertMarkerCue(int afterIndex);
 
+  /** Cicla Manual → AutoContinue → AutoFollow → Manual. */
+  bool cycleCueTransition(const juce::String& cueId);
+
 private:
   Project project;
   bool dirty = false;

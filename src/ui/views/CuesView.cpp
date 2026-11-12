@@ -461,6 +461,12 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertMarkerCue();
     return true;
   }
+  if (key == juce::KeyPress('t', juce::ModifierKeys::ctrlModifier, 0) && onCycleTransition
+      && selectedIndex >= 0)
+  {
+    onCycleTransition(selectedIndex);
+    return true;
+  }
   return false;
 }
 

@@ -660,6 +660,31 @@ juce::String AppSession::insertMarkerCue(juce::String& error)
   return id;
 }
 
+bool AppSession::cycleCueTransition(const juce::String& cueId, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se altera a transição.");
+    statusMessage = error;
+    return false;
+  }
+  if (! projectStore.cycleCueTransition(cueId))
+  {
+    error = cuedeck::u8s(u8"Cue não encontrada.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(cueId);
+  juce::String transition = "Manual";
+  for (const auto& c : projectStore.getProject().cues)
+    if (c.id == cueId)
+      transition = c.transition;
+  statusMessage = cuedeck::u8s(u8"Transição: ") + transition;
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)
