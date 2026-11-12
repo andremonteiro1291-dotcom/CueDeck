@@ -402,6 +402,21 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" cue(s) Timecode com mediaPath inválido (use HH:MM:SS:FF)."));
   }
 
+  int zeroWait = 0;
+  for (const auto& cue : project.cues)
+  {
+    if (! cue.type.trim().equalsIgnoreCase("Wait"))
+      continue;
+    if (cue.durationSec <= 0.0)
+      ++zeroWait;
+  }
+  if (zeroWait > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "wait.zero-duration",
+            cuedeck::u8s(u8"Há ") + juce::String(zeroWait)
+              + cuedeck::u8s(u8" cue(s) Wait com duração ≤ 0. O autofollow pode avançar imediatamente."));
+  }
+
   return items;
 }
 }
