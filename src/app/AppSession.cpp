@@ -44,6 +44,12 @@ void AppSession::initialise()
     const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
     midiLoopGuard.rememberOutbound(msg, hostSec);
     midiOutput->sendMessageNow(msg);
+    if (msg.isNoteOn())
+    {
+      const auto off = juce::MidiMessage::noteOff(msg.getChannel(), msg.getNoteNumber());
+      midiLoopGuard.rememberOutbound(off, hostSec);
+      midiOutput->sendMessageNow(off);
+    }
     statusMessage = cuedeck::u8s(u8"MidiSend emitido.");
   };
   commands.onTimecodeCue = [this](const cuedeck::sync::TimecodeFrame& frame)
