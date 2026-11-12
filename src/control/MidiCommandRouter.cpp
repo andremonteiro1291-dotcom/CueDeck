@@ -51,17 +51,26 @@ void MidiCommandRouter::applyDefaultBindings()
 void MidiCommandRouter::beginLearn(Command command)
 {
   learnArmed = true;
+  learnArmStandby = false;
   learnCommand = command;
+}
+
+void MidiCommandRouter::beginLearnArmStandby()
+{
+  learnArmed = true;
+  learnArmStandby = true;
+  learnCommand = Command::Go;
 }
 
 void MidiCommandRouter::cancelLearn() noexcept
 {
   learnArmed = false;
+  learnArmStandby = false;
 }
 
 std::optional<Command> MidiCommandRouter::learnTarget() const noexcept
 {
-  if (! learnArmed)
+  if (! learnArmed || learnArmStandby)
     return std::nullopt;
   return learnCommand;
 }
@@ -175,11 +184,16 @@ MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message)
   {
     if (message.isNoteOn() && message.getVelocity() > 0)
     {
-      bindNoteOn(message.getNoteNumber(), learnCommand, 0);
+      if (learnArmStandby)
+        bindArmStandby(message.getNoteNumber(), 0);
+      else
+        bindNoteOn(message.getNoteNumber(), learnCommand, 0);
       learnArmed = false;
+      learnArmStandby = false;
       return result; // Learn não dispara o comando nesta pressão.
     }
-    if (message.isController() && message.getControllerValue() > 0)
+    if (! learnArmStandby
+        && message.isController() && message.getControllerValue() > 0)
     {
       bindControlChange(message.getControllerNumber(), learnCommand, 0);
       learnArmed = false;

@@ -45,8 +45,11 @@ public:
 
   /** Próxima Note On / CC com valor > 0 liga-se a este comando e sai do Learn. */
   void beginLearn(Command command);
+  /** Próxima Note On liga-se a armStandby (avança standby sem tocar). */
+  void beginLearnArmStandby();
   void cancelLearn() noexcept;
   bool isLearning() const noexcept { return learnArmed; }
+  bool isLearningArmStandby() const noexcept { return learnArmed && learnArmStandby; }
   std::optional<Command> learnTarget() const noexcept;
 
   /** Substitui as ligações por uma lista persistida. Lista vazia → defaults. */
@@ -87,6 +90,7 @@ private:
   std::unordered_set<Key, KeyHash> armNotes;
   std::unordered_set<int> heldNotes;
   bool learnArmed = false;
+  bool learnArmStandby = false;
   Command learnCommand = Command::Go;
 };
 }

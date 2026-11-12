@@ -261,6 +261,13 @@ void CuesView::setStandbyIndex(int index)
     return;
   standbyIndex = index;
   list.repaint();
+  // Em show: manter a standby visível após GO/autofollow (respeita filtro).
+  if (index >= 0)
+  {
+    const int row = rowForCueIndex(index);
+    if (row >= 0)
+      list.scrollToEnsureRowIsOnscreen(row);
+  }
 }
 
 int CuesView::getNumRows()

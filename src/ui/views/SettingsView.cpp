@@ -270,6 +270,7 @@ SettingsView::SettingsView()
   midiLearnCommandBox.addItem("Stop", 2);
   midiLearnCommandBox.addItem("Panic", 3);
   midiLearnCommandBox.addItem("Pause", 4);
+  midiLearnCommandBox.addItem(cuedeck::u8s(u8"Armar standby"), 5);
   midiLearnCommandBox.setSelectedId(1, juce::dontSendNotification);
   addAndMakeVisible(midiLearnCommandBox);
 

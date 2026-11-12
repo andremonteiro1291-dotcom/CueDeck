@@ -29,8 +29,9 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **GO** dispara a cue em standby.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
 - O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
-- Teclado: atalhos de GO conforme a pesquisa de teclado; MIDI Note On 36=GO (mapa de fábrica).
+- Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
 - **Vistas**: Ctrl+1 Cues · Ctrl+2 Pads · Ctrl+3 Timeline · Ctrl+4 Mixer · Ctrl+5 Routing · Ctrl+6 Configurações.
+- A lista de cues faz scroll automático para a standby quando esta muda (GO / autofollow / MSC), respeitando o filtro.
 - **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto. Enter com número exacto (ex. `01`) selecciona e arma a standby.
 - **Ir à standby**: Ctrl+J (ou Ctrl+Home) na lista; se o filtro a esconder, limpa o filtro.
 - **Entrar em Espetáculo**: corre preflight e mostra o resumo na barra de estado (bloqueios/avisos). Autosave desligado. Avisos visuais no Mixer (faders ao vivo), Routing (bloqueado), Inspector/Pads/Configurações (edição limitada / Aplicar bloqueado).
@@ -39,7 +40,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## MIDI
 
 - Escolha a **entrada** e a **saída** nas Definições. A porta pedida não é trocada por outra em silêncio.
-- **MIDI Learn**: escolha GO/Stop/Panic/Pause e prima uma nota ou CC. A pressão que ensina não dispara o comando. As ligações ficam em `midiBindings` no JSON.
+- **MIDI Learn**: escolha GO/Stop/Panic/Pause/Armar standby e prima uma nota (ou CC, excepto Armar standby). A pressão que ensina não dispara o comando. As ligações ficam em `midiBindings` no JSON.
 - **Clock IN** mostra BPM estimado; **não comanda o áudio**.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.

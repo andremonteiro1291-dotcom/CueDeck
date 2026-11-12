@@ -146,6 +146,31 @@ int main()
       return EXIT_FAILURE;
   }
 
+  // Learn Arm Standby: a nota ensina sem tocar; a seguinte arma standby.
+  {
+    cuedeck::control::MidiCommandRouter armLearn;
+    armLearn.clearBindings();
+    armLearn.beginLearnArmStandby();
+    if (! armLearn.isLearningArmStandby())
+    {
+      std::cerr << "Learn Arm Standby deveria estar armado\n";
+      return EXIT_FAILURE;
+    }
+    const auto teach = armLearn.routeMessage(juce::MidiMessage::noteOn(1, 55, (juce::uint8) 100));
+    if (teach.command.has_value() || teach.armStandby || armLearn.isLearning())
+    {
+      std::cerr << "Learn Arm Standby: a pressão que ensina não deve armar nem comandar\n";
+      return EXIT_FAILURE;
+    }
+    armLearn.routeMessage(juce::MidiMessage::noteOff(1, 55));
+    const auto armed = armLearn.routeMessage(juce::MidiMessage::noteOn(1, 55, (juce::uint8) 80));
+    if (armed.command.has_value() || ! armed.armStandby)
+    {
+      std::cerr << "Learn Arm Standby: a nota seguinte deve armar standby\n";
+      return EXIT_FAILURE;
+    }
+  }
+
   std::cout << "midi_router_ok\n";
   return EXIT_SUCCESS;
 }

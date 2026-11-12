@@ -738,6 +738,12 @@ void MainComponent::wireCallbacks()
   settingsView.onMidiLearnStart = [this](int commandId)
   {
     using cuedeck::control::Command;
+    if (commandId == 5)
+    {
+      session.midi().beginLearnArmStandby();
+      refreshAll();
+      return;
+    }
     Command cmd = Command::Go;
     if (commandId == 2) cmd = Command::StopAll;
     else if (commandId == 3) cmd = Command::Panic;
@@ -1261,17 +1267,26 @@ void MainComponent::refreshAll()
   settingsView.setMidiInputStatus(session.midiInputStatus());
   if (session.midi().isLearning())
   {
-    juce::String target = "GO";
-    if (auto t = session.midi().learnTarget())
+    if (session.midi().isLearningArmStandby())
     {
-      using cuedeck::control::Command;
-      if (*t == Command::StopAll) target = "Stop";
-      else if (*t == Command::Panic) target = "Panic";
-      else if (*t == Command::PauseAll) target = "Pause";
+      settingsView.setMidiLearnStatus(
+        cuedeck::u8s(u8"MIDI Learn: prima uma nota para Armar standby (não toca)."),
+        true);
     }
-    settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: prima uma nota ou CC para ")
-                                      + target + ".",
-                                    true);
+    else
+    {
+      juce::String target = "GO";
+      if (auto t = session.midi().learnTarget())
+      {
+        using cuedeck::control::Command;
+        if (*t == Command::StopAll) target = "Stop";
+        else if (*t == Command::Panic) target = "Panic";
+        else if (*t == Command::PauseAll) target = "Pause";
+      }
+      settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: prima uma nota ou CC para ")
+                                        + target + ".",
+                                      true);
+    }
   }
   else
   {
@@ -1319,7 +1334,17 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
   if (textEditorHasKeyboardFocus())
     return false;
 
-  if (key == juce::KeyPress::spaceKey)
+  // Space sem modificadores = GO. Ctrl+Space = Pause (não dispara GO).
+  if (key.getKeyCode() == juce::KeyPress::spaceKey
+      && key.getModifiers().isCtrlDown()
+      && ! key.getModifiers().isShiftDown()
+      && ! key.getModifiers().isAltDown())
+  {
+    onPause();
+    return true;
+  }
+  if (key.getKeyCode() == juce::KeyPress::spaceKey
+      && ! key.getModifiers().isAnyModifierKeyDown())
   {
     if (transportKeyLatch.spaceHeld)
       return true;
@@ -1335,6 +1360,16 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 
     transportKeyLatch.escapeHeld = true;
     onPanic();
+    return true;
+  }
+  // R sem modificadores: só Rearmar quando há PANIC (nunca é GO).
+  if (key.getKeyCode() == 'r'
+      && ! key.getModifiers().isAnyModifierKeyDown()
+      && session.engine().isPanicked())
+  {
+    session.engine().clearPanic();
+    statusBar.setText(cuedeck::u8s(u8"Motor rearmado."), juce::dontSendNotification);
+    refreshAll();
     return true;
   }
   if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0)
