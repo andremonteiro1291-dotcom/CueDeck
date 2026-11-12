@@ -1,4 +1,4 @@
-#include "TopBar.h"
+﻿#include "TopBar.h"
 #include "app/Utf8.h"
 
 #include "BrandData.h"
@@ -29,15 +29,18 @@ TopBar::TopBar()
   projectLabel.setFont(segoe(13.0f));
   projectLabel.setColour(juce::Label::textColourId, text);
   projectLabel.setJustificationType(juce::Justification::centredLeft);
+  projectLabel.setTooltip(cuedeck::u8s(u8"Nome do projecto — renomear em Configurações → Geral"));
   addAndMakeVisible(projectLabel);
 
   savedLabel.setFont(segoe(12.0f));
   savedLabel.setJustificationType(juce::Justification::centredLeft);
+  savedLabel.setTooltip(cuedeck::u8s(u8"Estado de gravação do JSON — ponto verde = guardado"));
   addAndMakeVisible(savedLabel);
 
   engineLabel.setFont(segoe(12.0f));
   engineLabel.setColour(juce::Label::textColourId, textSecondary);
   engineLabel.setJustificationType(juce::Justification::centredLeft);
+  engineLabel.setTooltip(cuedeck::u8s(u8"Sample rate / resumo do motor (não é certificação de carga)"));
   addAndMakeVisible(engineLabel);
 
   conceptPill.setVisible(false);
@@ -63,7 +66,7 @@ TopBar::TopBar()
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
   timecodeLabel.setColour(juce::Label::textColourId, text);
   timecodeLabel.setJustificationType(juce::Justification::centredRight);
-  timecodeLabel.setTooltip(cuedeck::u8s(u8"Timecode HH:MM:SS:FF — posição actual (relógio interno ou LTC)"));
+  timecodeLabel.setTooltip(cuedeck::u8s(u8"Timecode HH:MM:SS:FF — posição actual (relógio interno ou frame LTC fixture; sem HW)"));
   addAndMakeVisible(timecodeLabel);
 
   timecodeMetaLabel.setFont(segoe(11.0f));
