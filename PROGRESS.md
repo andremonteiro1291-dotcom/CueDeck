@@ -4,33 +4,31 @@
 
 ## Checkpoint
 
-**HEAD:** `4e35fe5` — preflight ASRC xrun + AGPL no portátil.
+**HEAD:** `e9ed931` — host VST declarado sem isolamento fora de processo.
 
 Build Release + **21/21** CTest OK. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-| Fatia | Commit (resumo) |
+| Fatia | Notas |
 | --- | --- |
-| Preflight MIDI | aviso se a entrada não abre |
-| Picker MIDI IN | preferência no JSON, sem fallback |
-| Rastreio M0–M7 | `REQUIREMENTS_TRACEABILITY.md` |
-| Carga / pacote | `voice_pool_limit`, scripts perfil + portátil |
-| ASRC | ocupação + resample linear ≤2 frames/bloco |
-| PA perdido | `audioDeviceStopped` isolado + preflight block |
-| MIDI Learn | GO/Stop/Panic/Pause + `midiBindings` |
-| MIDI Clock IN | ticks/BPM/SPP; não comanda áudio |
-| MTC QF IN | sintético → TimecodeClock |
-| Feedback GO | OUT + `MidiLoopGuard`; Thru off |
-| Picker MIDI OUT | `midiOutputDeviceId` sem fallback |
-| MTC Full Frame | SysEx F0 7F … 01 01 … F7 sintético |
+| Preflight MIDI / PA / ASRC xrun | avisos e bloqueios honestos |
+| Picker MIDI IN/OUT | preferências no JSON, sem fallback |
+| MIDI Learn + `midiBindings` | GO/Stop/Panic/Pause persistidos |
+| MIDI Clock IN | BPM/SPP; não comanda áudio |
+| MTC QF + Full Frame | sintético → TimecodeClock |
+| Feedback GO + `MidiLoopGuard` | Thru desligado |
+| ASRC ocupação + linear | ≤2 frames/bloco |
+| PA perdido isolado | sem fallback de dispositivo |
+| Rastreio + scripts | `REQUIREMENTS_TRACEABILITY`, perfil, portátil+AGPL |
+| VST probe | `outOfProcessHosting=false` |
 
 ### Ainda por fazer
 
 - ASRC medido com duas placas (qualidade > linear)
-- VST fora de processo
-- LTC/MTC físico (não só fixtures)
-- Cursor Stems real (hoje: recusa honesta)
+- VST fora de processo (IPC + watchdog)
+- LTC/MTC físico
+- Cursor Stems real
 - 128 vozes medidas no PC de referência
 - MSI/assinatura; ensaio de carga 4 h
 
@@ -47,4 +45,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Ensaio de carga no PC de referência (`Run-VoiceLoadProfile.ps1`); ou isolamento VST fora de processo.
+MIDI Clock OUT opcional (desligado por omissão) que emite F8 sem afirmar sincronismo do PA; ou perfil de carga no PC de referência.
