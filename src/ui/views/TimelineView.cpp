@@ -14,6 +14,7 @@ juce::Font TimelineView::segoe(float height, int style)
 
 TimelineView::TimelineView()
 {
+  setWantsKeyboardFocus(true);
   loadFromDocument();
 }
 
@@ -27,10 +28,42 @@ void TimelineView::loadFromDocument()
     selectedClipId = clips.front().id;
 }
 
-void TimelineView::refresh(double timeSec)
+void TimelineView::refresh(double timeSec, bool followClock)
 {
-  playheadSec = juce::jlimit(0.0, visibleDurationSec, timeSec);
+  if (followClock)
+    playheadSec = juce::jlimit(0.0, visibleDurationSec, timeSec);
   repaint();
+}
+
+void TimelineView::setDocument(const cuedeck::media::EditDocument& next)
+{
+  const auto previousId = selectedClipId;
+  document = next;
+  visibleDurationSec = juce::jmax(1.0, document.durationSec());
+  playheadSec = juce::jlimit(0.0, visibleDurationSec, playheadSec);
+  if (document.findClip(previousId) != nullptr)
+    selectedClipId = previousId;
+  else if (! document.getClips().empty())
+    selectedClipId = document.getClips().front().id;
+  else
+    selectedClipId.clear();
+  repaint();
+}
+
+void TimelineView::splitSelectedClip()
+{
+  const auto* clip = selectedClip();
+  if (clip == nullptr || ! onSplitClip)
+    return;
+
+  const double sr = (double) juce::jmax(1, document.sampleRate());
+  const double start = clip->startSec(sr);
+  const double end = clip->endSec(sr);
+  if (playheadSec <= start + 0.02 || playheadSec >= end - 0.02)
+    return;
+
+  if (onSplitClip(clip->id, playheadSec))
+    repaint();
 }
 
 void TimelineView::resized()
@@ -40,7 +73,7 @@ void TimelineView::resized()
   area.removeFromTop(4);
   rulerBounds = area.removeFromTop(24);
   area.removeFromTop(4);
-  editorBounds = area.removeFromBottom(juce::jmax(90, area.getHeight() / 4));
+  editorBounds = area.removeFromBottom(juce::jmax(148, area.getHeight() / 3));
   area.removeFromBottom(6);
   tracksBounds = area;
   headerWidth = juce::jlimit(140, 200, getWidth() / 5);
@@ -48,7 +81,15 @@ void TimelineView::resized()
 
 void TimelineView::mouseDown(const juce::MouseEvent& e)
 {
-  // Ferramentas: stubs de clique (selecção visual apenas).
+  grabKeyboardFocus();
+
+  if (editorActionBounds(1).contains(e.getPosition()))
+  {
+    splitSelectedClip();
+    return;
+  }
+
+  // Ferramentas: o ícone de corte também divide no playhead.
   if (toolsBounds.contains(e.getPosition()))
   {
     auto toolsArea = toolsBounds;
@@ -61,12 +102,22 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
       {
         selectedTool = i;
         repaint(toolsBounds);
+        if (i == 1)
+          splitSelectedClip();
         return;
       }
     }
   }
 
   // Selecção de clip na faixa.
+  auto rulerLane = rulerBounds.withTrimmedLeft(headerWidth);
+  if (rulerLane.contains(e.getPosition()))
+  {
+    playheadSec = juce::jlimit(0.0, visibleDurationSec, xToTime(e.position.x, rulerLane));
+    repaint();
+    return;
+  }
+
   if (! tracksBounds.contains(e.getPosition()) || document.getTracks().empty())
     return;
 
@@ -90,17 +141,57 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
       if (clipR.contains(e.position))
       {
         selectedClipId = clip.id;
+        playheadSec = juce::jlimit(clip.startSec(sr), clip.endSec(sr),
+                                   xToTime(e.position.x, lane));
         repaint();
         return;
       }
     }
+
+    if (lane.contains(e.getPosition()))
+    {
+      playheadSec = juce::jlimit(0.0, visibleDurationSec, xToTime(e.position.x, lane));
+      repaint();
+      return;
+    }
   }
+}
+
+bool TimelineView::keyPressed(const juce::KeyPress& key)
+{
+  const auto character = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
+  if (character == 's')
+  {
+    splitSelectedClip();
+    return true;
+  }
+  return false;
 }
 
 float TimelineView::timeToX(double sec, juce::Rectangle<int> lane) const
 {
-  const double t = juce::jlimit(0.0, visibleDurationSec, sec);
-  return (float) lane.getX() + (float) (t / visibleDurationSec) * (float) lane.getWidth();
+  const double span = juce::jmax(0.001, visibleDurationSec);
+  const double t = juce::jlimit(0.0, span, sec);
+  return (float) lane.getX() + (float) (t / span) * (float) lane.getWidth();
+}
+
+double TimelineView::xToTime(float x, juce::Rectangle<int> lane) const
+{
+  if (lane.getWidth() <= 0)
+    return 0.0;
+  const double rel = juce::jlimit(0.0, 1.0,
+                                  (double) (x - (float) lane.getX()) / (double) lane.getWidth());
+  return rel * visibleDurationSec;
+}
+
+juce::Rectangle<int> TimelineView::editorActionBounds(int index) const
+{
+  auto area = editorBounds.reduced(10);
+  area.removeFromTop(18);
+  area.removeFromTop(16);
+  auto toolbar = area.removeFromTop(24);
+  toolbar.removeFromLeft(juce::jmax(0, index) * 78);
+  return toolbar.removeFromLeft(78).reduced(2, 2);
 }
 
 juce::String TimelineView::formatTimecode(double sec) const
@@ -334,6 +425,13 @@ void TimelineView::paintEditor(juce::Graphics& g) const
   g.setColour(text);
   g.setFont(segoe(12.0f, juce::Font::bold));
   g.drawText(title, area.removeFromTop(18), juce::Justification::centredLeft);
+
+  g.setColour(textSecondary);
+  g.setFont(segoe(11.0f));
+  g.drawText(cuedeck::u8s(u8"Corte não destrutivo — o ficheiro original não muda."),
+             area.removeFromTop(16),
+             juce::Justification::centredLeft,
+             true);
 
   auto toolbar = area.removeFromTop(24);
   const juce::StringArray actions { "Cortar", "Dividir", cuedeck::u8s(u8"Silêncio"), "Normalizar", "Exportar" };

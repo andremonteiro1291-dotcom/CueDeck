@@ -200,6 +200,8 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_test PRIVATE
@@ -218,6 +220,8 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_standby_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_standby_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_standby_test PRIVATE
@@ -236,6 +240,8 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_group_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_group_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_group_test PRIVATE
@@ -254,6 +260,8 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_wait_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_wait_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_wait_test PRIVATE
@@ -272,6 +280,8 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_playlist_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_playlist_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_playlist_test PRIVATE
@@ -307,6 +317,8 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_project_test PRIVATE
     tests/unit/project_roundtrip_test.cpp
     src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_project_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_project_test PRIVATE

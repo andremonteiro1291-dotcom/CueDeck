@@ -14,11 +14,12 @@ void AppSession::initialise()
                   .getChildFile("cuedeck_demo_project.json");
 
   auto project = cuedeck::persistence::ProjectStore::makeDemoProject();
+  editDocument = cuedeck::media::EditDocument::makeDemo();
+  project.editor = editDocument;
   projectStore.setProject(project);
   projectStore.clearDirty();
   scheduler.setCues(project.cues);
   padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
-  editDocument = cuedeck::media::EditDocument::makeDemo();
   mediaLibrary.scanDemoFolder(mediaRoot);
 
   audioEngine.prepare(project.sampleRate, project.bufferSize);
@@ -52,6 +53,7 @@ juce::File AppSession::resolveMedia(const juce::String& relativeOrAbsolute) cons
 
 bool AppSession::saveProject(juce::String& error)
 {
+  projectStore.getProjectMutable().editor = editDocument;
   if (! projectStore.saveToFile(demoProject, error))
     return false;
   statusMessage = "Projecto guardado.";
@@ -66,6 +68,7 @@ bool AppSession::loadProject(juce::String& error)
   audioEngine.stopAllImmediate();
   scheduler.setCues(projectStore.getProject().cues);
   audioEngine.setBuses(projectStore.getProject().buses);
+  editDocument = projectStore.getProject().editor;
   statusMessage = "Projecto reaberto (sem autoplay).";
   return true;
 }

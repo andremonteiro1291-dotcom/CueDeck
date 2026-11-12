@@ -198,6 +198,18 @@ void MainComponent::wireCallbacks()
     session.cues().selectById(cueId);
     refreshAll();
   };
+  timelineView.onSplitClip = [this](const juce::String& clipId, double timeSec)
+  {
+    auto& doc = session.edit();
+    if (! doc.splitClip(clipId, timeSec))
+      return false;
+    session.store().getProjectMutable().editor = doc;
+    session.store().markDirty();
+    timelineView.setDocument(doc);
+    refreshAll();
+    return true;
+  };
+
   cuesView.onArmStandby = [this](int row)
   {
     session.cues().armStandby(row);
@@ -556,7 +568,8 @@ void MainComponent::refreshAll()
   cueInspector.setOutputOptions(outs);
 
   padsView.refresh(session.pads(), voices, lastHighlightedPad);
-  timelineView.refresh(timelineClockSec);
+  timelineView.setDocument(session.edit());
+  timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
   mixerView.refresh(project.buses, meters);
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
@@ -602,6 +615,12 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 
     transportKeyLatch.escapeHeld = true;
     onPanic();
+    return true;
+  }
+  if (juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 's'
+      && session.currentView() == cuedeck::app::AppView::Timeline)
+  {
+    timelineView.splitSelectedClip();
     return true;
   }
   return false;

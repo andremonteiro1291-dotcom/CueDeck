@@ -250,6 +250,7 @@ juce::var ProjectStore::toVar() const
     routing.add(juce::var(o));
   }
   root->setProperty("routing", juce::var(routing));
+  root->setProperty("editor", project.editor.toVar());
   return juce::var(root);
 }
 
@@ -342,6 +343,15 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
         for (const auto& c : *ch)
           r.channels.push_back((int) c);
       next.routing.push_back(std::move(r));
+    }
+  }
+
+  if (root.hasProperty("editor"))
+  {
+    if (! next.editor.applyVar(root["editor"]))
+    {
+      error = cuedeck::u8s(u8"Editor inválido.");
+      return false;
     }
   }
 

@@ -42,8 +42,23 @@ public:
   void setTracks(std::vector<EditTrack> next);
   void setClips(std::vector<ClipRegion> next);
 
+  /** ripple ou overwrite. overwrite não empurra os clips seguintes nem escreve no WAV. */
+  juce::String editMode() const noexcept { return mode; }
+  void setEditMode(const juce::String& next);
+
+  /** Parte o clip em atSec na timeline. Só metadados; o WAV fica intacto. */
+  bool splitClip(const juce::String& clipId, double atSec);
+  /** Remove o clip e fecha o buraco na mesma pista. */
+  bool rippleDelete(const juce::String& clipId);
+  /** Move e redimensiona só este clip. Os vizinhos não se deslocam. */
+  bool trimClip(const juce::String& clipId, double newStartSec, double newLengthSec);
+
+  juce::var toVar() const;
+  bool applyVar(const juce::var& editor);
+
 private:
   int sampleRateHz { 48000 };
+  juce::String mode { "overwrite" };
   std::vector<EditTrack> tracks;
   std::vector<ClipRegion> clips;
 };

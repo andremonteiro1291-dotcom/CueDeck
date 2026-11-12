@@ -3,6 +3,8 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
+#include "media/EditDocument.h"
+
 #include <vector>
 
 namespace cuedeck::persistence
@@ -65,6 +67,8 @@ struct Project
   std::vector<CueDefinition> cues;
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;
+  /** Edição não destrutiva. O GO não lê este documento. */
+  cuedeck::media::EditDocument editor;
 };
 
 class ProjectStore
