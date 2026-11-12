@@ -34,6 +34,7 @@ void MidiCommandRouter::bindControlChange(int controller, Command command, int c
 void MidiCommandRouter::applyDefaultBindings()
 {
   clearBindings();
+  cancelLearn();
   // NoteOn (canal qualquer): C1–D#1 → Go / Stop / Panic / Pause.
   // A standby não tem nota de fábrica: liga-se com bindArmStandby.
   bindNoteOn(36, Command::Go);
@@ -45,6 +46,24 @@ void MidiCommandRouter::applyDefaultBindings()
   bindControlChange(17, Command::StopAll);
   bindControlChange(18, Command::Panic);
   bindControlChange(19, Command::PauseAll);
+}
+
+void MidiCommandRouter::beginLearn(Command command)
+{
+  learnArmed = true;
+  learnCommand = command;
+}
+
+void MidiCommandRouter::cancelLearn() noexcept
+{
+  learnArmed = false;
+}
+
+std::optional<Command> MidiCommandRouter::learnTarget() const noexcept
+{
+  if (! learnArmed)
+    return std::nullopt;
+  return learnCommand;
 }
 
 std::optional<Command> MidiCommandRouter::lookup(int type, int number, int channel) const
@@ -64,7 +83,7 @@ int MidiCommandRouter::holdId(int channel, int noteNumber) noexcept
   return channel * 128 + noteNumber;
 }
 
-MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message) const
+MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message)
 {
   MidiRoute result;
 
@@ -74,6 +93,22 @@ MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message) cons
   {
     heldNotes.erase(holdId(message.getChannel(), message.getNoteNumber()));
     return result;
+  }
+
+  if (learnArmed)
+  {
+    if (message.isNoteOn() && message.getVelocity() > 0)
+    {
+      bindNoteOn(message.getNoteNumber(), learnCommand, 0);
+      learnArmed = false;
+      return result; // Learn não dispara o comando nesta pressão.
+    }
+    if (message.isController() && message.getControllerValue() > 0)
+    {
+      bindControlChange(message.getControllerNumber(), learnCommand, 0);
+      learnArmed = false;
+      return result;
+    }
   }
 
   if (message.isNoteOn() && message.getVelocity() > 0)
@@ -105,7 +140,7 @@ MidiRoute MidiCommandRouter::routeMessage(const juce::MidiMessage& message) cons
   return result;
 }
 
-std::optional<Command> MidiCommandRouter::processIncomingMessage(const juce::MidiMessage& message) const
+std::optional<Command> MidiCommandRouter::processIncomingMessage(const juce::MidiMessage& message)
 {
   return routeMessage(message).command;
 }

@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-HEAD a actualizar após picker MIDI + rastreio + contadores da ponte secundária. Build Release e CTest (incl. `voice_pool_limit`).
+HEAD a actualizar após falha do PA isolada + MIDI Learn GO. Build Release e CTest (≥17).
 
 **Feito nesta noite (continuação):**
 
@@ -16,8 +16,10 @@ HEAD a actualizar após picker MIDI + rastreio + contadores da ponte secundária
 - Pesquisa ASRC em `docs/research/praticas-asrc.md`.
 - Contadores atómicos de overflow/underflow na FIFO secundária.
 - ASRC mínimo por ocupação (`AsrcOccupancyController`: salto/repetição ≤2 frames/bloco) — ainda sem interpolador de qualidade.
+- PA: `audioDeviceStopped` marca dispositivo perdido, libera vozes, pára gravação, sem fallback; preflight bloqueia; `playFile` recusa.
+- MIDI Learn mínimo para o comando GO (nota ou CC); a pressão que ensina não dispara.
 
-**Ainda por fazer:** interpolador ASRC de qualidade + laço medido; VST fora de processo; LTC/MTC físico; cursor Stems; 128 vozes medidas no PC de referência; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
+**Ainda por fazer:** interpolador ASRC de qualidade + laço medido; VST fora de processo; LTC/MTC físico; cursor Stems; Learn para Stop/Panic/Pause e persistência dos bindings; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
 
 Os chats fixos esgotaram o limite de uso; o coordenador continua sozinho com a mesma identidade nos commits.
 
@@ -33,4 +35,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Substituir salto/repetição por interpolador limitado no caminho secundário; medir deriva com duas placas; só depois subir `CUEDECK_MAX_VOICES` com perfil.
+Persistir bindings MIDI Learn no projecto; Learn para Stop/Panic/Pause; interpolador ASRC no caminho secundário.

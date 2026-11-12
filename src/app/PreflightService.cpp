@@ -90,6 +90,24 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"Motor em PANIC; rearme necessário. O GO não dispara."));
   }
 
+  if (! engine.isPrimaryDeviceOpen())
+  {
+    addItem(items, PreflightSeverity::Block, "device.primary-down",
+            engine.deviceStatus().isNotEmpty()
+              ? engine.deviceStatus()
+              : cuedeck::u8s(u8"PA sem dispositivo aberto. Sem fallback. Reabra em Configurações."));
+  }
+  else
+  {
+    const auto primaryStatus = engine.deviceStatus();
+    if (primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"falha"))
+        || primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"silêncio"))
+        || primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"perdido")))
+    {
+      addItem(items, PreflightSeverity::Block, "device.primary-down", primaryStatus);
+    }
+  }
+
   juce::StringArray preferredLabels;
   for (const auto& entry : project.routing)
   {

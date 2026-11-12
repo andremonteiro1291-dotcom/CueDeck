@@ -86,6 +86,30 @@ SettingsView::SettingsView()
   midiInputStatusLabel.setText(cuedeck::u8s(u8"MIDI: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(midiInputStatusLabel);
 
+  midiLearnGoButton.setColour(juce::TextButton::buttonColourId, surface);
+  midiLearnGoButton.setColour(juce::TextButton::textColourOffId, text);
+  midiLearnCancelButton.setColour(juce::TextButton::buttonColourId, surface);
+  midiLearnCancelButton.setColour(juce::TextButton::textColourOffId, text);
+  midiLearnGoButton.onClick = [this]
+  {
+    if (onMidiLearnGo)
+      onMidiLearnGo();
+  };
+  midiLearnCancelButton.onClick = [this]
+  {
+    if (onMidiLearnCancel)
+      onMidiLearnCancel();
+  };
+  addAndMakeVisible(midiLearnGoButton);
+  addAndMakeVisible(midiLearnCancelButton);
+
+  midiLearnStatusLabel.setFont(segoe(12.0f));
+  midiLearnStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  midiLearnStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  midiLearnStatusLabel.setMinimumHorizontalScale(0.65f);
+  midiLearnStatusLabel.setText(cuedeck::u8s(u8"MIDI Learn: inactivo."), juce::dontSendNotification);
+  addAndMakeVisible(midiLearnStatusLabel);
+
   preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
   preflightToggle.setWantsKeyboardFocus(false);
   preflightToggle.setMouseClickGrabsKeyboardFocus(false);
@@ -305,6 +329,13 @@ void SettingsView::resized()
     midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
     content.removeFromTop(4);
     midiInputStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
+    auto learnRow = content.removeFromTop(28);
+    midiLearnGoButton.setBounds(learnRow.removeFromLeft(120));
+    learnRow.removeFromLeft(8);
+    midiLearnCancelButton.setBounds(learnRow.removeFromLeft(130));
+    content.removeFromTop(4);
+    midiLearnStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
     content.removeFromTop(4);
@@ -422,6 +453,14 @@ void SettingsView::setMidiInputStatus(const juce::String& status)
                                juce::dontSendNotification);
 }
 
+void SettingsView::setMidiLearnStatus(const juce::String& status, bool learning)
+{
+  midiLearnStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI Learn: inactivo."),
+                               juce::dontSendNotification);
+  midiLearnGoButton.setEnabled(! learning);
+  midiLearnCancelButton.setEnabled(learning);
+}
+
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
 {
   masterRecordStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"Sem gravação."),
@@ -508,6 +547,9 @@ void SettingsView::updateSectionVisibility()
   midiInputCaption.setVisible(audio);
   midiInputBox.setVisible(audio);
   midiInputStatusLabel.setVisible(audio);
+  midiLearnGoButton.setVisible(audio);
+  midiLearnCancelButton.setVisible(audio);
+  midiLearnStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);

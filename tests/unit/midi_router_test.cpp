@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 
-static bool expectCommand(const cuedeck::control::MidiCommandRouter& router,
+static bool expectCommand(cuedeck::control::MidiCommandRouter& router,
                           const juce::MidiMessage& msg,
                           cuedeck::control::Command expected,
                           const char* label)
@@ -17,7 +17,7 @@ static bool expectCommand(const cuedeck::control::MidiCommandRouter& router,
   return true;
 }
 
-static bool expectNone(const cuedeck::control::MidiCommandRouter& router,
+static bool expectNone(cuedeck::control::MidiCommandRouter& router,
                        const juce::MidiMessage& msg,
                        const char* label)
 {
@@ -114,6 +114,26 @@ int main()
   if (! expectNone(router, juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), "Canal errado"))
     return EXIT_FAILURE;
   if (! expectCommand(router, juce::MidiMessage::noteOn(2, 60, (juce::uint8) 100), Command::Go, "Canal 2 Go"))
+    return EXIT_FAILURE;
+
+  // MIDI Learn: a pressão que ensina não dispara; a seguinte sim.
+  router.clearBindings();
+  router.beginLearn(Command::Panic);
+  if (! router.isLearning())
+  {
+    std::cerr << "Learn deveria estar armado\n";
+    return EXIT_FAILURE;
+  }
+  if (! expectNone(router, juce::MidiMessage::noteOn(1, 72, (juce::uint8) 100), "Learn não dispara"))
+    return EXIT_FAILURE;
+  if (router.isLearning())
+  {
+    std::cerr << "Learn deveria ter saído após a nota\n";
+    return EXIT_FAILURE;
+  }
+  if (! expectNone(router, juce::MidiMessage::noteOff(1, 72), "Learn NoteOff"))
+    return EXIT_FAILURE;
+  if (! expectCommand(router, juce::MidiMessage::noteOn(1, 72, (juce::uint8) 90), Command::Panic, "Learn Panic"))
     return EXIT_FAILURE;
 
   std::cout << "midi_router_ok\n";

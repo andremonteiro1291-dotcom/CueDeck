@@ -41,11 +41,17 @@ public:
   /** Ligações por defeito CueDeck (testáveis sem device). Sem nota de fábrica para a standby. */
   void applyDefaultBindings();
 
+  /** Próxima Note On / CC com valor > 0 liga-se a este comando e sai do Learn. */
+  void beginLearn(Command command);
+  void cancelLearn() noexcept;
+  bool isLearning() const noexcept { return learnArmed; }
+  std::optional<Command> learnTarget() const noexcept;
+
   /** Comando da pressão. Soltar e velocidade 0 devolvem vazio. */
-  std::optional<Command> processIncomingMessage(const juce::MidiMessage& message) const;
+  std::optional<Command> processIncomingMessage(const juce::MidiMessage& message);
 
   /** Igual a processIncomingMessage, e indica se a pressão arma a standby. */
-  MidiRoute routeMessage(const juce::MidiMessage& message) const;
+  MidiRoute routeMessage(const juce::MidiMessage& message);
 
 private:
   struct Key
@@ -73,6 +79,8 @@ private:
 
   std::unordered_map<Key, Command, KeyHash> bindings;
   std::unordered_set<Key, KeyHash> armNotes;
-  mutable std::unordered_set<int> heldNotes;
+  std::unordered_set<int> heldNotes;
+  bool learnArmed = false;
+  Command learnCommand = Command::Go;
 };
 }

@@ -23,6 +23,8 @@ public:
   std::function<void()> onStartMasterRecording;
   std::function<void()> onStopMasterRecording;
   std::function<void()> onCancelMasterRecording;
+  std::function<void()> onMidiLearnGo;
+  std::function<void()> onMidiLearnCancel;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
   void setMidiInputDevices(const juce::StringArray& names,
@@ -31,6 +33,7 @@ public:
   void setSyncLocked(bool locked);
   void setSecondaryDeviceStatus(const juce::String& status);
   void setMidiInputStatus(const juce::String& status);
+  void setMidiLearnStatus(const juce::String& status, bool learning);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -71,6 +74,9 @@ private:
   juce::StringArray midiInputIds;
   juce::StringArray midiInputNames;
   juce::Label midiInputStatusLabel;
+  juce::TextButton midiLearnGoButton { cuedeck::u8s(u8"Aprender GO") };
+  juce::TextButton midiLearnCancelButton { cuedeck::u8s(u8"Cancelar Learn") };
+  juce::Label midiLearnStatusLabel;
   juce::TextButton preflightToggle;
   juce::Label preflightBody;
   juce::StringArray preflightLines;

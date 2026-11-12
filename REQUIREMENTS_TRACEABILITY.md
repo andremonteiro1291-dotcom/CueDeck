@@ -18,7 +18,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Gravação de masters | `MasterRecorder` | UI Definições; não inclui preview/click | feito |
 | MIDI Note On → GO/Stop/Panic/Pause | `MidiCommandRouter`, `AppSession` | `midi_router` | feito |
 | Escolha de porta MIDI sem fallback | `AppSession`, `ProjectStore.midiInput*` | `project_roundtrip` (persistência); preflight | feito |
-| MIDI Learn / feedback / Clock / MSC | — | — | pendente |
+| MIDI Learn / feedback / Clock / MSC | `MidiCommandRouter.beginLearn` + Definições | `midi_router` (Learn GO) | parcial (só GO; sem persistência/feedback/Clock) |
+| Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | — | — | pendente |
 | VST3 probe honesto | `PluginHostController` | `vst3_probe_honest` | parcial (em processo; isolamento OOP pendente) |

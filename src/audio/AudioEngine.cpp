@@ -35,15 +35,22 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
   juce::String error = deviceManager.initialiseWithDefaultDevices(0, 2);
   if (error.isNotEmpty())
   {
+    primaryDeviceOpen.store(false, std::memory_order_release);
     status = "falha device: " + error;
     return;
   }
 
   deviceManager.addAudioCallback(this);
   if (auto* d = deviceManager.getCurrentAudioDevice())
+  {
+    primaryDeviceOpen.store(true, std::memory_order_release);
     status = d->getName() + " OK";
+  }
   else
-    status = "WASAPI/default OK";
+  {
+    primaryDeviceOpen.store(false, std::memory_order_release);
+    status = cuedeck::u8s(u8"PA em silêncio: nenhum dispositivo aberto. Sem fallback.");
+  }
 }
 
 void AudioEngine::shutdown()
@@ -59,6 +66,7 @@ void AudioEngine::shutdown()
   stopMasterRecording();
   stopAllImmediate();
   deviceManager.closeAudioDevice();
+  primaryDeviceOpen.store(false, std::memory_order_release);
   status = "parado";
 }
 
@@ -263,6 +271,12 @@ bool AudioEngine::playFile(const juce::File& file,
     return false;
   }
 
+  if (! primaryDeviceOpen.load(std::memory_order_acquire))
+  {
+    error = cuedeck::u8s(u8"PA sem dispositivo aberto. Sem fallback. Reabra em Configurações.");
+    return false;
+  }
+
   std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
   if (reader == nullptr)
   {
@@ -342,6 +356,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
         deviceManager.closeAudioDevice();
       error = cuedeck::u8s(u8"Dispositivo de áudio «") + preferredDeviceName
               + cuedeck::u8s(u8"» não encontrado. Saída em silêncio.");
+      primaryDeviceOpen.store(false, std::memory_order_release);
       status = cuedeck::u8s(u8"dispositivo em silêncio");
       return false;
     }
@@ -362,6 +377,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   if (juceError.isNotEmpty())
   {
     error = cuedeck::u8s(u8"Falha ao configurar o dispositivo de áudio: ") + juceError;
+    primaryDeviceOpen.store(false, std::memory_order_release);
     status = cuedeck::u8s(u8"falha device");
     return false;
   }
@@ -371,6 +387,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
     if (preferredDeviceName.isNotEmpty() && d->getName() != preferredDeviceName)
     {
       deviceManager.closeAudioDevice();
+      primaryDeviceOpen.store(false, std::memory_order_release);
       error = cuedeck::u8s(u8"O dispositivo aberto não é «") + preferredDeviceName
               + cuedeck::u8s(u8"». Saída em silêncio.");
       status = cuedeck::u8s(u8"dispositivo em silêncio");
@@ -379,12 +396,14 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
 
     currentSampleRate = (int) d->getCurrentSampleRate();
     currentBlockSize = d->getCurrentBufferSizeSamples();
+    primaryDeviceOpen.store(true, std::memory_order_release);
     status = d->getName() + " OK";
   }
   else
   {
     currentSampleRate = sampleRate;
     currentBlockSize = bufferSize;
+    primaryDeviceOpen.store(false, std::memory_order_release);
     status = preferredDeviceName.isNotEmpty()
                ? cuedeck::u8s(u8"dispositivo em silêncio")
                : cuedeck::u8s(u8"dispositivo OK");
@@ -952,19 +971,29 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
   currentSampleRate = (int) device->getCurrentSampleRate();
   currentBlockSize = device->getCurrentBufferSizeSamples();
-  const juce::ScopedLock sl(lock);
-  for (auto& v : voices)
-    v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
+  primaryDeviceOpen.store(true, std::memory_order_release);
+  {
+    const juce::ScopedLock sl(lock);
+    for (auto& v : voices)
+      v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
+  }
+  status = device->getName() + " OK";
 }
 
 void AudioEngine::audioDeviceStopped()
 {
   // Relógio do PA perdido: as vozes largam os recursos deste dispositivo.
-  // A paragem da saída secundária não passa por aqui.
-  const juce::ScopedLock sl(lock);
-  for (auto& v : voices)
-    freeVoice(v);
-  activeWaits.clear();
+  // Não se escolhe outro dispositivo. A saída secundária não passa por aqui.
+  primaryDeviceOpen.store(false, std::memory_order_release);
+  if (masterRecorder.isRecording())
+    stopMasterRecording();
+  {
+    const juce::ScopedLock sl(lock);
+    for (auto& v : voices)
+      freeVoice(v);
+    activeWaits.clear();
+  }
+  status = cuedeck::u8s(u8"PA parado: dispositivo perdido. Sem fallback. Reabra em Configurações.");
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,

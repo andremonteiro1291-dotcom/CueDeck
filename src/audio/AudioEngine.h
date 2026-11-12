@@ -154,6 +154,8 @@ public:
   int activeVoiceCount() const;
   int maxVoices() const noexcept { return kMaxVoices; }
   juce::String deviceStatus() const;
+  /** Falso se o callback do PA parou ou a abertura falhou. Sem auto-fallback. */
+  bool isPrimaryDeviceOpen() const noexcept { return primaryDeviceOpen.load(); }
   bool isPanicked() const noexcept { return panicked.load(); }
   int sampleRate() const noexcept { return currentSampleRate; }
   int bufferSize() const noexcept { return currentBlockSize; }
@@ -269,6 +271,7 @@ private:
   std::vector<juce::String> pendingNaturalEnds;
   std::vector<WaitArm> activeWaits;
   std::atomic<bool> panicked { false };
+  std::atomic<bool> primaryDeviceOpen { false };
   int currentSampleRate = 48000;
   int currentBlockSize = 256;
   juce::String status { "inicializando" };

@@ -372,6 +372,16 @@ void MainComponent::wireCallbacks()
     session.cancelMasterRecording();
     refreshAll();
   };
+  settingsView.onMidiLearnGo = [this]
+  {
+    session.midi().beginLearn(cuedeck::control::Command::Go);
+    refreshAll();
+  };
+  settingsView.onMidiLearnCancel = [this]
+  {
+    session.midi().cancelLearn();
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
@@ -628,6 +638,10 @@ void MainComponent::refreshAll()
     settingsView.setSecondaryDeviceStatus(secondary);
   }
   settingsView.setMidiInputStatus(session.midiInputStatus());
+  if (session.midi().isLearning())
+    settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: prima uma nota ou CC para o GO."), true);
+  else
+    settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: inactivo."), false);
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
     const auto preflight = session.runPreflight();
