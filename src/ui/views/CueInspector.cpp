@@ -230,10 +230,14 @@ CueInspector::MemberRow::MemberRow()
   };
   styleMove(upButton, juce::CharPointer_UTF8("\xe2\x96\xb2"));   // ▲
   styleMove(downButton, juce::CharPointer_UTF8("\xe2\x96\xbc")); // ▼
+  upButton.setTooltip(cuedeck::u8s(u8"Subir na ordem do grupo (bloqueado em Espetáculo)"));
+  downButton.setTooltip(cuedeck::u8s(u8"Descer na ordem do grupo (bloqueado em Espetáculo)"));
   addAndMakeVisible(upButton);
   addAndMakeVisible(downButton);
 
   removeButton.setButtonText(cuedeck::u8s(u8"Remover"));
+  removeButton.setTooltip(cuedeck::u8s(
+      u8"Remover do grupo — a cue permanece na lista (atalho candidato: Ctrl+Shift+X)"));
   removeButton.setWantsKeyboardFocus(false);
   removeButton.setMouseClickGrabsKeyboardFocus(false);
   removeButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
