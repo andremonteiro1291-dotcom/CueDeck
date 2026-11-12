@@ -856,6 +856,7 @@ CueInspector::CueInspector()
   endHintLabel.setColour(juce::Label::textColourId, textSecondary);
   endHintLabel.setFont(juce::FontOptions(11.0f));
   endHintLabel.setJustificationType(juce::Justification::centredLeft);
+  endHintLabel.setTooltip(cuedeck::u8s(u8"End = 0 significa reproduzir até ao fim do ficheiro"));
   addAndMakeVisible(endHintLabel);
 
   auto styleNameLikeEditor = [&](juce::TextEditor& editor)
