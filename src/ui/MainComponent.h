@@ -78,6 +78,7 @@ private:
   juce::Label statusBar;
   juce::Label masterLabel;
   juce::Slider masterSlider;
+  juce::TooltipWindow tooltipWindow { this, 700 };
 
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
