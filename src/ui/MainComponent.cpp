@@ -1303,6 +1303,28 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     return true;
   }
+  // Ctrl+1…6: vistas (Cues → Pads → Timeline → Mixer → Routing → Configurações).
+  if (key.getModifiers().isCommandDown() && ! key.getModifiers().isShiftDown())
+  {
+    const auto ch = key.getTextCharacter();
+    cuedeck::app::AppView view = session.currentView();
+    bool switchView = true;
+    switch (ch)
+    {
+      case '1': view = cuedeck::app::AppView::Cues; break;
+      case '2': view = cuedeck::app::AppView::Pads; break;
+      case '3': view = cuedeck::app::AppView::Timeline; break;
+      case '4': view = cuedeck::app::AppView::Mixer; break;
+      case '5': view = cuedeck::app::AppView::Routing; break;
+      case '6': view = cuedeck::app::AppView::Settings; break;
+      default: switchView = false; break;
+    }
+    if (switchView)
+    {
+      showView(view);
+      return true;
+    }
+  }
   if (juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 's'
       && session.currentView() == cuedeck::app::AppView::Timeline
       && ! key.getModifiers().isAnyModifierKeyDown())

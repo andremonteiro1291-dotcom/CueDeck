@@ -30,6 +30,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
 - O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: atalhos de GO conforme a pesquisa de teclado; MIDI Note On 36=GO (mapa de fábrica).
+- **Vistas**: Ctrl+1 Cues · Ctrl+2 Pads · Ctrl+3 Timeline · Ctrl+4 Mixer · Ctrl+5 Routing · Ctrl+6 Configurações.
 - **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto. Enter com número exacto (ex. `01`) selecciona e arma a standby.
 - **Ir à standby**: Ctrl+J (ou Ctrl+Home) na lista; se o filtro a esconder, limpa o filtro.
 - **Entrar em Espetáculo**: corre preflight e mostra o resumo na barra de estado (bloqueios/avisos). Autosave desligado.
