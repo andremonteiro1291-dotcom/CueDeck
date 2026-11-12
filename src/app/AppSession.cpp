@@ -580,6 +580,7 @@ bool AppSession::resetToDemoProject(juce::String& error)
   project.editor = editDocument;
   projectStore.setProject(project);
   projectStore.markDirty();
+  padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
   demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
                   .getChildFile("cuedeck_demo_project.json");
   applyLoadedProjectState();
