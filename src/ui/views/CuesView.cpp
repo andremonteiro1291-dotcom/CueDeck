@@ -84,6 +84,28 @@ CuesView::CuesView()
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
 
+  filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Filtrar nº / nome / tipo (Ctrl+F)"), textSecondary);
+  filterEditor.setColour(juce::TextEditor::backgroundColourId, panel);
+  filterEditor.setColour(juce::TextEditor::outlineColourId, border);
+  filterEditor.setColour(juce::TextEditor::textColourId, text);
+  filterEditor.setColour(juce::TextEditor::focusedOutlineColourId, blue);
+  filterEditor.setFont(juce::FontOptions(13.0f));
+  filterEditor.onTextChange = [this]
+  {
+    rebuildVisibleRows();
+    list.updateContent();
+    suppressCallback = true;
+    const int row = rowForCueIndex(selectedIndex);
+    if (row >= 0)
+      list.selectRow(row, false, false);
+    else
+      list.deselectAllRows();
+    suppressCallback = false;
+    list.repaint();
+  };
+  filterEditor.addKeyListener(this);
+  addAndMakeVisible(filterEditor);
+
   list.setColour(juce::ListBox::backgroundColourId, panel);
   list.setColour(juce::ListBox::outlineColourId, border);
   list.setRowHeight(48);
@@ -94,6 +116,7 @@ CuesView::CuesView()
 
 CuesView::~CuesView()
 {
+  filterEditor.removeKeyListener(this);
   list.removeKeyListener(this);
 }
 
@@ -103,6 +126,9 @@ void CuesView::paint(juce::Graphics& g)
 
   auto headerArea = getLocalBounds().reduced(12, 8);
   headerArea.removeFromTop(28);
+  headerArea.removeFromTop(4);
+  headerArea.removeFromTop(26); // filtro
+  headerArea.removeFromTop(4);
   auto colHeader = headerArea.removeFromTop(22);
   paintHeader(g, colHeader);
 }
@@ -112,9 +138,44 @@ void CuesView::resized()
   auto area = getLocalBounds().reduced(12, 8);
   titleLabel.setBounds(area.removeFromTop(26));
   area.removeFromTop(4);
+  filterEditor.setBounds(area.removeFromTop(26));
+  area.removeFromTop(4);
   area.removeFromTop(22); // espaço do cabeçalho de colunas (pintado)
   area.removeFromTop(4);
   list.setBounds(area);
+}
+
+void CuesView::rebuildVisibleRows()
+{
+  visibleRows.clear();
+  const auto q = filterEditor.getText().trim();
+  for (int i = 0; i < (int) cues.size(); ++i)
+  {
+    if (q.isEmpty())
+    {
+      visibleRows.push_back(i);
+      continue;
+    }
+    const auto& cue = cues[(size_t) i];
+    const auto hay = (cue.number + " " + cue.name + " " + typeLabelFor(cue) + " " + cue.type).toLowerCase();
+    if (hay.contains(q.toLowerCase()))
+      visibleRows.push_back(i);
+  }
+}
+
+int CuesView::cueIndexForRow(int visibleRow) const
+{
+  if (! juce::isPositiveAndBelow(visibleRow, (int) visibleRows.size()))
+    return -1;
+  return visibleRows[(size_t) visibleRow];
+}
+
+int CuesView::rowForCueIndex(int cueIndex) const
+{
+  for (int i = 0; i < (int) visibleRows.size(); ++i)
+    if (visibleRows[(size_t) i] == cueIndex)
+      return i;
+  return -1;
 }
 
 void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& nextCues,
@@ -124,12 +185,14 @@ void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& n
   cues = nextCues;
   voices = nextVoices;
   selectedIndex = nextSelected;
+  rebuildVisibleRows();
 
   list.updateContent();
 
   suppressCallback = true;
-  if (juce::isPositiveAndBelow(selectedIndex, (int) cues.size()))
-    list.selectRow(selectedIndex, false, false);
+  const int row = rowForCueIndex(selectedIndex);
+  if (row >= 0)
+    list.selectRow(row, false, false);
   else
     list.deselectAllRows();
   suppressCallback = false;
@@ -148,7 +211,7 @@ void CuesView::setStandbyIndex(int index)
 
 int CuesView::getNumRows()
 {
-  return (int) cues.size();
+  return (int) visibleRows.size();
 }
 
 CuesView::ColumnLayout CuesView::layoutColumns(int width) const
@@ -213,14 +276,15 @@ void CuesView::paintListBoxItem(int rowNumber,
                                 int height,
                                 bool /*rowIsSelected*/)
 {
-  if (! juce::isPositiveAndBelow(rowNumber, (int) cues.size()))
+  const int cueIndex = cueIndexForRow(rowNumber);
+  if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
     return;
 
-  const auto& cue = cues[(size_t) rowNumber];
+  const auto& cue = cues[(size_t) cueIndex];
   const auto* voice = findVoiceForCue(cue.name);
   const bool playing = voice != nullptr && voice->playing;
-  const bool selected = rowNumber == selectedIndex;
-  const bool standby = rowNumber == standbyIndex;
+  const bool selected = cueIndex == selectedIndex;
+  const bool standby = cueIndex == standbyIndex;
 
   auto bounds = juce::Rectangle<float>(0.0f, 1.0f, (float) width, (float) height - 2.0f);
   const auto warning = fileWarningFor(cue);
@@ -418,15 +482,30 @@ void CuesView::selectedRowsChanged(int lastRowSelected)
 {
   if (suppressCallback || lastRowSelected < 0)
     return;
-  if (selectedIndex == lastRowSelected)
+  const int cueIndex = cueIndexForRow(lastRowSelected);
+  if (cueIndex < 0 || selectedIndex == cueIndex)
     return;
-  selectedIndex = lastRowSelected;
+  selectedIndex = cueIndex;
   if (onCueSelected)
-    onCueSelected(lastRowSelected);
+    onCueSelected(cueIndex);
 }
 
 bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
 {
+  if (key == juce::KeyPress('f', juce::ModifierKeys::ctrlModifier, 0))
+  {
+    filterEditor.grabKeyboardFocus();
+    filterEditor.selectAll();
+    return true;
+  }
+  if (key == juce::KeyPress::escapeKey && filterEditor.hasKeyboardFocus(true)
+      && filterEditor.getText().isNotEmpty())
+  {
+    filterEditor.clear();
+    filterEditor.onTextChange();
+    list.grabKeyboardFocus();
+    return true;
+  }
   if (selectedIndex < 0 || selectedIndex >= (int) cues.size())
     return false;
   if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && onDeleteCue)
@@ -652,15 +731,15 @@ const cuedeck::audio::VoiceSnapshot* CuesView::findVoiceForCue(const juce::Strin
   return nullptr;
 }
 
-void CuesView::armStandbyFromNumber(int row)
+void CuesView::armStandbyFromNumber(int cueIndex)
 {
-  if (! juce::isPositiveAndBelow(row, (int) cues.size()))
+  if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
     return;
 
-  standbyIndex = row;
+  standbyIndex = cueIndex;
   list.repaint();
   if (onArmStandby)
-    onArmStandby(row);
+    onArmStandby(cueIndex);
 }
 
 CuesView::NumberArmTarget::NumberArmTarget(CuesView& ownerIn)
@@ -691,12 +770,12 @@ void CuesView::NumberArmTarget::mouseUp(const juce::MouseEvent& event)
 {
   if (! event.mouseWasClicked() || event.mods.isPopupMenu())
     return;
-  owner.armStandbyFromNumber(row);
+  owner.armStandbyFromNumber(owner.cueIndexForRow(row));
 }
 
 juce::Component* CuesView::refreshComponentForRow(int rowNumber, bool, juce::Component* existing)
 {
-  if (! juce::isPositiveAndBelow(rowNumber, (int) cues.size()))
+  if (! juce::isPositiveAndBelow(cueIndexForRow(rowNumber), (int) cues.size()))
   {
     delete existing;
     return nullptr;

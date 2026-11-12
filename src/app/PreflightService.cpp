@@ -224,6 +224,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   int missingMedia = 0;
+  int emptyMedia = 0;
   int unsafePaths = 0;
   for (const auto& cue : project.cues)
   {
@@ -231,7 +232,10 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase("Áudio"))
       continue;
     if (cue.mediaPath.isEmpty())
+    {
+      ++emptyMedia;
       continue;
+    }
 
     if (! juce::File::isAbsolutePath(cue.mediaPath)
         && ! cuedeck::media::isSafeRelativeMediaPath(cue.mediaPath))
@@ -243,6 +247,13 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     const auto file = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
     if (! file.existsAsFile())
       ++missingMedia;
+  }
+
+  if (emptyMedia > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "media.empty-path",
+            cuedeck::u8s(u8"Há ") + juce::String(emptyMedia)
+              + cuedeck::u8s(u8" cue(s) de áudio sem mediaPath. O GO dessa cue não toca."));
   }
 
   if (unsafePaths > 0)

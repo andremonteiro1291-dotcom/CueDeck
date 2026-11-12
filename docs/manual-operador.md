@@ -30,6 +30,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
 - O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: atalhos de GO conforme a pesquisa de teclado; MIDI Note On 36=GO (mapa de fábrica).
+- **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto.
 - **OSC** ainda **não** está implementado (aviso nas Definições).
 
 ## MIDI

@@ -102,7 +102,10 @@ private:
     int row = -1;
   };
 
-  void armStandbyFromNumber(int row);
+  void armStandbyFromNumber(int cueIndex);
+  void rebuildVisibleRows();
+  int cueIndexForRow(int visibleRow) const;
+  int rowForCueIndex(int cueIndex) const;
 
   struct ColumnLayout
   {
@@ -129,9 +132,11 @@ private:
   const cuedeck::audio::VoiceSnapshot* findVoiceForCue(const juce::String& cueName) const;
 
   juce::Label titleLabel;
+  juce::TextEditor filterEditor;
   juce::ListBox list { "CuesView", this };
 
   std::vector<cuedeck::persistence::CueDefinition> cues;
+  std::vector<int> visibleRows;
   std::vector<cuedeck::audio::VoiceSnapshot> voices;
   int selectedIndex = -1;
   int standbyIndex = -1;
