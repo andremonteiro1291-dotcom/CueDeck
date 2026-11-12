@@ -138,6 +138,8 @@ SettingsView::SettingsView()
   addAndMakeVisible(exportDiagButton);
   exportCueSheetButton.setColour(juce::TextButton::buttonColourId, surface);
   exportCueSheetButton.setColour(juce::TextButton::textColourOffId, text);
+  exportCueSheetButton.setTooltip(
+      cuedeck::u8s(u8"TSV da lista de cues (+ clipboard) — não substitui Guardar o projecto .json"));
   exportCueSheetButton.onClick = [this]
   {
     if (onExportCueSheet)
@@ -511,7 +513,8 @@ SettingsView::SettingsView()
   lockStatusLabel.setFont(segoe(12.0f, juce::Font::bold));
   lockStatusLabel.setJustificationType(juce::Justification::centred);
   addAndMakeVisible(lockStatusLabel);
-  setSyncLocked(true);
+  // Não inventar LOCK no arranque — alinhado ao TimecodeClock (Unlocked).
+  setSyncLocked(false);
 
   clockLossCaption.setText(cuedeck::u8s(u8"Perda do relógio"), juce::dontSendNotification);
   clockLossCaption.setFont(segoe(11.0f));
@@ -941,9 +944,12 @@ void SettingsView::setSyncLocked(bool locked)
   using namespace tokens;
   syncLocked = locked;
   lockStatusLabel.setText(locked
-                            ? cuedeck::u8s(u8"Bloqueado (fonte externa)")
-                            : cuedeck::u8s(u8"Desbloqueado (TC interno)"),
+                            ? cuedeck::u8s(u8"LOCK (frame LTC fixture — sem HW)")
+                            : cuedeck::u8s(u8"sem lock HW (TC interno)"),
                           juce::dontSendNotification);
+  lockStatusLabel.setTooltip(locked
+                               ? cuedeck::u8s(u8"LOCK = frame LTC aplicado (fixture/software). Não certifica LTC/MTC físico.")
+                               : cuedeck::u8s(u8"TC interno; o tick não inventa LOCK. Sem certificação de hardware."));
   lockStatusLabel.setColour(juce::Label::textColourId, locked ? playing : warning);
   lockStatusLabel.setColour(juce::Label::backgroundColourId,
                             locked ? playing.withAlpha(0.18f) : warning.withAlpha(0.18f));

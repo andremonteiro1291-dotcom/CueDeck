@@ -98,7 +98,8 @@ private:
   };
 
   Section section { Section::Audio };
-  bool syncLocked { true };
+  /** Arranca desbloqueado: LOCK só após setFromLtcFrame (fixture), como o TimecodeClock. */
+  bool syncLocked { false };
   /** Espetáculo: edição estrutural (dispositivos, Learn, Aplicar, …). */
   bool structureLocked { false };
   juce::StringArray devices;
