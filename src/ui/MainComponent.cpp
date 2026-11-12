@@ -1055,7 +1055,8 @@ void MainComponent::refreshAll()
 
   if (const auto* next = session.cues().standbyCue())
   {
-    transportBar.setNextCueText(next->name + " (" + next->number + ")");
+    // Nº primeiro — leitura rápida no GO (show).
+    transportBar.setNextCueText(next->number + cuedeck::u8s(u8" — ") + next->name);
     double left = next->durationSec;
     for (const auto& voice : voices)
     {

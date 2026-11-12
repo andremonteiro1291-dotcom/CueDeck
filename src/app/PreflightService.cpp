@@ -442,16 +442,27 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   int oscSend = 0;
+  int stemsGroups = 0;
   for (const auto& cue : project.cues)
   {
-    if (cue.type.trim().equalsIgnoreCase("OscSend"))
+    const auto type = cue.type.trim();
+    if (type.equalsIgnoreCase("OscSend"))
       ++oscSend;
+    if (type.equalsIgnoreCase("Group")
+        && cue.mediaPath.trim().equalsIgnoreCase("Stems"))
+      ++stemsGroups;
   }
   if (oscSend > 0)
   {
     addItem(items, PreflightSeverity::Warn, "osc.not-implemented",
             cuedeck::u8s(u8"Há ") + juce::String(oscSend)
               + cuedeck::u8s(u8" cue(s) OscSend. OSC não está implementado — o GO avança sem enviar."));
+  }
+  if (stemsGroups > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "stems.no-cursor",
+            cuedeck::u8s(u8"Há ") + juce::String(stemsGroups)
+              + cuedeck::u8s(u8" Group em modo Stems. Sem cursor único no motor — o GO não toca."));
   }
 
 #if JUCE_WINDOWS
