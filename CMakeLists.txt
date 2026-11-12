@@ -590,6 +590,14 @@ if(CUEDECK_BUILD_TESTS)
   target_link_libraries(cuedeck_timecode_cue_test PRIVATE juce::juce_core)
   add_test(NAME timecode_cue COMMAND cuedeck_timecode_cue_test)
 
+  add_executable(cuedeck_timecode_clock_test
+    tests/unit/timecode_clock_test.cpp
+    src/control/TimecodeClock.cpp
+    src/sync/LtcRoundTrip.cpp
+  )
+  target_include_directories(cuedeck_timecode_clock_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME timecode_clock COMMAND cuedeck_timecode_clock_test)
+
   juce_add_console_app(cuedeck_snapshot_test PRODUCT_NAME "cuedeck_snapshot_test")
   target_sources(cuedeck_snapshot_test PRIVATE
     tests/unit/snapshot_recall_test.cpp

@@ -25,6 +25,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Notas por cue | `CueDefinition.notes` + inspector + filtro + TSV | `project_roundtrip` | feito |
 | ClipRegion helpers | `ClipRegion` | `clip_region` | feito |
 | EditDocument split / roundtrip | `EditDocument` | `edit_document` | feito |
+| TimecodeClock interno + lock | `TimecodeClock` | `timecode_clock` | feito (LOCK só via LTC fixture; sem HW) |
 | Mapa MIDI TSV | `AppSession::exportMidiMap` | UI / clipboard | feito (ordenado; cabeçalho IN/OUT) |
 | Transporte teclado Stop | `MainComponent` Ctrl+. | UI + tooltips | feito |
 | Path traversal media | `PathSafety` + import/resolve | `path_safety` | feito |
