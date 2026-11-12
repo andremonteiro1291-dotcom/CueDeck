@@ -1,4 +1,4 @@
-#include "ui/views/SettingsView.h"
+﻿#include "ui/views/SettingsView.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -274,6 +274,7 @@ SettingsView::SettingsView()
   oscStatusLabel.setColour(juce::Label::textColourId, warning);
   oscStatusLabel.setJustificationType(juce::Justification::centredLeft);
   oscStatusLabel.setMinimumHorizontalScale(0.6f);
+  oscStatusLabel.setTooltip(cuedeck::u8s(u8"Stub — sem servidor de porto; cues OscSend avançam sem rede."));
   oscStatusLabel.setText(cuedeck::u8s(u8"OSC: não implementado neste marco (ver docs/research/praticas-osc.md)."),
                          juce::dontSendNotification);
   addAndMakeVisible(oscStatusLabel);

@@ -915,6 +915,9 @@ CueInspector::CueInspector()
   configureSeconds(startEditor);
   configureSeconds(endEditor);
   configureSeconds(durationEditor);
+  startEditor.setTooltip(cuedeck::u8s(u8"Início da região no ficheiro (s)"));
+  endEditor.setTooltip(cuedeck::u8s(u8"Fim da região no ficheiro (s)"));
+  durationEditor.setTooltip(cuedeck::u8s(u8"Duração Wait/Fade (s) — só tipos que a usam"));
   durationEditor.onCommit = [this]
   {
     normaliseSecondsEditor(durationEditor);
