@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (em push) — filtro cues Ctrl+F · MMC LOCATE · preflight clocks/media vazia · folha de cues.
+**HEAD:** `ab3c325` — filtro cues Ctrl+F · MMC LOCATE · preflight clocks/media vazia · folha de cues.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
