@@ -103,6 +103,37 @@ CuesView::CuesView()
     suppressCallback = false;
     list.repaint();
   };
+  filterEditor.onReturnKey = [this]
+  {
+    // Enter com número exacto: selecciona e arma standby (gesto de ensaio rápido).
+    const auto want = filterEditor.getText().trim();
+    if (want.isEmpty())
+      return;
+    for (int i = 0; i < (int) cues.size(); ++i)
+    {
+      if (! cues[(size_t) i].number.trim().equalsIgnoreCase(want))
+        continue;
+      if (rowForCueIndex(i) < 0)
+      {
+        filterEditor.clear();
+        rebuildVisibleRows();
+        list.updateContent();
+      }
+      const int row = rowForCueIndex(i);
+      if (row < 0)
+        return;
+      suppressCallback = true;
+      list.selectRow(row, true, true);
+      suppressCallback = false;
+      selectedIndex = i;
+      if (onCueSelected)
+        onCueSelected(i);
+      armStandbyFromNumber(i);
+      list.scrollToEnsureRowIsOnscreen(row);
+      list.grabKeyboardFocus();
+      return;
+    }
+  };
   filterEditor.addKeyListener(this);
   addAndMakeVisible(filterEditor);
 
