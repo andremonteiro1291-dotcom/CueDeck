@@ -141,12 +141,18 @@ juce::String SideNav::getTooltip()
     return {};
   switch (items[(size_t) hoveredIndex].view)
   {
-    case AppView::Cues: return cuedeck::u8s(u8"Cues — Ctrl+1");
-    case AppView::Pads: return cuedeck::u8s(u8"Pads — Ctrl+2");
-    case AppView::Timeline: return "Timeline — Ctrl+3";
-    case AppView::Mixer: return "Mixer — Ctrl+4";
-    case AppView::Routing: return "Routing — Ctrl+5";
-    case AppView::Settings: return cuedeck::u8s(u8"Configurações — Ctrl+6");
+    case AppView::Cues:
+      return cuedeck::u8s(u8"Cues — lista de operação e standby (Ctrl+1)");
+    case AppView::Pads:
+      return cuedeck::u8s(u8"Pads — disparo tátil por páginas (Ctrl+2)");
+    case AppView::Timeline:
+      return cuedeck::u8s(u8"Timeline — edição de clips; neste marco só Dividir (Ctrl+3)");
+    case AppView::Mixer:
+      return cuedeck::u8s(u8"Mixer — ganhos/mute/solo dos buses no PA (Ctrl+4)");
+    case AppView::Routing:
+      return cuedeck::u8s(u8"Routing — masters → dispositivos; sem fallback silencioso (Ctrl+5)");
+    case AppView::Settings:
+      return cuedeck::u8s(u8"Configurações — dispositivos, sync e exportações (Ctrl+6)");
   }
   return {};
 }
