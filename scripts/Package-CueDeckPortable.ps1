@@ -56,4 +56,6 @@ CueDeck — pacote portátil (desenvolvimento)
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8
 
+& "$PSScriptRoot\Write-PortableMediaReport.ps1" -PortableDir $OutDir
+
 Write-Host "Pacote portátil em: $OutDir"
