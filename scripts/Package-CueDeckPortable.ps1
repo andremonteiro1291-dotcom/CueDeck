@@ -53,6 +53,8 @@ CueDeck — pacote portátil (desenvolvimento)
 - Não escolhe um dispositivo por omissão em silêncio.
 - Corra CueDeck.exe e use Configurações + Preflight antes do ensaio.
 - ASIO só existe se o driver da placa já estiver instalado no Windows.
+- Ver media-report.md e source-manifest.md neste folder.
+- OSC e Stream Deck/Companion ainda não estão implementados.
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8
 

@@ -43,6 +43,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
 | OSC de controlo | UI aviso + `praticas-osc.md` | sem servidor | pendente (stub honesto; não implementado) |
 | Fade Stop All configurável | `Project.stopAllFadeSec` | `project_roundtrip` + Definições | feito |
+| Reabertura após falha parada | `SessionLock` | aviso status; sem autoplay | feito |
+| Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
 
 ## Próxima fatia exacta
 
