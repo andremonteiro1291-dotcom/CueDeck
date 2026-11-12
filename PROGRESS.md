@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (push) — número de cue editável; preflight duplicate-number; MSC Q_list; reordenar membros.
+**HEAD:** `0e36f47` — número de cue editável; preflight duplicate-number; MSC Q_list; reordenar membros.
 
 Build Release + **31/31** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
