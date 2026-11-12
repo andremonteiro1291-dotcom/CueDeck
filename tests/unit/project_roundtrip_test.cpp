@@ -78,6 +78,35 @@ int main()
     return 1;
   }
 
+  // Segundo save: deve criar .bak1 com o conteúdo anterior.
+  const auto nameBeforeSecondSave = store.getProject().name;
+  store.getProjectMutable().name = "Depois do backup";
+  store.markDirty();
+  if (! store.saveToFile(temp, error))
+  {
+    std::cerr << "segundo save falhou: " << error << "\n";
+    return 1;
+  }
+  const auto bak1 = temp.getSiblingFile(temp.getFileName() + ".bak1");
+  if (! bak1.existsAsFile())
+  {
+    std::cerr << "backup .bak1 em falta após segundo save\n";
+    return 1;
+  }
+
+  cuedeck::persistence::ProjectStore restored;
+  if (! restored.restoreFromLatestBackup(temp, error))
+  {
+    std::cerr << "restoreFromLatestBackup falhou: " << error << "\n";
+    return 1;
+  }
+  if (restored.getProject().name != nameBeforeSecondSave)
+  {
+    std::cerr << "restore não devolveu o .bak1 (nome divergente)\n";
+    return 1;
+  }
+
+  bak1.deleteFile();
   temp.deleteFile();
   std::cout << "project_roundtrip_ok\n";
   return 0;

@@ -810,7 +810,22 @@ void MainComponent::onSave()
 void MainComponent::onLoad()
 {
   juce::String error;
-  session.loadProject(error);
+  if (session.loadProject(error))
+  {
+    refreshAll();
+    return;
+  }
+
+  juce::String backupError;
+  if (session.restoreProjectFromBackup(backupError))
+  {
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+    return;
+  }
+
+  if (error.isNotEmpty())
+    statusBar.setText(error, juce::dontSendNotification);
   refreshAll();
 }
 

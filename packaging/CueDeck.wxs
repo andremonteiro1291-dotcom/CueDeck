@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CueDeck MSI (WiX v3/v4 style Product).
+  Empacota o folder portátil. Não instala drivers ASIO, não regista VST3,
+  não escolhe dispositivos de áudio. Assinatura Authenticode fica fora deste ficheiro.
+  Gerar só quando o WiX estiver no PATH (ver scripts/Build-CueDeckMsi.ps1).
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="CueDeck"
+           Language="2070"
+           Version="0.1.0"
+           Manufacturer="CueDeck"
+           UpgradeCode="A7C3E91B-4D2F-4A8E-9B1C-6E5D4F3A2B10">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Description="CueDeck — pacote de desenvolvimento (sem drivers)"
+             Comments="AGPLv3. Não é certificação de hardware." />
+
+    <MajorUpgrade DowngradeErrorMessage="Já existe uma versão mais recente do CueDeck." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Feature Id="ProductFeature" Title="CueDeck" Level="1">
+      <ComponentGroupRef Id="CueDeckFiles" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="CueDeck">
+          <Directory Id="AssetsFolder" Name="assets">
+            <Directory Id="DemoFolder" Name="demo" />
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="CueDeck" />
+      </Directory>
+    </Directory>
+
+    <ComponentGroup Id="CueDeckFiles">
+      <Component Id="CueDeckExe" Directory="INSTALLFOLDER" Guid="B1C2D3E4-F5A6-4789-8ABC-DEF012345678">
+        <File Id="CueDeckExeFile"
+              Source="$(var.PortableDir)\CueDeck.exe"
+              KeyPath="yes"
+              Checksum="yes" />
+        <Shortcut Id="CueDeckStartMenu"
+                  Directory="ApplicationProgramsFolder"
+                  Name="CueDeck"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Advertise="yes" />
+        <RemoveFolder Id="RemoveAppPrograms" Directory="ApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\CueDeck"
+                       Name="InstallDir"
+                       Type="string"
+                       Value="[INSTALLFOLDER]"
+                       KeyPath="no" />
+      </Component>
+
+      <Component Id="CueDeckLicense" Directory="INSTALLFOLDER" Guid="C2D3E4F5-A6B7-4890-9BCD-EF0123456789">
+        <File Id="LicenseFile" Source="$(var.PortableDir)\LICENSE" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CueDeckLicensesMd" Directory="INSTALLFOLDER" Guid="D3E4F5A6-B7C8-4901-ACDE-F01234567890">
+        <File Id="LicensesMdFile" Source="$(var.PortableDir)\licenses.md" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CueDeckManual" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BCDE-012345678901">
+        <File Id="ManualFile" Source="$(var.PortableDir)\manual-operador.md" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CueDeckLeiaMe" Directory="INSTALLFOLDER" Guid="F5A6B7C8-D9E0-4123-CDEF-123456789012">
+        <File Id="LeiaMeFile" Source="$(var.PortableDir)\LEIA-ME.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Product>
+</Wix>

@@ -159,6 +159,13 @@ bool AppSession::applyMidiInputDevice(const juce::String& deviceId,
                                       const juce::String& deviceName,
                                       juce::String& error)
 {
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram dispositivos MIDI.");
+    statusMessage = error;
+    return false;
+  }
+
   auto& project = projectStore.getProjectMutable();
   project.midiInputDeviceId = deviceId;
   project.midiInputDeviceName = deviceName;
@@ -289,6 +296,13 @@ bool AppSession::applyMidiOutputDevice(const juce::String& deviceId,
                                        const juce::String& deviceName,
                                        juce::String& error)
 {
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram dispositivos MIDI.");
+    statusMessage = error;
+    return false;
+  }
+
   auto& project = projectStore.getProjectMutable();
   project.midiOutputDeviceId = deviceId;
   project.midiOutputDeviceName = deviceName;
@@ -397,6 +411,23 @@ bool AppSession::loadProject(juce::String& error)
   if (! projectStore.loadFromFile(demoProject, error))
     return false;
 
+  applyLoadedProjectState();
+  statusMessage = cuedeck::u8s(u8"Projecto reaberto (sem autoplay).");
+  return true;
+}
+
+bool AppSession::restoreProjectFromBackup(juce::String& error)
+{
+  if (! projectStore.restoreFromLatestBackup(demoProject, error))
+    return false;
+
+  applyLoadedProjectState();
+  statusMessage = cuedeck::u8s(u8"Projecto recuperado do backup rotativo (sem autoplay).");
+  return true;
+}
+
+void AppSession::applyLoadedProjectState()
+{
   audioEngine.stopAllImmediate();
   scheduler.setCues(projectStore.getProject().cues);
   audioEngine.setBuses(projectStore.getProject().buses);
@@ -410,8 +441,6 @@ bool AppSession::loadProject(juce::String& error)
     midiClockTx.setBpm(p.midiClockOutBpm > 0.0 ? p.midiClockOutBpm : 120.0);
     midiClockTx.stop();
   }
-  statusMessage = "Projecto reaberto (sem autoplay).";
-  return true;
 }
 
 bool AppSession::playMediaRelative(const juce::String& relativePath,
@@ -592,6 +621,13 @@ bool AppSession::importAudioForPad(int padNumber, juce::String& error)
 bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
                                     const juce::String& deviceName, juce::String& error)
 {
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram dispositivos nem o buffer.");
+    statusMessage = error;
+    return false;
+  }
+
   if (! audioEngine.applyDeviceSetup(sampleRate, bufferSize, deviceName, error))
   {
     statusMessage = error;

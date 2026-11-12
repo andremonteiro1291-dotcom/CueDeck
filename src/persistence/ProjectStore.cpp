@@ -407,13 +407,77 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
 
 bool ProjectStore::saveToFile(const juce::File& file, juce::String& error)
 {
-  if (! file.replaceWithText(juce::JSON::toString(toVar(), true)))
+  // Escrita atómica: temp no mesmo directório + replace. Backups rotativos .bak1–.bak3.
+  const auto parent = file.getParentDirectory();
+  if (! parent.exists())
   {
-    error = cuedeck::u8s(u8"Não foi possível escrever o ficheiro.");
+    if (! parent.createDirectory())
+    {
+      error = cuedeck::u8s(u8"Não foi possível criar a pasta do projecto.");
+      return false;
+    }
+  }
+
+  const auto text = juce::JSON::toString(toVar(), true);
+  const auto temp = parent.getChildFile(file.getFileName() + ".tmp-write");
+  if (! temp.replaceWithText(text))
+  {
+    error = cuedeck::u8s(u8"Não foi possível escrever o ficheiro temporário.");
     return false;
   }
+
+  if (file.existsAsFile())
+  {
+    const auto bak1 = file.getSiblingFile(file.getFileName() + ".bak1");
+    const auto bak2 = file.getSiblingFile(file.getFileName() + ".bak2");
+    const auto bak3 = file.getSiblingFile(file.getFileName() + ".bak3");
+    bak3.deleteFile();
+    if (bak2.existsAsFile())
+      bak2.moveFileTo(bak3);
+    if (bak1.existsAsFile())
+      bak1.moveFileTo(bak2);
+    if (! file.copyFileTo(bak1))
+    {
+      temp.deleteFile();
+      error = cuedeck::u8s(u8"Não foi possível criar o backup rotativo.");
+      return false;
+    }
+  }
+
+  if (! temp.moveFileTo(file))
+  {
+    // Fallback: se o move falhar (ex. destino aberto), tentar replace directo do temp.
+    if (! file.replaceWithText(temp.loadFileAsString()))
+    {
+      temp.deleteFile();
+      error = cuedeck::u8s(u8"Não foi possível substituir o ficheiro do projecto.");
+      return false;
+    }
+    temp.deleteFile();
+  }
+
   dirty = false;
   return true;
+}
+
+bool ProjectStore::restoreFromLatestBackup(const juce::File& file, juce::String& error)
+{
+  const juce::File candidates[] = {
+    file.getSiblingFile(file.getFileName() + ".bak1"),
+    file.getSiblingFile(file.getFileName() + ".bak2"),
+    file.getSiblingFile(file.getFileName() + ".bak3"),
+  };
+
+  for (const auto& bak : candidates)
+  {
+    if (! bak.existsAsFile())
+      continue;
+    if (loadFromFile(bak, error))
+      return true;
+  }
+
+  error = cuedeck::u8s(u8"Nenhum backup rotativo encontrado junto do projecto.");
+  return false;
 }
 
 bool ProjectStore::loadFromFile(const juce::File& file, juce::String& error)

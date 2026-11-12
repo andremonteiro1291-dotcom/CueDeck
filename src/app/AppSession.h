@@ -79,6 +79,8 @@ public:
 
   bool saveProject(juce::String& error);
   bool loadProject(juce::String& error);
+  /** Reabre a partir de .bak1–.bak3 junto do projecto. Sem autoplay. */
+  bool restoreProjectFromBackup(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
@@ -135,6 +137,7 @@ private:
   void sendGoFeedback(const juce::MidiMessage& trigger, double hostTimeSec);
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
+  void applyLoadedProjectState();
 
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::audio::AudioEngine audioEngine;

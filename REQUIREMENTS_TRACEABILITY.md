@@ -24,14 +24,16 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
 | VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
-| Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + LICENSE + manual | docs/research/praticas-instalador-windows.md | parcial (folder portátil; MSI/assinatura pendente) |
+| Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + `packaging/CueDeck.wxs` | `Build-CueDeckMsi.ps1` (exit 2 sem WiX) | parcial (`.wxs` escrito; MSI só com WiX; assinatura pendente) |
 | Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (rascunho overnight) |
-| Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1` | pendente (modelo; sem medição) |
+| Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1 -RunPoolTest` | pendente (modelo + pool test; sem medição 4 h) |
+| Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
+| Modo Espetáculo bloqueia edição perigosa | `AppSession` (media + devices) | UI + mensagens | parcial (devices/media; apagar cues ainda não) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
 
 ## Próxima fatia exacta
 
-1. ASRC mínimo entre PA e saída secundária (pesquisa adoptada → código com limites de correção).
-2. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
-3. Isolamento VST fora de processo quando o host OOP existir de verdade.
+1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
+2. Isolamento VST fora de processo quando o host OOP existir de verdade.
+3. Autosave + política de perda do relógio principal documentada e testada.

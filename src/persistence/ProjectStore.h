@@ -106,8 +106,11 @@ public:
   void markDirty() noexcept { dirty = true; }
   void clearDirty() noexcept { dirty = false; }
 
+  /** Guarda com escrita temporária + substituição e backups .bak1–.bak3. */
   bool saveToFile(const juce::File& file, juce::String& error);
   bool loadFromFile(const juce::File& file, juce::String& error);
+  /** Carrega o backup mais recente (.bak1, depois .bak2, .bak3). */
+  bool restoreFromLatestBackup(const juce::File& file, juce::String& error);
 
   juce::var toVar() const;
   bool fromVar(const juce::var& root, juce::String& error);

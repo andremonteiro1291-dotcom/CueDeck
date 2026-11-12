@@ -1,12 +1,22 @@
 # Manual do operador — CueDeck (rascunho overnight)
 
-Versão alinhada ao HEAD `d7a9e54`. Este texto não certifica hardware.
+Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 ## Arranque
 
 1. Compile Release ou use o pacote portátil (`scripts/Package-CueDeckPortable.ps1`).
 2. Abra `CueDeck.exe`. O projecto demo carrega sem autoplay.
 3. Vá a **Configurações → Áudio** e corrija o Preflight (faixa não modal).
+
+## Guardar e recuperar
+
+- **Guardar** escreve o JSON de forma atómica e mantém backups rotativos `.bak1`–`.bak3` junto do ficheiro.
+- **Reabrir** carrega o projecto parado (sem autoplay). Se o ficheiro principal falhar, tenta o backup mais recente.
+
+## Modo Espetáculo
+
+- Em **Espetáculo** não se substituem ficheiros de media nem se alteram dispositivos de áudio/MIDI ou o buffer.
+- Faders e transporte (GO / Stop / Pause / Panic) continuam disponíveis.
 
 ## Transporte
 
@@ -36,6 +46,11 @@ Versão alinhada ao HEAD `d7a9e54`. Este texto não certifica hardware.
 ## Gravação
 
 - Grava só masters (PA por omissão). Não inclui preview nem click.
+
+## Instalador
+
+- O artefacto overnight é o **folder portátil**.
+- `packaging/CueDeck.wxs` + `scripts/Build-CueDeckMsi.ps1` geram MSI só se o WiX estiver no PATH. Sem WiX → saída 2, sem MSI inventado. Sem assinatura Authenticode neste marco.
 
 ## Licença
 
