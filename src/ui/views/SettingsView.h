@@ -99,6 +99,8 @@ private:
 
   Section section { Section::Audio };
   bool syncLocked { true };
+  /** Espetáculo: edição estrutural (dispositivos, Learn, Aplicar, …). */
+  bool structureLocked { false };
   juce::StringArray devices;
 
   juce::Label titleLabel;

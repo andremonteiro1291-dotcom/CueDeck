@@ -12,6 +12,7 @@ juce::Font SettingsView::segoe(float height, int style)
 
 void SettingsView::setShowLockedHint(bool locked)
 {
+  structureLocked = locked;
   titleLabel.setText(locked
                        ? cuedeck::u8s(u8"Configurações (Espetáculo — edição estrutural bloqueada)")
                        : cuedeck::u8s(u8"Configurações"),
@@ -889,8 +890,9 @@ void SettingsView::setMidiLearnStatus(const juce::String& status, bool learning)
 {
   midiLearnStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI Learn: inactivo."),
                                juce::dontSendNotification);
-  midiLearnCommandBox.setEnabled(! learning);
-  midiLearnStartButton.setEnabled(! learning);
+  // Em Espetáculo não se inicia Learn; Cancelar continua se já estava a aprender.
+  midiLearnCommandBox.setEnabled(! structureLocked && ! learning);
+  midiLearnStartButton.setEnabled(! structureLocked && ! learning);
   midiLearnCancelButton.setEnabled(learning);
 }
 
