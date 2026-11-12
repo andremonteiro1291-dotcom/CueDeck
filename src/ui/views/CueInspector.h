@@ -61,6 +61,8 @@ public:
 
   /** Duração da acção de uma cue Wait, em segundos. */
   std::function<void(const juce::String& cueId, double durationSec)> onDurationChanged;
+  /** mediaPath de MidiSend / Timecode / Snapshot (texto). */
+  std::function<void(const juce::String& cueId, const juce::String& mediaPath)> onMediaPathChanged;
 
   /** Catálogo para mostrar número e nome dos filhos. */
   void setCatalogue(const std::vector<cuedeck::persistence::CueDefinition>& cues);
@@ -136,9 +138,11 @@ private:
   void emitRegion();
   void commitCueName();
   void commitCueNumber();
+  void commitMediaPath();
   void syncControlsFromCue(bool keepStartText = false,
                            bool keepEndText = false,
-                           bool keepDurationText = false);
+                           bool keepDurationText = false,
+                           bool keepMediaPathText = false);
   void emitDuration();
   void rebuildGroupMembers();
   void publishGroupChildren(std::vector<juce::String> childIds);
@@ -156,6 +160,7 @@ private:
   juce::TextEditor nameEditor;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;
+  juce::TextEditor mediaPathEditor;
   WaveformPanel waveform;
   juce::Label regionLabel;
   juce::Label startLabel;
@@ -195,6 +200,7 @@ private:
   bool showGroup = false;
   bool showGroupMode = false;
   bool showWait = false;
+  bool showPathEditor = false;
 
   std::optional<cuedeck::persistence::CueDefinition> current;
   bool suppressNotify = false;

@@ -216,6 +216,22 @@ bool ProjectStore::updateCueDuration(const juce::String& cueId, double durationS
   return false;
 }
 
+bool ProjectStore::updateCueMediaPath(const juce::String& cueId, const juce::String& mediaPath)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.mediaPath = mediaPath.trim();
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const juce::String& name)
 {
   if (name.isEmpty())

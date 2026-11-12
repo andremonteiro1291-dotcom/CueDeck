@@ -161,6 +161,9 @@ public:
   /** Actualiza a duração de uma cue (Wait ou metadados de Audio). */
   bool updateCueDuration(const juce::String& cueId, double durationSec);
 
+  /** Actualiza mediaPath (MidiSend/Timecode/Snapshot id, ou path relativo). */
+  bool updateCueMediaPath(const juce::String& cueId, const juce::String& mediaPath);
+
   /**
    * Captura ou actualiza um snapshot com os gains actuais dos buses.
    * Se id estiver vazio, gera um UUID. Devolve o id final; vazio se name vazio.

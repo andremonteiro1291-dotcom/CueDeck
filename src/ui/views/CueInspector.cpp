@@ -127,6 +127,16 @@ bool isChildListType(const juce::String& type)
   return key.equalsIgnoreCase("Group") || key.equalsIgnoreCase("Playlist");
 }
 
+bool isPathEditableType(const juce::String& type)
+{
+  const auto key = type.trim();
+  return key.equalsIgnoreCase("MidiSend")
+      || key.equalsIgnoreCase("Timecode")
+      || key.equalsIgnoreCase("Snapshot")
+      || key.equalsIgnoreCase("Recall")
+      || key.equalsIgnoreCase("SnapshotRecall");
+}
+
 juce::String formatSends(const std::vector<cuedeck::persistence::BusSend>& sends)
 {
   if (sends.empty())
@@ -172,6 +182,8 @@ CueInspector::~CueInspector()
   numberEditor.onFocusLost = nullptr;
   nameEditor.onReturnKey = nullptr;
   nameEditor.onFocusLost = nullptr;
+  mediaPathEditor.onReturnKey = nullptr;
+  mediaPathEditor.onFocusLost = nullptr;
   startEditor.onCommit = nullptr;
   endEditor.onCommit = nullptr;
   durationEditor.onCommit = nullptr;
@@ -621,6 +633,21 @@ CueInspector::CueInspector()
   mediaLabel.setFont(juce::FontOptions(12.0f));
   addAndMakeVisible(mediaLabel);
 
+  mediaPathEditor.setMultiLine(false);
+  mediaPathEditor.setReturnKeyStartsNewLine(false);
+  mediaPathEditor.setScrollbarsShown(false);
+  mediaPathEditor.setCaretVisible(true);
+  mediaPathEditor.setPopupMenuEnabled(true);
+  mediaPathEditor.setFont(juce::Font(juce::FontOptions(13.0f)));
+  mediaPathEditor.setIndents(8, 4);
+  mediaPathEditor.setColour(juce::TextEditor::backgroundColourId, surface);
+  mediaPathEditor.setColour(juce::TextEditor::textColourId, text);
+  mediaPathEditor.setColour(juce::TextEditor::outlineColourId, border);
+  mediaPathEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
+  mediaPathEditor.onReturnKey = [this] { commitMediaPath(); };
+  mediaPathEditor.onFocusLost = [this] { commitMediaPath(); };
+  addChildComponent(mediaPathEditor);
+
   addAndMakeVisible(waveform);
 
   auto styleLabel = [](juce::Label& label, const juce::String& title)
@@ -950,6 +977,7 @@ int CueInspector::preferredContentHeight() const
        + kMetaH + kGapS
        + editorBlock()
        + kMediaH + kGapM
+       + (showPathEditor ? (kEditorH + kGapM) : 0)
        + (showWait ? editorBlock() : 0)
        + kWaveH + kAfterWave
        + kLabelH + kRegionGap
@@ -985,6 +1013,12 @@ void CueInspector::resized()
 
   mediaLabel.setBounds(area.removeFromTop(kMediaH));
   area.removeFromTop(kGapM);
+  mediaPathEditor.setVisible(showPathEditor);
+  if (showPathEditor)
+  {
+    mediaPathEditor.setBounds(area.removeFromTop(kEditorH));
+    area.removeFromTop(kGapM);
+  }
 
   durationLabel.setVisible(showWait);
   durationEditor.setVisible(showWait);
@@ -1116,11 +1150,14 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                          || nameEditor.getText() == cue->name;
     const bool numberStable = numberEditor.hasKeyboardFocus(true)
                            || numberEditor.getText() == cue->number;
+    const bool pathStable = ! isPathEditableType(cue->type)
+                         || mediaPathEditor.hasKeyboardFocus(true)
+                         || mediaPathEditor.getText() == cue->mediaPath;
     const bool startStable = startEditor.hasKeyboardFocus(true)
                           || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsMatch;
     const bool endStable = endEditor.hasKeyboardFocus(true)
                         || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsMatch;
-    if (sameCore && nameStable && numberStable && startStable && endStable)
+    if (sameCore && nameStable && numberStable && pathStable && startStable && endStable)
       return;
   }
 
@@ -1130,6 +1167,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
       commitCueNumber();
     if (nameEditor.hasKeyboardFocus(true))
       commitCueName();
+    if (mediaPathEditor.hasKeyboardFocus(true))
+      commitMediaPath();
     if (startEditor.hasKeyboardFocus(true) || endEditor.hasKeyboardFocus(true))
       emitRegion();
 
@@ -1138,6 +1177,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     mediaLabel.setText(cuedeck::u8s(u8"Ficheiro: —"), juce::dontSendNotification);
     waveform.setMedia({}, 0.0, 0.0, false);
     showWait = false;
+    showPathEditor = false;
     syncControlsFromCue();
     rebuildGroupMembers();
     resized();
@@ -1145,6 +1185,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
       numberEditor.setText({}, juce::dontSendNotification);
     if (! nameEditor.hasKeyboardFocus(true))
       nameEditor.setText({}, juce::dontSendNotification);
+    if (! mediaPathEditor.hasKeyboardFocus(true))
+      mediaPathEditor.setText({}, juce::dontSendNotification);
     return;
   }
 
@@ -1155,6 +1197,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
 
   const bool editingName = sameId && nameEditor.hasKeyboardFocus(true);
   const bool editingNumber = sameId && numberEditor.hasKeyboardFocus(true);
+  const bool editingPath = sameId && mediaPathEditor.hasKeyboardFocus(true);
   const bool keepStart = sameId && startEditor.hasKeyboardFocus(true);
   const bool keepEnd = sameId && endEditor.hasKeyboardFocus(true);
   const bool keepDuration = sameId && durationEditor.hasKeyboardFocus(true);
@@ -1165,14 +1208,25 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     numberEditor.setText(cue->number, juce::dontSendNotification);
   if (! editingName)
     nameEditor.setText(cue->name, juce::dontSendNotification);
-  mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
-                     juce::dontSendNotification);
+  showPathEditor = isPathEditableType(cue->type);
+  if (showPathEditor)
+  {
+    mediaLabel.setText(cuedeck::u8s(u8"Parâmetro (mediaPath)"), juce::dontSendNotification);
+    if (! editingPath)
+      mediaPathEditor.setText(cue->mediaPath, juce::dontSendNotification);
+  }
+  else
+  {
+    mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
+                       juce::dontSendNotification);
+  }
   headerLabel.setText(cuedeck::u8s(u8"Inspector do Cue  ·  Cue ") + cue->number, juce::dontSendNotification);
   const bool listWithoutFile = isChildListType(cue->type) && cue->mediaPath.isEmpty();
-  waveform.setMedia(listWithoutFile ? juce::String() : cue->mediaPath,
-                    cue->startSec, cue->endSec, ! listWithoutFile);
+  const bool hideWave = listWithoutFile || showPathEditor;
+  waveform.setMedia(hideWave ? juce::String() : cue->mediaPath,
+                    cue->startSec, cue->endSec, ! hideWave);
   showWait = cue->type.trim().equalsIgnoreCase("Wait");
-  syncControlsFromCue(keepStart, keepEnd, keepDuration);
+  syncControlsFromCue(keepStart, keepEnd, keepDuration, editingPath);
   rebuildGroupMembers();
   resized();
 }
@@ -1427,7 +1481,17 @@ void CueInspector::commitCueNumber()
   onNumberChanged(cueId, newNumber);
 }
 
-void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, bool keepDurationText)
+void CueInspector::commitMediaPath()
+{
+  if (suppressNotify || ! current.has_value() || ! onMediaPathChanged || ! showPathEditor)
+    return;
+
+  const auto cueId = current->id;
+  onMediaPathChanged(cueId, mediaPathEditor.getText().trim());
+}
+
+void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, bool keepDurationText,
+                                       bool keepMediaPathText)
 {
   suppressNotify = true;
 
@@ -1449,6 +1513,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     showSeconds(startEditor, {}, keepStartText);
     showSeconds(endEditor, {}, keepEndText);
     showSeconds(durationEditor, {}, keepDurationText);
+    if (! keepMediaPathText)
+      mediaPathEditor.setText({}, juce::dontSendNotification);
     durationEditor.setEnabled(false);
     loopToggle.setToggleState(false, juce::dontSendNotification);
     showTransition("Manual");
@@ -1487,6 +1553,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   showSeconds(startEditor, formatSeconds(current->startSec), keepStartText);
   showSeconds(endEditor, formatSeconds(current->endSec), keepEndText);
   showSeconds(durationEditor, formatSeconds(current->durationSec), keepDurationText);
+  if (! keepMediaPathText && mediaPathEditor.getText() != current->mediaPath)
+    mediaPathEditor.setText(current->mediaPath, juce::dontSendNotification);
   loopToggle.setToggleState(current->loop, juce::dontSendNotification);
   showTransition(current->transition);
   sendsLabel.setText(formatSends(current->busSends), juce::dontSendNotification);

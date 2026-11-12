@@ -533,6 +533,20 @@ void MainComponent::wireCallbacks()
     session.cues().selectById(cueId);
     refreshAll();
   };
+  cueInspector.onMediaPathChanged = [this](const juce::String& cueId, const juce::String& mediaPath)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se alteram parâmetros de cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (! session.store().updateCueMediaPath(cueId, mediaPath))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
   cueInspector.onGainFadeChanged = [this](const juce::String& cueId, double gain, double fade)
   {
     // Em Espetáculo o ganho ao vivo continua; a definição gravada não muda.
