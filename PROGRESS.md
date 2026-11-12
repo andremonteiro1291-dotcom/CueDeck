@@ -4,18 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `2ea4841`+ — Snapshot/Fade/MSC/LTC OUT fixture/Espetáculo/preflight.
+**HEAD:** `08ffe4a` — Duplicar cue Ctrl+D; Ensaio arma standby; Snapshot/Fade/MSC/LTC OUT fixture.
 
-Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (`Composer` / agente principal).
+Build Release + **31/31** CTest OK. Pacote portátil regenerado nesta sessão. Sem certificação de hardware. Coordenador a solo (agente principal Composer).
 
-### Entregue nesta continuação overnight (commits recentes)
+### Entregue nesta continuação overnight
 
-- Snapshot recall + captura (gains) · MSC GO + Q_number · bloqueios Espetáculo
-- Fade bus ramp · demo 09–12 · LTC OUT `renderLtcAudioFrame` · labels UI · preflight snapshot
+Snapshot recall/captura · MSC Q_number · bloqueios Espetáculo · Fade ramp · LTC OUT fixture · Ensaio saltar · Ctrl+D · demo 09–12 · preflight snapshot · labels UI
 
-### Ainda por fazer (precisa hardware ou fase maior)
+### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC no motor · Stems cursor · 128 vozes + 4 h · MSI VM · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI VM · MSC Q_list · OSC real · plugins em snapshot
 
 ## Build
 
