@@ -4,15 +4,13 @@
 
 ## Checkpoint
 
-Sessão sem perguntas ao operador. Build Release e **14/14** testes a passar.
+Sessão sem perguntas ao operador. Build Release e **15/15** testes a passar. Remoto em `4af9e2d` ou à frente após o push do editor.
 
-**Feito e no código:** aplicação Release, WAV e importação, ganho ao vivo, biblioteca na vista Cues, inspector com região e waveform real, standby separada da selecção, GO na standby, início/fim/fade-in/fade-out/loop, Auto-segue no fim natural, PANIC até Rearmar, modos Preparação/Espetáculo/Ensaio, preview e click fora do PA, acentos via `cuedeck::u8s`, Group paralelo com `childCueIds`, Wait com `armWait` na audio thread, saída secundária por FIFO (click sem fallback para o PA), gravação do master PA em thread de disco (`MasterRecorder`), Playlist sequencial (primeiro filho no GO, cadeia no fim natural).
+**Feito e no código:** Group paralelo, Wait com `armWait`, saída secundária (click sem fallback para o PA), gravação do master PA (`MasterRecorder`), Playlist sequencial, editor opcional no JSON do projecto (`splitClip` / `rippleDelete`), corte não destrutivo na Timeline (tecla S). GO não lê o editor.
 
-**Próxima tarefa exacta:** UI/labels da Playlist, teste de scheduler da Playlist, editor no projecto (corte/ripple mínimo), depois escala de vozes. Não certificar hardware.
+**Próxima tarefa exacta:** medir/preparar escala de vozes (pool reservado, sem prometer 128), isolamento VST, sync físico. Não certificar hardware.
 
 ## Chats fixos
-
-Não abrir chats novos para a mesma função.
 
 | Função | Chat |
 |---|---|
@@ -30,5 +28,3 @@ cmake --build --preset windows-msvc-release --config Release
 ctest --preset windows-msvc-release --output-on-failure
 .\build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe
 ```
-
-Testes físicos ASIO, LTC de hardware e 128 vozes continuam por medir. Não afirmar compatibilidade de drivers.
