@@ -538,6 +538,10 @@ void AppSession::persistMidiBindings()
 
 void AppSession::handleMidiMessage(const juce::MidiMessage& message)
 {
+  const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+  if (midiClockIn.handleMessage(message, hostSec))
+    return; // Clock/transporte MIDI não dispara comandos de espectáculo.
+
   const bool wasLearning = midiRouter.isLearning();
   const auto route = midiRouter.routeMessage(message);
   if (wasLearning && ! midiRouter.isLearning())

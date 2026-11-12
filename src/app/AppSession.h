@@ -4,6 +4,7 @@
 #include "app/PreflightService.h"
 #include "audio/AudioEngine.h"
 #include "control/CommandDispatcher.h"
+#include "control/MidiClockReceiver.h"
 #include "control/MidiCommandRouter.h"
 #include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
@@ -50,6 +51,8 @@ public:
   cuedeck::media::EditDocument& edit() noexcept { return editDocument; }
   cuedeck::control::TimecodeClock& timecode() noexcept { return tcClock; }
   cuedeck::control::MidiCommandRouter& midi() noexcept { return midiRouter; }
+  cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
+  juce::String midiClockStatus() const { return midiClockIn.statusText(); }
 
   AppView currentView() const noexcept { return view; }
   void setView(AppView v) noexcept { view = v; }
@@ -122,6 +125,7 @@ private:
   cuedeck::media::EditDocument editDocument;
   cuedeck::control::TimecodeClock tcClock;
   cuedeck::control::MidiCommandRouter midiRouter;
+  cuedeck::control::MidiClockReceiver midiClockIn;
   std::unique_ptr<juce::MidiInput> midiInput;
   juce::String midiStatus;
   juce::String openMidiDeviceId;

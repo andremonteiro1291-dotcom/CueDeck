@@ -122,6 +122,14 @@ SettingsView::SettingsView()
   midiLearnStatusLabel.setText(cuedeck::u8s(u8"MIDI Learn: inactivo."), juce::dontSendNotification);
   addAndMakeVisible(midiLearnStatusLabel);
 
+  midiClockStatusLabel.setFont(segoe(12.0f));
+  midiClockStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  midiClockStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  midiClockStatusLabel.setMinimumHorizontalScale(0.6f);
+  midiClockStatusLabel.setText(cuedeck::u8s(u8"MIDI Clock: parado (não comanda o áudio)"),
+                               juce::dontSendNotification);
+  addAndMakeVisible(midiClockStatusLabel);
+
   preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
   preflightToggle.setWantsKeyboardFocus(false);
   preflightToggle.setMouseClickGrabsKeyboardFocus(false);
@@ -351,6 +359,8 @@ void SettingsView::resized()
     midiLearnCancelButton.setBounds(learnRow.removeFromLeft(130));
     content.removeFromTop(4);
     midiLearnStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(2);
+    midiClockStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
     content.removeFromTop(4);
@@ -482,6 +492,14 @@ int SettingsView::getMidiLearnCommandId() const
   return midiLearnCommandBox.getSelectedId();
 }
 
+void SettingsView::setMidiClockStatus(const juce::String& status)
+{
+  midiClockStatusLabel.setText(status.isNotEmpty()
+                                 ? status
+                                 : cuedeck::u8s(u8"MIDI Clock: parado (não comanda o áudio)"),
+                               juce::dontSendNotification);
+}
+
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
 {
   masterRecordStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"Sem gravação."),
@@ -573,6 +591,7 @@ void SettingsView::updateSectionVisibility()
   midiLearnStartButton.setVisible(audio);
   midiLearnCancelButton.setVisible(audio);
   midiLearnStatusLabel.setVisible(audio);
+  midiClockStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
   masterRecordCaption.setVisible(audio);

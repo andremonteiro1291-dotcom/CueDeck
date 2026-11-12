@@ -27,7 +27,8 @@ Fontes primárias usadas nesta noite:
 ### Adaptar
 
 - Não adoptar PLL de hardware nem feedback USB ASYNC: o CueDeck corre em WASAPI/ASIO de utilizador, sem controlo do oscilador da placa.
-- Começar por rácio nominal (48k→48k ou 44.1k→48k com resampler de qualidade conhecida) e só depois fechar o laço adaptativo; anunciar «ASRC» só quando o laço existir e estiver medido.
+- Implementado: laço P por ocupação + `AsrcLinearResampler` (≤2 frames/bloco). Linear não é qualidade de produção; medir com duas placas antes de afirmar.
+- Próximo passo de qualidade: interpolador de ordem superior ou libraria ASRC com deriva em samples/s, ainda com teto por bloco.
 
 ### Rejeitar
 

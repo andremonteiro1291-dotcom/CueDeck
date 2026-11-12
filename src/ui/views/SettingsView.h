@@ -35,6 +35,7 @@ public:
   void setSecondaryDeviceStatus(const juce::String& status);
   void setMidiInputStatus(const juce::String& status);
   void setMidiLearnStatus(const juce::String& status, bool learning);
+  void setMidiClockStatus(const juce::String& status);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -80,6 +81,7 @@ private:
   juce::TextButton midiLearnStartButton { cuedeck::u8s(u8"Aprender") };
   juce::TextButton midiLearnCancelButton { cuedeck::u8s(u8"Cancelar Learn") };
   juce::Label midiLearnStatusLabel;
+  juce::Label midiClockStatusLabel;
   juce::TextButton preflightToggle;
   juce::Label preflightBody;
   juce::StringArray preflightLines;

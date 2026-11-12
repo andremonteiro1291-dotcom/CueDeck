@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-HEAD a actualizar após MIDI Learn persistido (Go/Stop/Panic/Pause). Build Release e CTest (≥17).
+HEAD a actualizar após MIDI Clock IN. Build Release e CTest (≥19).
 
 **Feito nesta noite (continuação):**
 
@@ -18,8 +18,9 @@ HEAD a actualizar após MIDI Learn persistido (Go/Stop/Panic/Pause). Build Relea
 - ASRC por ocupação + resample linear (`AsrcLinearResampler`, ≤2 frames/bloco).
 - PA: `audioDeviceStopped` marca dispositivo perdido, libera vozes, pára gravação, sem fallback; preflight bloqueia; `playFile` recusa.
 - MIDI Learn para GO/Stop/Panic/Pause; bindings em `midiBindings` no JSON; a pressão que ensina não dispara.
+- MIDI Clock IN (`MidiClockReceiver`): Start/Continue/Stop/F8/SPP, BPM estimado; **não comanda o áudio**.
 
-**Ainda por fazer:** laço ASRC medido com duas placas (qualidade > linear); VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
+**Ainda por fazer:** laço ASRC medido com duas placas (qualidade > linear); VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; Clock a comandar transporte musical quando medido; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
 
 Os chats fixos esgotaram o limite de uso; o coordenador continua sozinho com a mesma identidade nos commits.
 
@@ -35,4 +36,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Medir ASRC com duas placas reais; feedback MIDI LED/estado; cursor Stems honesto ou continuar a recusar.
+MTC quarter-frame IN sintético (sem afirmar hardware); ou feedback MIDI de estado GO.
