@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `128cd32` — stopAllFadeSec + fatias M7 overnight.
+**HEAD:** `0e7ccf1` — OSC stub honesto + stopAllFade + M7 overnight.
 
-Build Release + **28/28** CTest OK. Sem certificação de hardware.
+Build Release + **28/28** CTest (última suite completa OK; smoke OK). Sem certificação de hardware.
 
-### Continuação overnight (esta sessão)
+### Continuação overnight
 
-Clock OUT persistido · guardar atómico/backups · Espetáculo (devices + anti-sleep) · WiX `.wxs` · autosave · clock-loss · MSC Sound · recentes · diagnóstico · path-traversal · preflight media · relatório media portátil · religar media · manifesto reprodutibilidade · fade Stop All no projecto/UI.
+Clock OUT · backups atómicos · Espetáculo (devices + anti-sleep) · WiX · autosave · clock-loss · MSC · recentes · diagnóstico · path-traversal · preflight media · media-report · religar · manifesto fonte · stopAllFadeSec · OSC «não implementado».
 
 ### Ainda por fazer
 
-ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128 vozes + 4 h · MSI VM + assinatura · MSC Q_number.
+ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128+4h · MSI VM · MSC Q_number · OSC real.
 
 ## Build
 
@@ -23,7 +23,3 @@ cmake --build --preset windows-msvc-release --config Release -- /m:1
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
 ```
-
-## Próxima tarefa exacta
-
-Continuar fatias sem hardware (OSC stub honesto, ou crash-report local, ou harvest WiX assets).
