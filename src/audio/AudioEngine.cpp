@@ -76,13 +76,79 @@ void AudioEngine::setBuses(const std::vector<cuedeck::persistence::BusDefinition
 {
   const juce::ScopedLock sl(lock);
   buses = next;
+  busFades.clear();
+  for (const auto& b : buses)
+  {
+    BusFadeState f;
+    f.busId = b.id;
+    f.currentLin = (float) std::pow(10.0, b.gainDb / 20.0);
+    f.targetLin = f.currentLin;
+    f.stepPerSample = 0.0f;
+    busFades.push_back(f);
+  }
 }
 
 void AudioEngine::setBusGainDb(const juce::String& busId, double gainDb)
 {
   const juce::ScopedLock sl(lock);
   for (auto& b : buses)
-    if (b.id == busId) { b.gainDb = gainDb; return; }
+    if (b.id == busId) { b.gainDb = gainDb; break; }
+  const float lin = (float) std::pow(10.0, gainDb / 20.0);
+  for (auto& f : busFades)
+  {
+    if (f.busId != busId)
+      continue;
+    f.currentLin = lin;
+    f.targetLin = lin;
+    f.stepPerSample = 0.0f;
+    return;
+  }
+  busFades.push_back({ busId, lin, lin, 0.0f });
+}
+
+void AudioEngine::fadeBusGainDb(const juce::String& busId, double targetDb, double fadeSec)
+{
+  if (fadeSec <= 0.0 || currentSampleRate <= 0)
+  {
+    setBusGainDb(busId, targetDb);
+    return;
+  }
+
+  const juce::ScopedLock sl(lock);
+  const float targetLin = (float) std::pow(10.0, targetDb / 20.0);
+
+  BusFadeState* fade = nullptr;
+  for (auto& f : busFades)
+  {
+    if (f.busId == busId)
+    {
+      fade = &f;
+      break;
+    }
+  }
+  if (fade == nullptr)
+  {
+    float startLin = 1.0f;
+    for (const auto& b : buses)
+      if (b.id == busId)
+        startLin = (float) std::pow(10.0, b.gainDb / 20.0);
+    busFades.push_back({ busId, startLin, startLin, 0.0f });
+    fade = &busFades.back();
+  }
+
+  for (auto& b : buses)
+    if (b.id == busId)
+      b.gainDb = targetDb; // UI/documento vê o alvo; o áudio rampa currentLin
+
+  fade->targetLin = targetLin;
+  const float samples = (float) (fadeSec * (double) currentSampleRate);
+  if (samples < 1.0f || std::abs(fade->targetLin - fade->currentLin) < 1.0e-9f)
+  {
+    fade->currentLin = targetLin;
+    fade->stepPerSample = 0.0f;
+    return;
+  }
+  fade->stepPerSample = (fade->targetLin - fade->currentLin) / samples;
 }
 
 void AudioEngine::setBusMuted(const juce::String& busId, bool muted)
@@ -798,14 +864,35 @@ int AudioEngine::findFreeVoice() const
   return -1; // pool esgotado: o chamador recusa, não rouba
 }
 
+void AudioEngine::tickBusFades(int numSamples)
+{
+  if (numSamples <= 0)
+    return;
+  for (auto& f : busFades)
+  {
+    if (std::abs(f.stepPerSample) < 1.0e-12f)
+      continue;
+    f.currentLin += f.stepPerSample * (float) numSamples;
+    const bool done = (f.stepPerSample > 0.0f && f.currentLin >= f.targetLin)
+                      || (f.stepPerSample < 0.0f && f.currentLin <= f.targetLin);
+    if (done)
+    {
+      f.currentLin = f.targetLin;
+      f.stepPerSample = 0.0f;
+    }
+  }
+}
+
 float AudioEngine::busGainLinear(const juce::String& busId) const
 {
+  if (! busAudible(busId))
+    return 0.0f;
+  for (const auto& f : busFades)
+    if (f.busId == busId)
+      return f.currentLin;
   for (const auto& b : buses)
     if (b.id == busId)
-    {
-      if (! busAudible(busId)) return 0.0f;
       return (float) std::pow(10.0, b.gainDb / 20.0);
-    }
   return 1.0f;
 }
 
@@ -1016,6 +1103,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
 
   juce::AudioBuffer<float> temp(2, numSamples);
   const juce::ScopedLock sl(lock);
+  tickBusFades(numSamples);
   decayMeters(numSamples);
   tickWaits(numSamples);
   const bool feedSecondary = secondaryFeed.load(std::memory_order_acquire);

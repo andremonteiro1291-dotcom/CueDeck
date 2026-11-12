@@ -281,7 +281,11 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       durationSec = cue.durationSec;
       hasBusTarget = ! cue.busSends.empty();
       if (hasBusTarget)
+      {
         busId = cue.busSends.front().busId;
+        // Fade e Audio usam o gain do send quando existe.
+        gainDb = cue.busSends.front().gainDb;
+      }
       break;
     }
   }
@@ -421,8 +425,13 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     }
     else if (action == TransportCue::Fade && hasBusTarget && busId.isNotEmpty())
     {
-      // Ganho ao vivo do bus. A definição gravada da cue não muda.
-      engine->setBusGainDb(busId, gainDb);
+      // Rampa ao vivo do bus. A definição do Project.buses não é reescrita aqui.
+      const double fade = fadeOutSec > 0.0 ? fadeOutSec : fadeSec;
+      engine->fadeBusGainDb(busId, gainDb, fade);
+    }
+    else if (action == TransportCue::Fade)
+    {
+      lastError = cuedeck::u8s(u8"Fade precisa de busSends com busId e gainDb alvo.");
     }
 
     if (req.has_value())

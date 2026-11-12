@@ -72,6 +72,8 @@ public:
   void shutdown();
   void setBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
   void setBusGainDb(const juce::String& busId, double gainDb);
+  /** Rampa linear no domínio linear até targetDb em fadeSec (0 = instantâneo). */
+  void fadeBusGainDb(const juce::String& busId, double targetDb, double fadeSec);
   void setBusMuted(const juce::String& busId, bool muted);
   void setBusSolo(const juce::String& busId, bool solo);
   double getBusGainDb(const juce::String& busId) const;
@@ -217,8 +219,17 @@ private:
   int findFreeVoice() const;
   float busGainLinear(const juce::String& busId) const;
   bool busAudible(const juce::String& busId) const;
+  void tickBusFades(int numSamples);
   void freeVoice(Voice& v);
   void decayMeters(int numSamples);
+
+  struct BusFadeState
+  {
+    juce::String busId;
+    float currentLin = 1.0f;
+    float targetLin = 1.0f;
+    float stepPerSample = 0.0f;
+  };
   bool pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int numSamples);
   bool rewindToRegionStart(Voice& v);
   float regionEnvelope(const Voice& voice, double filePos) const noexcept;
@@ -269,6 +280,7 @@ private:
   juce::AudioFormatManager formatManager;
   std::array<Voice, kMaxVoices> voices {};
   std::vector<cuedeck::persistence::BusDefinition> buses;
+  std::vector<BusFadeState> busFades;
   mutable juce::CriticalSection lock;
   std::function<void(const juce::String& cueId)> naturalEndHandler;
   std::vector<juce::String> pendingNaturalEnds;

@@ -4,15 +4,16 @@
 
 ## Checkpoint
 
-**HEAD:** (pós-commit) — removeCue + bloqueios Espetáculo + armStandbyByNumber.
+**HEAD:** (pós-commit) — Fade de bus com rampa + bloqueios Espetáculo completos.
 
 Build Release + **31/31** CTest OK. Sem certificação de hardware. Coordenador a solo.
 
 ### Entregue nesta continuação overnight
 
-- Snapshot recall + captura (gains)
-- MSC GO com Q_number + `armStandbyByNumber`
-- Apagar cue (Delete) bloqueado em Espetáculo; rename/grupos também
+- Snapshot recall/captura (gains)
+- MSC GO + Q_number
+- Bloqueios Espetáculo (delete/rename/grupos/região/duração/saída/timeline)
+- Cue Fade com `fadeBusGainDb` (rampa linear por bloco)
 
 ### Ainda por fazer (precisa hardware ou fase maior)
 
