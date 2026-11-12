@@ -12,7 +12,10 @@ int main()
       || isSafeRelativeMediaPath("../etc/passwd")
       || isSafeRelativeMediaPath("assets/../../secret")
       || isSafeRelativeMediaPath("C:/Windows/a.wav")
-      || isSafeRelativeMediaPath("/abs/a.wav"))
+      || isSafeRelativeMediaPath("/abs/a.wav")
+      || isSafeRelativeMediaPath({})
+      || isSafeRelativeMediaPath("assets/demo/")
+      || isSafeRelativeMediaPath("assets\\..\\secret.wav"))
   {
     std::cerr << "isSafeRelativeMediaPath falhou\n";
     return 1;
@@ -20,7 +23,10 @@ int main()
 
   if (isSafeFileName("ok.wav") == false
       || isSafeFileName("../x.wav")
-      || isSafeFileName("a/b.wav"))
+      || isSafeFileName("a/b.wav")
+      || isSafeFileName({})
+      || isSafeFileName(".")
+      || isSafeFileName(".."))
   {
     std::cerr << "isSafeFileName falhou\n";
     return 1;

@@ -32,6 +32,9 @@ bool isSafeRelativeMediaPath(const juce::String& relativePath) noexcept
     return false;
   if (relativePath.startsWithChar('/') || relativePath.startsWithChar('\\'))
     return false;
+  // Pasta sem ficheiro (termina em separador) não é mediaPath válido.
+  if (relativePath.endsWithChar('/') || relativePath.endsWithChar('\\'))
+    return false;
   if (relativePath.contains(".."))
     return false;
   // Bloquear drive letters disfarçados em relative (C:foo).
