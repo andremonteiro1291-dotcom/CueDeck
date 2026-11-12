@@ -79,7 +79,8 @@ void addItem(std::vector<PreflightItem>& items,
 }
 
 std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence::Project& project,
-                                                      const cuedeck::audio::AudioEngine& engine) const
+                                                      const cuedeck::audio::AudioEngine& engine,
+                                                      const juce::String& midiInputStatus) const
 {
   std::vector<PreflightItem> items;
 
@@ -169,6 +170,15 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" Hz, buffer ") + juce::String(engine.bufferSize())
               + cuedeck::u8s(u8". O projecto pede ") + juce::String(project.sampleRate)
               + cuedeck::u8s(u8" Hz, buffer ") + juce::String(project.bufferSize) + ".");
+  }
+
+  if (midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"nenhum dispositivo"))
+      || midiInputStatus.containsIgnoreCase(cuedeck::u8s(u8"não foi possível abrir")))
+  {
+    addItem(items, PreflightSeverity::Warn, "midi.input",
+            midiInputStatus.isNotEmpty()
+              ? midiInputStatus
+              : cuedeck::u8s(u8"MIDI: entrada indisponível. O teclado e o rato continuam."));
   }
 
   return items;

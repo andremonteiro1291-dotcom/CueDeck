@@ -356,7 +356,7 @@ PreflightResult AppSession::runPreflight()
 {
   PreflightService service;
   PreflightResult result;
-  result.items = service.evaluate(projectStore.getProject(), audioEngine);
+  result.items = service.evaluate(projectStore.getProject(), audioEngine, midiStatus);
 
   int blocks = 0;
   int warns = 0;

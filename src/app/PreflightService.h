@@ -32,6 +32,7 @@ class PreflightService
 {
 public:
   std::vector<PreflightItem> evaluate(const cuedeck::persistence::Project& project,
-                                      const cuedeck::audio::AudioEngine& engine) const;
+                                      const cuedeck::audio::AudioEngine& engine,
+                                      const juce::String& midiInputStatus = {}) const;
 };
 }
