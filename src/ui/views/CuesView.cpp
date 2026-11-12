@@ -541,9 +541,9 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     filterEditor.selectAll();
     return true;
   }
-  if (key == juce::KeyPress::escapeKey && filterEditor.hasKeyboardFocus(true)
-      && filterEditor.getText().isNotEmpty())
+  if (key == juce::KeyPress::escapeKey && filterEditor.getText().isNotEmpty())
   {
+    // Esc limpa o filtro mesmo com foco na lista (gesto de ensaio).
     filterEditor.clear();
     filterEditor.onTextChange();
     list.grabKeyboardFocus();
