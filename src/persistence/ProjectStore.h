@@ -120,6 +120,8 @@ class ProjectStore
 {
 public:
   static Project makeDemoProject();
+  /** Projecto vazio: buses/routing de fábrica, sem cues nem snapshots. */
+  static Project makeBlankProject();
 
   void setProject(Project project);
   Project& getProjectMutable() noexcept { return project; }

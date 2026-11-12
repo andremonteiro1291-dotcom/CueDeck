@@ -54,6 +54,14 @@ SettingsView::SettingsView()
       onResetDemoProject();
   };
   addAndMakeVisible(resetDemoButton);
+  resetBlankButton.setColour(juce::TextButton::buttonColourId, surface);
+  resetBlankButton.setColour(juce::TextButton::textColourOffId, text);
+  resetBlankButton.onClick = [this]
+  {
+    if (onResetBlankProject)
+      onResetBlankProject();
+  };
+  addAndMakeVisible(resetBlankButton);
   exportDiagButton.setColour(juce::TextButton::buttonColourId, accent);
   exportDiagButton.setColour(juce::TextButton::textColourOffId, background);
   exportDiagButton.onClick = [this]
@@ -502,9 +510,12 @@ void SettingsView::resized()
     row.removeFromLeft(6);
     clearRecentButton.setBounds(row.removeFromLeft(110));
     row.removeFromLeft(6);
-    resetDemoButton.setBounds(row.removeFromLeft(110));
+    resetDemoButton.setBounds(row.removeFromLeft(100));
     row.removeFromLeft(6);
-    exportDiagButton.setBounds(row.removeFromLeft(140));
+    resetBlankButton.setBounds(row.removeFromLeft(110));
+    content.removeFromTop(8);
+    auto rowDiag = content.removeFromTop(28);
+    exportDiagButton.setBounds(rowDiag.removeFromLeft(160));
     content.removeFromTop(8);
     auto row2 = content.removeFromTop(28);
     relinkMediaButton.setBounds(row2.removeFromLeft(140));
@@ -917,6 +928,7 @@ void SettingsView::updateSectionVisibility()
   openRecentButton.setVisible(geral);
   clearRecentButton.setVisible(geral);
   resetDemoButton.setVisible(geral);
+  resetBlankButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
   captureSnapshotButton.setVisible(geral);

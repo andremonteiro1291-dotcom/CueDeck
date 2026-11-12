@@ -37,6 +37,7 @@ public:
   std::function<void()> onPruneOrphanChildren;
   std::function<void()> onClearRecentProjects;
   std::function<void()> onResetDemoProject;
+  std::function<void()> onResetBlankProject;
   std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
@@ -97,6 +98,7 @@ private:
   juce::TextButton pruneOrphansButton { cuedeck::u8s(u8"Limpar filhos órfãos") };
   juce::TextButton clearRecentButton { cuedeck::u8s(u8"Limpar recentes") };
   juce::TextButton resetDemoButton { cuedeck::u8s(u8"Carregar demo") };
+  juce::TextButton resetBlankButton { cuedeck::u8s(u8"Projecto vazio") };
   juce::Label snapshotCountLabel;
   juce::StringArray recentPaths;
 

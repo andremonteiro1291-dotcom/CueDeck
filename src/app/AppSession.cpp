@@ -589,6 +589,29 @@ bool AppSession::resetToDemoProject(juce::String& error)
   return true;
 }
 
+bool AppSession::resetToBlankProject(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se cria projecto vazio.");
+    statusMessage = error;
+    return false;
+  }
+
+  auto project = cuedeck::persistence::ProjectStore::makeBlankProject();
+  editDocument = {};
+  project.editor = editDocument;
+  projectStore.setProject(project);
+  projectStore.markDirty();
+  padBank.setPads({});
+  demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                  .getChildFile("cuedeck_blank_project.json");
+  applyLoadedProjectState();
+  statusMessage = cuedeck::u8s(u8"Projecto vazio (só buses). Guardar como… para ficheiro permanente.");
+  error.clear();
+  return true;
+}
+
 bool AppSession::restoreProjectFromBackup(juce::String& error)
 {
   if (! projectStore.restoreFromLatestBackup(demoProject, error))

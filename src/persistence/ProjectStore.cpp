@@ -10,12 +10,12 @@ namespace
 juce::String newId() { return juce::Uuid().toDashedString(); }
 }
 
-Project ProjectStore::makeDemoProject()
+Project ProjectStore::makeBlankProject()
 {
   Project p;
   p.schemaVersion = 1;
   p.id = newId();
-  p.name = cuedeck::u8s(u8"Espetáculo 01");
+  p.name = cuedeck::u8s(u8"Projecto novo");
   p.sampleRate = 48000;
   p.bufferSize = 256;
 
@@ -24,6 +24,19 @@ Project ProjectStore::makeDemoProject()
   p.buses.push_back({ "bus.click", "CLICK", "Click", 0.0, false, false, "WASAPI default", "A78BFA" });
   p.buses.push_back({ "bus.broadcast", "BROADCAST", "Broadcast", 0.0, false, false, "WASAPI default", "E6B45D" });
   p.buses.push_back({ "bus.preview", "PREVIEW", "Preview", -6.0, false, false, "Auscultadores", "A9B5C4" });
+
+  p.routing.push_back({ "bus.pa", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.palco", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.click", "dev.wasapi.default", "WASAPI default", { 0 } });
+  p.routing.push_back({ "bus.broadcast", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.preview", "dev.wasapi.default", "Auscultadores", { 0, 1 } });
+  return p;
+}
+
+Project ProjectStore::makeDemoProject()
+{
+  Project p = makeBlankProject();
+  p.name = cuedeck::u8s(u8"Espetáculo 01");
 
   auto addCue = [&](const char* num, const juce::String& name, const char* media,
                     double dur, double gain, double fade, const char* bus = "bus.pa")
@@ -51,12 +64,6 @@ Project ProjectStore::makeDemoProject()
   addCue("06", cuedeck::u8s(u8"Saída de cena"), "assets/demo/saida_cena.wav", 4.0, -2.0, 1.5);
   addCue("07", "Click guia", "assets/demo/click_guia.wav", 0.08, -6.0, 0.0, "bus.click");
   addCue("08", "Aplauso", "assets/demo/aplauso.wav", 3.5, -1.0, 0.3);
-
-  p.routing.push_back({ "bus.pa", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.palco", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.click", "dev.wasapi.default", "WASAPI default", { 0 } });
-  p.routing.push_back({ "bus.broadcast", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.preview", "dev.wasapi.default", "Auscultadores", { 0, 1 } });
 
   SnapshotDefinition snap;
   snap.id = "snap.demo.quiet";

@@ -99,6 +99,8 @@ public:
   bool loadProjectFromFile(const juce::File& file, juce::String& error);
   /** Substitui a sessão pelo projecto demo (sem autoplay). Bloqueado em Espetáculo. */
   bool resetToDemoProject(juce::String& error);
+  /** Projecto vazio (só buses). Sem autoplay. Bloqueado em Espetáculo. */
+  bool resetToBlankProject(juce::String& error);
   const cuedeck::persistence::RecentProjectsStore& recentProjects() const noexcept { return recentStore; }
   void clearRecentProjects();
   /** Escreve diagnóstico local (sem telemetria). Devolve o caminho escrito. */
