@@ -35,6 +35,7 @@ void AppSession::initialise()
     midiRouter.applyBindings(project.midiBindings);
   }
   openMidiInputFromPreference();
+  openDefaultMidiOutput();
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
@@ -43,6 +44,7 @@ void AppSession::shutdown()
 {
   midiDispatchEnabled.store(false, std::memory_order_release);
   closeMidiInput();
+  closeMidiOutput();
   audioEngine.shutdown();
 }
 
@@ -181,6 +183,48 @@ void AppSession::closeMidiInput()
     midiInput.reset();
   }
   openMidiDeviceId = {};
+}
+
+void AppSession::openDefaultMidiOutput()
+{
+  closeMidiOutput();
+  const auto devices = juce::MidiOutput::getAvailableDevices();
+  if (devices.isEmpty())
+  {
+    midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: nenhum dispositivo (feedback desligado).");
+    return;
+  }
+
+  midiOutput = juce::MidiOutput::openDevice(devices[0].identifier);
+  if (midiOutput == nullptr)
+  {
+    midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: não foi possível abrir «") + devices[0].name
+                       + cuedeck::u8s(u8"».");
+    return;
+  }
+
+  midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: «") + devices[0].name
+                     + cuedeck::u8s(u8"» (feedback GO; Thru desligado).");
+}
+
+void AppSession::closeMidiOutput()
+{
+  midiOutput.reset();
+  midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: fechado.");
+}
+
+void AppSession::sendGoFeedback(const juce::MidiMessage& trigger, double hostTimeSec)
+{
+  if (! midiFeedbackEnabled || midiOutput == nullptr || ! trigger.isNoteOn())
+    return;
+
+  const auto on = juce::MidiMessage::noteOn(trigger.getChannel(), trigger.getNoteNumber(),
+                                            (juce::uint8) 1);
+  const auto off = juce::MidiMessage::noteOff(trigger.getChannel(), trigger.getNoteNumber());
+  midiLoopGuard.rememberOutbound(on, hostTimeSec);
+  midiLoopGuard.rememberOutbound(off, hostTimeSec);
+  midiOutput->sendMessageNow(on);
+  midiOutput->sendMessageNow(off);
 }
 
 void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
@@ -539,6 +583,9 @@ void AppSession::persistMidiBindings()
 void AppSession::handleMidiMessage(const juce::MidiMessage& message)
 {
   const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+  if (midiLoopGuard.isLikelyEcho(message, hostSec))
+    return; // Feedback que voltou pela mesma porta — não dispara.
+
   if (midiClockIn.handleMessage(message, hostSec))
     return; // Clock/transporte MIDI não dispara comandos de espectáculo.
 
@@ -563,5 +610,7 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
   if (! route.command.has_value())
     return;
   commands.dispatch(*route.command);
+  if (*route.command == cuedeck::control::Command::Go)
+    sendGoFeedback(message, hostSec);
 }
 }

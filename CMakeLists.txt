@@ -106,6 +106,8 @@ target_sources(CueDeck PRIVATE
   src/control/MidiClockReceiver.h
   src/control/MtcQuarterFrameDecoder.cpp
   src/control/MtcQuarterFrameDecoder.h
+  src/control/MidiLoopGuard.cpp
+  src/control/MidiLoopGuard.h
   src/media/MediaLibrary.cpp
   src/media/MediaLibrary.h
   src/media/MediaImporter.cpp
@@ -241,6 +243,17 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_events
   )
   add_test(NAME mtc_quarter_frame COMMAND cuedeck_mtc_test)
+
+  add_executable(cuedeck_midi_loop_guard_test
+    tests/unit/midi_loop_guard_test.cpp
+    src/control/MidiLoopGuard.cpp
+  )
+  target_include_directories(cuedeck_midi_loop_guard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_midi_loop_guard_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_core
+  )
+  add_test(NAME midi_loop_guard COMMAND cuedeck_midi_loop_guard_test)
 
   juce_add_console_app(cuedeck_scheduler_test PRODUCT_NAME "cuedeck_scheduler_test")
   target_sources(cuedeck_scheduler_test PRIVATE

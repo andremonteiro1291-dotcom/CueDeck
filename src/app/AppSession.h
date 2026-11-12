@@ -6,6 +6,7 @@
 #include "control/CommandDispatcher.h"
 #include "control/MidiClockReceiver.h"
 #include "control/MidiCommandRouter.h"
+#include "control/MidiLoopGuard.h"
 #include "control/MtcQuarterFrameDecoder.h"
 #include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
@@ -55,6 +56,7 @@ public:
   cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
   juce::String midiClockStatus() const { return midiClockIn.statusText(); }
   juce::String mtcStatus() const { return mtcDecoder.statusText(); }
+  juce::String midiOutputFeedbackStatus() const { return midiOutputStatus; }
 
   AppView currentView() const noexcept { return view; }
   void setView(AppView v) noexcept { view = v; }
@@ -114,6 +116,9 @@ private:
                          bool allowFirstAvailableFallback,
                          juce::String& error);
   void closeMidiInput();
+  void openDefaultMidiOutput();
+  void closeMidiOutput();
+  void sendGoFeedback(const juce::MidiMessage& trigger, double hostTimeSec);
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
 
@@ -129,10 +134,14 @@ private:
   cuedeck::control::MidiCommandRouter midiRouter;
   cuedeck::control::MidiClockReceiver midiClockIn;
   cuedeck::control::MtcQuarterFrameDecoder mtcDecoder;
+  cuedeck::control::MidiLoopGuard midiLoopGuard;
   std::unique_ptr<juce::MidiInput> midiInput;
+  std::unique_ptr<juce::MidiOutput> midiOutput;
   juce::String midiStatus;
+  juce::String midiOutputStatus;
   juce::String openMidiDeviceId;
   std::atomic<bool> midiDispatchEnabled { false };
+  bool midiFeedbackEnabled { true }; // Thru continua desligado; só eco de estado.
 
   AppView view { AppView::Cues };
   SessionMode sessionMode { SessionMode::Preparacao };
