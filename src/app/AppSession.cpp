@@ -1223,14 +1223,31 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
     case SessionMode::Ensaio: snap.sessionMode = "Ensaio"; break;
     default: snap.sessionMode = cuedeck::u8s(u8"Preparação"); break;
   }
+  snap.projectPath = demoProject.getFullPathName();
   snap.deviceStatus = audioEngine.deviceStatus();
   snap.secondaryStatus = audioEngine.secondaryStatus();
+  snap.secondaryOverflowFrames = (juce::int64) audioEngine.secondaryOverflowFrames();
+  snap.secondaryUnderflowBlocks = (juce::int64) audioEngine.secondaryUnderflowBlocks();
   snap.midiInputStatus = midiStatus;
   snap.midiOutputStatus = midiOutputStatus;
   snap.midiClockStatus = midiClockStatus();
   snap.mtcStatus = mtcDecoder.statusText();
   snap.mscStatus = mscDecoder.statusText() + " | " + mmcDecoder.statusText();
   snap.clockLossStatus = clockLossStatus;
+  {
+    const auto probe = pluginHost.probe();
+    juce::String stateLabel = "NotConfigured";
+    if (probe.state == cuedeck::plugins::Vst3HostState::HostReady)
+      stateLabel = "HostReady";
+    else if (probe.state == cuedeck::plugins::Vst3HostState::SdkPresent)
+      stateLabel = "SdkPresent";
+    snap.vstProbeStatus = stateLabel + " — " + juce::String(probe.detail)
+                          + (probe.outOfProcessHosting
+                               ? cuedeck::u8s(u8" · OOP")
+                               : cuedeck::u8s(u8" · em processo (sem OOP)"));
+  }
+  snap.timecodeFps = tcClock.frameRate();
+  snap.timecodeLocked = tcClock.isLocked();
   snap.sampleRate = audioEngine.sampleRate();
   snap.bufferSize = audioEngine.bufferSize();
   snap.maxVoices = cuedeck::audio::AudioEngine::kMaxVoices;

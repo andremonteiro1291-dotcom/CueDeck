@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `5aa72e6` — SideNav Timeline · TC meta honesto · tooltips transporte · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME/manual.
+**HEAD:** (actualizar após commit) — diagnóstico alargado · ClipRegion CTest · SideNav Timeline · TC honesto · Ctrl+.
 
-Build Release + CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release + **33/33** CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · Pause/Rearmar · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown · preflight→cue · sync só leitura · tooltip lista · demo notas · SideNav Timeline · TC sem LOCK falso · tooltips GO/Pausa/Stop/PANIC · Ctrl+. Stop · preflight MidiSend sem OUT · LEIA-ME portátil
+Timeline Espetáculo · cor · título * · Ctrl+P · TSV · Pause/Rearmar · Learn Arm · notas · Stop/Pause/Resume All · religar · Wait countdown · tooltips · SideNav Timeline · TC sem LOCK falso · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME · diagnóstico (caminho/VST/ASRC/TC) · teste ClipRegion
 
 ### Ainda por fazer (hardware / fase maior)
 

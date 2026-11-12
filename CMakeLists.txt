@@ -503,6 +503,21 @@ if(CUEDECK_BUILD_TESTS)
   )
   add_test(NAME diagnostic_export COMMAND cuedeck_diag_test)
 
+  juce_add_console_app(cuedeck_clip_region_test PRODUCT_NAME "cuedeck_clip_region_test")
+  target_sources(cuedeck_clip_region_test PRIVATE
+    tests/unit/clip_region_test.cpp
+    src/media/ClipRegion.cpp
+  )
+  target_include_directories(cuedeck_clip_region_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_clip_region_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_clip_region_test PRIVATE
+    juce::juce_core
+  )
+  add_test(NAME clip_region COMMAND cuedeck_clip_region_test)
+
   add_executable(cuedeck_path_safety_test
     tests/unit/path_safety_test.cpp
     src/media/PathSafety.cpp

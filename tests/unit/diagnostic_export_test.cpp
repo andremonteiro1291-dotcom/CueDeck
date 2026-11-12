@@ -7,10 +7,16 @@ int main()
   cuedeck::diagnostics::DiagnosticSnapshot snap;
   snap.osName = "test-os";
   snap.projectName = "Show Demo";
+  snap.projectPath = "C:/tmp/show.json";
   snap.sessionMode = "Ensaio";
   snap.cueCount = 7;
   snap.snapshotCount = 2;
   snap.deviceStatus = "PA OK";
+  snap.secondaryOverflowFrames = 3;
+  snap.secondaryUnderflowBlocks = 1;
+  snap.vstProbeStatus = "NotConfigured — host desactivado · em processo (sem OOP)";
+  snap.timecodeFps = 25;
+  snap.timecodeLocked = false;
   snap.sampleRate = 48000;
   snap.bufferSize = 256;
   snap.maxVoices = 16;
@@ -32,7 +38,13 @@ int main()
   if (! text.contains("48000") || ! text.contains("PA OK") || ! text.contains("ok.demo")
       || ! text.contains("Show Demo") || ! text.contains("Ensaio") || ! text.contains("Cues: 7")
       || ! text.contains("Mapa MIDI") || ! text.contains("note #36")
-      || ! text.contains("Por guardar: sim") || ! text.contains("PANIC: não"))
+      || ! text.contains("Por guardar: sim") || ! text.contains("PANIC: não")
+      || ! text.contains("C:/tmp/show.json")
+      || ! text.contains("ASRC overflow (frames): 3")
+      || ! text.contains("ASRC underflow (blocos): 1")
+      || ! text.contains("NotConfigured")
+      || ! text.contains("TC interno")
+      || ! text.contains("25 fps"))
   {
     std::cerr << "conteúdo do diagnóstico incompleto\n";
     return 1;

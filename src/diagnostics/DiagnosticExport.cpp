@@ -13,6 +13,7 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "Versão: " << snap.appVersion << "\n";
   text << "SO: " << snap.osName << "\n";
   text << cuedeck::u8s(u8"Projecto: ") << (snap.projectName.isNotEmpty() ? snap.projectName : "(sem nome)") << "\n";
+  text << cuedeck::u8s(u8"Caminho: ") << (snap.projectPath.isNotEmpty() ? snap.projectPath : "(sem ficheiro)") << "\n";
   text << "Modo: " << (snap.sessionMode.isNotEmpty() ? snap.sessionMode : "?") << "\n";
   text << cuedeck::u8s(u8"Por guardar: ") << (snap.projectDirty ? "sim" : "não") << "\n";
   text << "PANIC: " << (snap.panicked ? "sim" : "não") << "\n";
@@ -28,13 +29,20 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "- Vozes activas / tecto: " << snap.activeVoices << " / " << snap.maxVoices << "\n";
   text << "- PA aberto: " << (snap.primaryOpen ? "sim" : "não") << "\n";
   text << "- PA: " << snap.deviceStatus << "\n";
-  text << "- Secundária: " << snap.secondaryStatus << "\n\n";
+  text << "- Secundária: " << snap.secondaryStatus << "\n";
+  text << "- ASRC overflow (frames): " << snap.secondaryOverflowFrames << "\n";
+  text << "- ASRC underflow (blocos): " << snap.secondaryUnderflowBlocks << "\n\n";
   text << "## MIDI / Sync\n\n";
   text << "- IN: " << snap.midiInputStatus << "\n";
   text << "- OUT: " << snap.midiOutputStatus << "\n";
   text << "- Clock: " << snap.midiClockStatus << "\n";
   text << "- MTC: " << snap.mtcStatus << "\n";
   text << "- MSC: " << snap.mscStatus << "\n";
+  text << "- TC: " << snap.timecodeFps << " fps · "
+       << (snap.timecodeLocked ? "LOCK (fonte externa)" : cuedeck::u8s(u8"TC interno · sem lock HW")) << "\n";
+  text << "- VST3: " << (snap.vstProbeStatus.isNotEmpty()
+                           ? snap.vstProbeStatus
+                           : cuedeck::u8s(u8"(sem probe)")) << "\n";
   text << "- Perda de relógio: " << (snap.clockLossStatus.isNotEmpty()
                                         ? snap.clockLossStatus
                                         : cuedeck::u8s(u8"(nenhuma)")) << "\n\n";

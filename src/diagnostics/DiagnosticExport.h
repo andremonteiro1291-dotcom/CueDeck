@@ -10,6 +10,7 @@ struct DiagnosticSnapshot
   juce::String appVersion { "0.1.0" };
   juce::String osName;
   juce::String projectName;
+  juce::String projectPath;
   juce::String sessionMode;
   int cueCount = 0;
   int snapshotCount = 0;
@@ -17,12 +18,17 @@ struct DiagnosticSnapshot
   juce::StringArray snapshotNames;
   juce::String deviceStatus;
   juce::String secondaryStatus;
+  juce::int64 secondaryOverflowFrames = 0;
+  juce::int64 secondaryUnderflowBlocks = 0;
   juce::String midiInputStatus;
   juce::String midiOutputStatus;
   juce::String midiClockStatus;
   juce::String mtcStatus;
   juce::String mscStatus;
   juce::String clockLossStatus;
+  juce::String vstProbeStatus;
+  int timecodeFps = 0;
+  bool timecodeLocked = false;
   juce::StringArray preflightLines;
   juce::StringArray midiMapLines;
   int sampleRate = 0;
