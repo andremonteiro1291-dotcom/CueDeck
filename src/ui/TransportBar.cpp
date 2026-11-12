@@ -57,7 +57,7 @@ TransportBar::TransportBar()
   addAndMakeVisible(remainingLabel);
 
   styleButton(pauseButton, surface, text);
-  pauseButton.setTooltip(cuedeck::u8s(u8"Pausa — Ctrl+Space"));
+  pauseButton.setTooltip(cuedeck::u8s(u8"Pausa todas as vozes activas — Ctrl+Space (não avança a standby)"));
   pauseButton.onClick = [this]
   {
     if (onPause)
