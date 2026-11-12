@@ -61,6 +61,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Preflight números/grupos/paths | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child`, `midisend.invalid`, `timecode.invalid`, `media.empty-path`, `wait.zero-duration`, `fade.missing-bus`, `secondary.clocks-independent` | feito |
 | Entrada em Espetáculo | `MainComponent` onModeChanged | resumo preflight na status bar; autosave off | feito |
 | Guardar como / Reabrir ficheiro | `MainComponent` FileChooser + `saveProjectToFile` | UI; bloqueado em Espetáculo | feito |
+| Restaurar backup rotativo | `restoreProjectFromBackup` + Definições | `.bak1`–`.bak3`; sem autoplay; bloqueado em Espetáculo | feito |
 | Projecto vazio / demo / nome | `makeBlankProject` + Definições | UI Geral | feito |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 

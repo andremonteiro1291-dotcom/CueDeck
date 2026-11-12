@@ -411,6 +411,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
 
   int zeroWait = 0;
   int badFade = 0;
+  int zeroFade = 0;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
@@ -428,7 +429,13 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
         }
       }
       if (! hasBus)
+      {
         ++badFade;
+        continue;
+      }
+      const double fade = cue.fadeOutSec > 0.0 ? cue.fadeOutSec : cue.fadeSec;
+      if (fade <= 0.0)
+        ++zeroFade;
     }
   }
   if (zeroWait > 0)
@@ -442,6 +449,12 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     addItem(items, PreflightSeverity::Warn, "fade.missing-bus",
             cuedeck::u8s(u8"Há ") + juce::String(badFade)
               + cuedeck::u8s(u8" cue(s) Fade sem busSends/busId. O GO avança sem rampa."));
+  }
+  if (zeroFade > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "fade.zero-duration",
+            cuedeck::u8s(u8"Há ") + juce::String(zeroFade)
+              + cuedeck::u8s(u8" cue(s) Fade com duração ≤ 0. A rampa não é audível."));
   }
 
   int oscSend = 0;
