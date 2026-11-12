@@ -189,6 +189,34 @@ bool AudioEngine::isBusSolo(const juce::String& busId) const
   return false;
 }
 
+void AudioEngine::stopCue(const juce::String& cueId)
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+    if (v.inUse && v.cueId == cueId)
+    {
+      v.stopping = true;
+      v.fadeStep = -v.fadeGain / (float) juce::jmax(1, currentSampleRate / 10);
+    }
+}
+
+void AudioEngine::pauseResumeCue(const juce::String& cueId)
+{
+  const juce::ScopedLock sl(lock);
+  bool resume = false;
+  for (const auto& v : voices)
+    if (v.inUse && v.cueId == cueId && v.paused) resume = true;
+  for (auto& v : voices)
+    if (v.inUse && v.cueId == cueId) v.paused = ! resume;
+}
+
+void AudioEngine::setCueLoop(const juce::String& cueId, bool enabled)
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+    if (v.inUse && v.cueId == cueId) v.loopRegion = enabled;
+}
+
 void AudioEngine::freeVoice(Voice& v)
 {
   // setSource(nullptr) corta a voz sem esperar pelo callback.
@@ -197,6 +225,7 @@ void AudioEngine::freeVoice(Voice& v)
   // (ou dentro do próprio callback).
   v.transport.setSource(nullptr);
   v.source.reset();
+  v.sends.clear();
   v.inUse = false;
   v.paused = false;
   v.stopping = false;
@@ -341,6 +370,27 @@ bool AudioEngine::playFile(const juce::File& file,
                            const PlayRegion& region,
                            juce::String& error)
 {
+  return playFileToOutputs(file, {{ busId, 0.0 }}, label, gainDb, cueId, region, error);
+}
+
+void AudioEngine::setRouting(const std::vector<cuedeck::persistence::RoutingEntry>& routing)
+{
+  const juce::ScopedLock sl(lock);
+  outputRouting = routing;
+}
+
+bool AudioEngine::playFileToOutputs(const juce::File& file,
+                                    const std::vector<cuedeck::persistence::BusSend>& sends,
+                                    const juce::String& label, double gainDb,
+                                    const juce::String& cueId, const PlayRegion& region,
+                                    juce::String& error)
+{
+  if (sends.empty())
+  {
+    error = cuedeck::u8s(u8"Selecione pelo menos uma saída para esta cue.");
+    return false;
+  }
+  const auto busId = sends.front().busId;
   if (panicked.load())
   {
     error = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
@@ -378,6 +428,34 @@ bool AudioEngine::playFile(const juce::File& file,
     endSec = lengthSec;
 
   const juce::ScopedLock sl(lock);
+  for (const auto& send : sends)
+  {
+    const auto bus = std::find_if(buses.begin(), buses.end(), [&](const auto& item) { return item.id == send.busId; });
+    if (bus == buses.end() || ! std::isfinite(send.gainDb))
+    {
+      error = cuedeck::u8s(u8"A cue contém uma saída ou um nível de envio inválido.");
+      return false;
+    }
+    if (outputRouting.empty()) continue;
+    const auto route = std::find_if(outputRouting.begin(), outputRouting.end(), [&](const auto& item) { return item.busId == send.busId; });
+    const bool primary = route != outputRouting.end()
+                         && (route->deviceEndpointId == "dev.primary"
+                             || (route->deviceEndpointId == "dev.wasapi.default" && ! isClickBus(send.busId) && send.busId != "bus.preview"));
+    const bool secondary = route != outputRouting.end() && route->deviceEndpointId == "dev.secondary" && secondaryOpen.load()
+                           && secondaryStatus().startsWith(route->deviceLabel + " @ ");
+    const auto* currentDevice = deviceManager.getCurrentAudioDevice();
+    if (primary && route->deviceEndpointId == "dev.primary" && currentDevice != nullptr
+        && currentDevice->getName() != route->deviceLabel)
+    {
+      error = cuedeck::u8s(u8"O dispositivo configurado para esta saída não está aberto.");
+      return false;
+    }
+    if (route == outputRouting.end() || route->channels.empty() || (! primary && ! secondary))
+    {
+      error = cuedeck::u8s(u8"A saída «") + bus->name + cuedeck::u8s(u8"» não tem dispositivo disponível. Configure-a em Saídas.");
+      return false;
+    }
+  }
   const int idx = findFreeVoice();
   if (idx < 0)
   {
@@ -397,6 +475,7 @@ bool AudioEngine::playFile(const juce::File& file,
   // callbackLock, por isso não há espera cruzada.
   v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
   v.busId = busId;
+  v.sends = sends;
   v.label = label;
   v.cueId = cueId;
   v.lengthSec = lengthSec;
@@ -446,8 +525,15 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   setup.bufferSize = juce::jmax(16, bufferSize);
   setup.useDefaultInputChannels = false;
   setup.inputChannels.clear();
-  if (setup.outputChannels.countNumberOfSetBits() == 0)
-    setup.outputChannels.setRange(0, 2, true);
+  int outputCount = 2;
+  {
+    const juce::ScopedLock sl(lock);
+    for (const auto& route : outputRouting)
+      if (route.deviceEndpointId == "dev.primary")
+        for (const int channel : route.channels) outputCount = juce::jmax(outputCount, channel + 1);
+  }
+  setup.useDefaultOutputChannels = false;
+  setup.outputChannels.setRange(0, juce::jlimit(2, 32, outputCount), true);
 
   const juce::String juceError = deviceManager.setAudioDeviceSetup(setup, true);
   if (juceError.isNotEmpty())
@@ -829,9 +915,18 @@ std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
     VoiceSnapshot s;
     s.label = v.label;
     s.busId = v.busId;
-    s.lengthSec = v.lengthSec;
-    s.positionSec = v.transport.getCurrentPosition();
-    s.progress = v.lengthSec > 0.0 ? juce::jlimit(0.0, 1.0, s.positionSec / v.lengthSec) : 0.0;
+    s.cueId = v.cueId;
+    s.loop = v.loopRegion;
+    s.lengthSec = v.regionEndSec > v.regionStartSec ? v.regionEndSec : v.lengthSec;
+    const double end = s.lengthSec;
+    s.lengthSec = juce::jmax(0.0, end - v.regionStartSec);
+    s.positionSec = juce::jlimit(0.0, s.lengthSec, v.transport.getCurrentPosition() - v.regionStartSec);
+    s.progress = s.lengthSec > 0.0 ? juce::jlimit(0.0, 1.0, s.positionSec / s.lengthSec) : 0.0;
+    juce::StringArray outputs;
+    for (const auto& send : v.sends)
+      for (const auto& bus : buses)
+        if (bus.id == send.busId) outputs.add(bus.name);
+    s.outputLabel = outputs.joinIntoString(" + ");
     s.playing = v.transport.isPlaying() && ! v.paused;
     out.push_back(s);
   }
@@ -1180,43 +1275,53 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       continue;
     }
 
-    // O click não vai para o PA. Com a saída secundária aberta, segue só no FIFO dela.
-    const bool isClick = isClickBus(v.busId);
-    const bool toPa = ! isClick && v.busId != "bus.preview";
-    const juce::String* busRole = nullptr;
-    for (const auto& bus : buses)
-      if (bus.id == v.busId) { busRole = &bus.role; break; }
-    const bool recordBus = recordMasters && masterRecorder.shouldRecordBus(v.busId, busRole);
-    const float gain = busGainLinear(v.busId);
-    const int outCh = juce::jmin(2, numOutputChannels);
-
-    size_t busIndex = 0;
-    for (size_t bi = 0; bi < buses.size(); ++bi)
-      if (buses[bi].id == v.busId) { busIndex = bi; break; }
-
-    float peakL = 0.0f, peakR = 0.0f;
-    for (int ch = 0; ch < outCh; ++ch)
+    for (const auto& send : v.sends)
     {
-      const float* src = temp.getReadPointer(juce::jmin(ch, temp.getNumChannels() - 1));
-      float* dst = outputChannelData[ch];
-      for (int i = 0; i < numSamples; ++i)
+      const bool isClick = isClickBus(send.busId);
+      const cuedeck::persistence::RoutingEntry* route = nullptr;
+      for (const auto& entry : outputRouting)
+        if (entry.busId == send.busId) { route = &entry; break; }
+      const bool secondary = route != nullptr && route->deviceEndpointId == "dev.secondary";
+      const bool primary = route != nullptr
+                           && (route->deviceEndpointId == "dev.primary"
+                               || (route->deviceEndpointId == "dev.wasapi.default"
+                                   && ! isClick && send.busId != "bus.preview"));
+      const bool legacyPrimary = outputRouting.empty() && ! isClick && send.busId != "bus.preview";
+      const bool legacySecondary = outputRouting.empty() && isClick;
+      const juce::String* busRole = nullptr;
+      size_t busIndex = buses.size();
+      for (size_t bi = 0; bi < buses.size(); ++bi)
+        if (buses[bi].id == send.busId) { busIndex = bi; busRole = &buses[bi].role; break; }
+      if (busIndex == buses.size())
+        continue;
+      const bool recordBus = recordMasters && masterRecorder.shouldRecordBus(send.busId, busRole);
+      const float gain = busGainLinear(send.busId) * (float) std::pow(10.0, send.gainDb / 20.0);
+      float peaks[2] { 0.0f, 0.0f };
+      for (int ch = 0; ch < 2; ++ch)
       {
-        const float s = src[i] * gain;
-        if (toPa && dst != nullptr)
-          dst[i] += s;
-        if (isClick && feedSecondary && i < secondaryFrames)
-          clickToSecondary[(size_t) i * 2 + (size_t) juce::jmin(ch, 1)] += s;
-        if (recordBus && i < recordFrames)
-          masterToRecord[(size_t) i * 2 + (size_t) juce::jmin(ch, 1)] += s;
-        if (ch == 0) peakL = juce::jmax(peakL, std::abs(s));
-        else peakR = juce::jmax(peakR, std::abs(s));
+        const float* src = temp.getReadPointer(ch);
+        const int channel = route != nullptr
+                              ? (ch < (int) route->channels.size() ? route->channels[(size_t) ch] : (route->channels.size() == 1 ? route->channels.front() : -1))
+                              : ch;
+        for (int i = 0; i < numSamples; ++i)
+        {
+          const bool mono = route != nullptr && (route->channels.size() == 1 || (route->channels.size() == 2 && route->channels[0] == route->channels[1]));
+          const float sample = src[i] * gain * (mono ? 0.5f : 1.0f);
+          if ((primary || legacyPrimary) && juce::isPositiveAndBelow(channel, numOutputChannels)
+              && outputChannelData[channel] != nullptr)
+            outputChannelData[channel][i] += sample;
+          if ((secondary || legacySecondary) && feedSecondary && channel >= 0 && channel < 2 && i < secondaryFrames)
+            clickToSecondary[(size_t) i * 2 + (size_t) channel] += sample;
+          if (recordBus && i < recordFrames)
+            masterToRecord[(size_t) i * 2 + (size_t) ch] += sample;
+          peaks[ch] = juce::jmax(peaks[ch], std::abs(sample));
+        }
       }
-    }
-
-    if (busIndex < meterPeakL.size())
-    {
-      meterPeakL[busIndex].store(juce::jmax(meterPeakL[busIndex].load(), peakL));
-      meterPeakR[busIndex].store(juce::jmax(meterPeakR[busIndex].load(), peakR));
+      if (busIndex < meterPeakL.size())
+      {
+        meterPeakL[busIndex].store(juce::jmax(meterPeakL[busIndex].load(), peaks[0]));
+        meterPeakR[busIndex].store(juce::jmax(meterPeakR[busIndex].load(), peaks[1]));
+      }
     }
 
     if (finished)

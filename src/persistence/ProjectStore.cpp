@@ -755,11 +755,12 @@ bool ProjectStore::updateSelectedCueGainFade(const juce::String& cueId, double g
   {
     if (c.id == cueId)
     {
+      const double delta = gainDb - c.gainDb;
       c.gainDb = gainDb;
       c.fadeSec = fadeSec;
       c.fadeOutSec = fadeSec;
-      if (! c.busSends.empty())
-        c.busSends.front().gainDb = gainDb;
+      for (auto& send : c.busSends)
+        send.gainDb = c.type.equalsIgnoreCase("Fade") ? gainDb : send.gainDb + delta;
       dirty = true;
       return true;
     }
