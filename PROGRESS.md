@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `513e427` — Pads help · Settings Espetáculo · preflight nº · mapa MIDI · docs 33.
+**HEAD:** `dc7bdfb` — Timeline Dividir · inspector hints · SideNav tooltips · preflight cueIds · filtro vazio.
 
 Build Release + **33/33** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-SideNav Timeline · TC honesto · Ctrl+. · tooltips · MidiSend OUT · LEIA-ME · diagnóstico alargado · ClipRegion · Pads help · Settings lock · preflight cueId/nº vazio · mapa MIDI ordenado · docs
+SideNav Timeline/tooltips · TC honesto · Ctrl+. · MidiSend OUT · LEIA-ME · diagnóstico · ClipRegion · Pads · Settings lock · preflight nº/cueId · mapa MIDI · Timeline só Dividir · inspector All/OSC/Snapshot · filtro vazio
 
 ### Ainda por fazer (hardware / fase maior)
 
