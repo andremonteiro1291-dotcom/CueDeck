@@ -151,6 +151,17 @@ void MainComponent::wireCallbacks()
 {
   sideNav.onViewChanged = [this](cuedeck::app::AppView v) { showView(v); };
 
+  topBar.onModeChanged = [this](int mode)
+  {
+    using cuedeck::app::SessionMode;
+    switch (mode)
+    {
+      case 1: session.setMode(SessionMode::Espetaculo); break;
+      case 2: session.setMode(SessionMode::Ensaio); break;
+      default: session.setMode(SessionMode::Preparacao); break;
+    }
+  };
+
   transportBar.onGo = [this] { onGo(); };
   transportBar.onPause = [this] { onPause(); };
   transportBar.onStop = [this] { onStop(); };

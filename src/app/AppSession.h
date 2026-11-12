@@ -15,6 +15,14 @@
 
 namespace cuedeck::app
 {
+/** Modos exclusivos de trabalho. Preparação é o de omissão. Trocar de modo não toca nem pára. */
+enum class SessionMode
+{
+  Preparacao,
+  Espetaculo,
+  Ensaio
+};
+
 /** Estado partilhado da aplicação — UI só observa e despacha comandos. */
 class AppSession
 {
@@ -39,6 +47,9 @@ public:
 
   AppView currentView() const noexcept { return view; }
   void setView(AppView v) noexcept { view = v; }
+
+  SessionMode mode() const noexcept { return sessionMode; }
+  void setMode(SessionMode next) noexcept;
 
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
@@ -74,6 +85,7 @@ private:
   cuedeck::control::MidiCommandRouter midiRouter;
 
   AppView view { AppView::Cues };
+  SessionMode sessionMode { SessionMode::Preparacao };
   juce::File demoWav;
   juce::File demoProject;
   juce::File mediaRoot;

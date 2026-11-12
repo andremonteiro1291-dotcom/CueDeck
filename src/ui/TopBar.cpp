@@ -42,6 +42,21 @@ TopBar::TopBar()
 
   conceptPill.setVisible(false);
 
+  auto setupMode = [this](juce::TextButton& button, const juce::String& label, int mode)
+  {
+    button.setButtonText(label);
+    button.setWantsKeyboardFocus(false);
+    button.setMouseClickGrabsKeyboardFocus(false);
+    button.setClickingTogglesState(true);
+    button.setRadioGroupId(2401);
+    button.onClick = [this, mode] { applyMode(mode, true); };
+    addAndMakeVisible(button);
+  };
+  setupMode(preparacaoButton, cuedeck::u8s(u8"Preparação"), 0);
+  setupMode(espetaculoButton, cuedeck::u8s(u8"Espetáculo"), 1);
+  setupMode(ensaioButton, cuedeck::u8s(u8"Ensaio"), 2);
+  applyMode(0, false);
+
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
   timecodeLabel.setColour(juce::Label::textColourId, text);
   timecodeLabel.setJustificationType(juce::Justification::centredRight);
@@ -121,11 +136,53 @@ void TopBar::resized()
 
   // Engine.
   engineLabel.setBounds(area.removeFromLeft(72));
+  area.removeFromLeft(12);
 
   // Timecode à direita.
   auto right = area.removeFromRight(180);
   timecodeLabel.setBounds(right.removeFromTop(right.getHeight() / 2 + 4));
   timecodeMetaLabel.setBounds(right.withTrimmedRight(12));
+  area.removeFromRight(12);
+
+  // Preparação, Espetáculo, Ensaio — um só activo.
+  const int gap = 4;
+  int buttonW = 120;
+  if (area.getWidth() < buttonW * 3 + gap * 2)
+    buttonW = juce::jmax(64, (area.getWidth() - gap * 2) / 3);
+  const int used = buttonW * 3 + gap * 2;
+  auto modes = area.withSizeKeepingCentre(juce::jmin(used, area.getWidth()), area.getHeight());
+  preparacaoButton.setBounds(modes.removeFromLeft(buttonW));
+  modes.removeFromLeft(juce::jmin(gap, modes.getWidth()));
+  espetaculoButton.setBounds(modes.removeFromLeft(juce::jmin(buttonW, modes.getWidth())));
+  modes.removeFromLeft(juce::jmin(gap, modes.getWidth()));
+  ensaioButton.setBounds(modes);
+}
+
+void TopBar::styleModeButton(juce::TextButton& button)
+{
+  using namespace tokens;
+  const bool on = button.getToggleState();
+  button.setColour(juce::TextButton::buttonColourId, on ? accent : surface);
+  button.setColour(juce::TextButton::buttonOnColourId, accent);
+  button.setColour(juce::TextButton::textColourOffId, on ? background : text);
+  button.setColour(juce::TextButton::textColourOnId, background);
+}
+
+void TopBar::applyMode(int mode, bool notify)
+{
+  mode = juce::jlimit(0, 2, mode);
+  const bool changed = mode != selectedMode;
+  selectedMode = mode;
+
+  juce::TextButton* buttons[] = { &preparacaoButton, &espetaculoButton, &ensaioButton };
+  for (int i = 0; i < 3; ++i)
+  {
+    buttons[i]->setToggleState(i == mode, juce::dontSendNotification);
+    styleModeButton(*buttons[i]);
+  }
+
+  if (notify && changed && onModeChanged)
+    onModeChanged(mode);
 }
 
 void TopBar::setProjectName(const juce::String& name)

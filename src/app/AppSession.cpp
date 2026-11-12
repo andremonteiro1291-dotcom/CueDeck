@@ -33,6 +33,11 @@ void AppSession::shutdown()
   audioEngine.shutdown();
 }
 
+void AppSession::setMode(SessionMode next) noexcept
+{
+  sessionMode = next;
+}
+
 void AppSession::tick(double deltaSec)
 {
   if (! tcClock.isRunning())
@@ -130,6 +135,13 @@ bool AppSession::chooseAndImport(juce::String& relativeOut, juce::String& error)
 
 bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String& error)
 {
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se substituem ficheiros.");
+    statusMessage = error;
+    return false;
+  }
+
   auto* cue = scheduler.selectedCue();
   if (cue == nullptr)
   {
@@ -176,6 +188,13 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
 
 bool AppSession::importAudioForSelectedCue(juce::String& error)
 {
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se substituem ficheiros.");
+    statusMessage = error;
+    return false;
+  }
+
   auto chooser = std::make_shared<juce::FileChooser>(
     "Ficheiro da cue",
     juce::File(),
