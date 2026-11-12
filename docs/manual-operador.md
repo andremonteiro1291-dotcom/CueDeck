@@ -104,6 +104,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Carregar demo** / **Projecto vazio**: Configurações → Geral (sem autoplay; use Guardar como…). Vazio = só buses/routing.
 - **Exportar folha de cues**: Configurações → Geral ou Ctrl+E — TSV em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
 - **Copiar caminho do projecto**: Configurações → Geral — caminho absoluto do `.json` actual para a área de transferência.
+- **Restaurar backup .bak**: Configurações → Geral — carrega `.bak1`–`.bak3` mais recente junto do projecto (sem autoplay; bloqueado em Espetáculo).
 
 ## Limitações
 

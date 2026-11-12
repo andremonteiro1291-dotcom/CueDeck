@@ -108,6 +108,14 @@ SettingsView::SettingsView()
       onCopyProjectPath();
   };
   addAndMakeVisible(copyProjectPathButton);
+  restoreBackupButton.setColour(juce::TextButton::buttonColourId, surface);
+  restoreBackupButton.setColour(juce::TextButton::textColourOffId, text);
+  restoreBackupButton.onClick = [this]
+  {
+    if (onRestoreBackup)
+      onRestoreBackup();
+  };
+  addAndMakeVisible(restoreBackupButton);
   relinkMediaButton.setColour(juce::TextButton::buttonColourId, surface);
   relinkMediaButton.setColour(juce::TextButton::textColourOffId, text);
   relinkMediaButton.onClick = [this]
@@ -563,6 +571,8 @@ void SettingsView::resized()
     content.removeFromTop(8);
     auto rowPath = content.removeFromTop(28);
     copyProjectPathButton.setBounds(rowPath.removeFromLeft(220));
+    rowPath.removeFromLeft(8);
+    restoreBackupButton.setBounds(rowPath.removeFromLeft(180));
     content.removeFromTop(8);
     auto row2 = content.removeFromTop(28);
     relinkMediaButton.setBounds(row2.removeFromLeft(140));
@@ -993,6 +1003,7 @@ void SettingsView::updateSectionVisibility()
   exportDiagButton.setVisible(geral);
   exportCueSheetButton.setVisible(geral);
   copyProjectPathButton.setVisible(geral);
+  restoreBackupButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
   captureSnapshotButton.setVisible(geral);
   removeLastSnapshotButton.setVisible(geral);

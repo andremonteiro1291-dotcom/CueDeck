@@ -33,6 +33,7 @@ public:
   std::function<void()> onExportDiagnostic;
   std::function<void()> onExportCueSheet;
   std::function<void()> onCopyProjectPath;
+  std::function<void()> onRestoreBackup;
   std::function<void()> onRelinkMedia;
   std::function<void()> onCaptureSnapshot;
   std::function<void()> onRemoveLastSnapshot;
@@ -101,6 +102,7 @@ private:
   juce::TextButton exportDiagButton { cuedeck::u8s(u8"Exportar diagnóstico") };
   juce::TextButton exportCueSheetButton { cuedeck::u8s(u8"Exportar folha de cues") };
   juce::TextButton copyProjectPathButton { cuedeck::u8s(u8"Copiar caminho do projecto") };
+  juce::TextButton restoreBackupButton { cuedeck::u8s(u8"Restaurar backup .bak") };
   juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media") };
   juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
   juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };

@@ -614,8 +614,19 @@ bool AppSession::resetToBlankProject(juce::String& error)
 
 bool AppSession::restoreProjectFromBackup(juce::String& error)
 {
-  if (! projectStore.restoreFromLatestBackup(demoProject, error))
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se restaura backup.");
+    statusMessage = error;
     return false;
+  }
+  if (! projectStore.restoreFromLatestBackup(demoProject, error))
+  {
+    if (error.isEmpty())
+      error = cuedeck::u8s(u8"Nenhum backup .bak1–.bak3 encontrado junto do projecto.");
+    statusMessage = error;
+    return false;
+  }
 
   applyLoadedProjectState();
   recentStore.touch(demoProject);

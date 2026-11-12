@@ -781,6 +781,21 @@ void MainComponent::wireCallbacks()
     statusBar.setText(cuedeck::u8s(u8"Caminho do projecto na área de transferência: ") + path,
                       juce::dontSendNotification);
   };
+  settingsView.onRestoreBackup = [this]
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se restaura backup."),
+                        juce::dontSendNotification);
+      return;
+    }
+    juce::String error;
+    if (! session.restoreProjectFromBackup(error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onOpenRecentProject = [this](const juce::File& file)
   {
     juce::String error;
