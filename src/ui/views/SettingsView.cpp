@@ -130,6 +130,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(resetBlankButton);
   exportDiagButton.setColour(juce::TextButton::buttonColourId, accent);
   exportDiagButton.setColour(juce::TextButton::textColourOffId, background);
+  exportDiagButton.setTooltip(cuedeck::u8s(u8"Markdown em Documentos/CueDeck — só local, sem telemetria; não substitui Guardar o .json"));
   exportDiagButton.onClick = [this]
   {
     if (onExportDiagnostic)
