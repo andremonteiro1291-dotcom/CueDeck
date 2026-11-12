@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `fd6fda7` — captura liga Snapshot vazio; preflight MidiSend/TC; Guardar como/Reabrir; MMC.
+**HEAD:** `22fedb8` — Carregar demo; Ctrl+S/O; Snapshot auto-link; preflight MidiSend/TC; MMC.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+Build Release + **32/32** CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot capture/remove/auto-link · MSC Q_list · MMC · MidiSend note/noteoff/cc/pc/pb/cp/kp · Fade/Timecode insert · mediaPath UI · Guardar como / Reabrir · limpar recentes · prune · Espetáculo mute/solo · preflight alargado · vswhere · docs/limitacoes.md
+Snapshot capture/remove/auto-link · MSC Q_list · MMC · MidiSend note/noteoff/cc/pc/pb/cp/kp · Fade/Timecode insert · mediaPath UI · Guardar como / Reabrir / demo · Ctrl+S/O · limpar recentes · prune · Espetáculo mute/solo · preflight alargado · vswhere · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
