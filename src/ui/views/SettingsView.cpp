@@ -10,6 +10,14 @@ juce::Font SettingsView::segoe(float height, int style)
   return juce::Font(juce::FontOptions("Segoe UI", height, style));
 }
 
+void SettingsView::setShowLockedHint(bool locked)
+{
+  titleLabel.setText(locked
+                       ? cuedeck::u8s(u8"Configurações (Espetáculo — Aplicar bloqueado)")
+                       : cuedeck::u8s(u8"Configurações"),
+                     juce::dontSendNotification);
+}
+
 SettingsView::SettingsView()
 {
   using namespace tokens;

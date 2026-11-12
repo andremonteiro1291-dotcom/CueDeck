@@ -65,6 +65,8 @@ public:
   void setSnapshotCount(int count);
   void setProjectName(const juce::String& name);
   juce::String getDraftProjectName() const;
+  /** Em Espetáculo: cabeçalho lembra que Aplicar/dispositivos estão bloqueados. */
+  void setShowLockedHint(bool locked);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);

@@ -1208,6 +1208,7 @@ void MainComponent::refreshAll()
     settingsView.setRecentProjects(recent);
     settingsView.setSnapshotCount((int) project.snapshots.size());
     settingsView.setProjectName(project.name);
+    settingsView.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   }
   {
     auto secondary = session.engine().secondaryStatus();
