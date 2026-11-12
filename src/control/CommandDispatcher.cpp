@@ -153,6 +153,21 @@ bool prepareAudioChild(const cuedeck::persistence::CueDefinition& child,
 
 namespace cuedeck::control
 {
+bool CommandDispatcher::playAudio(const juce::File& file, const juce::String& busId,
+                                  const juce::String& label, double gainDb,
+                                  const juce::String& cueId,
+                                  const cuedeck::audio::PlayRegion& region, juce::String& error)
+{
+  if (const auto* cue = findProjectCue(store, cueId))
+    if (! cue->busSends.empty())
+    {
+      auto sends = cue->busSends;
+      for (auto& send : sends) send.gainDb -= cue->gainDb;
+      return engine->playFileToOutputs(file, sends, label, cue->gainDb, cueId, region, error);
+    }
+  return engine->playFile(file, busId, label, gainDb, cueId, region, error);
+}
+
 CommandDispatcher::~CommandDispatcher()
 {
   if (engine != nullptr)
@@ -181,6 +196,18 @@ void CommandDispatcher::selectCue(const juce::String& cueId)
     return;
   scheduler->selectById(cueId);
   // Select ≠ Play: não chama engine.
+}
+
+void CommandDispatcher::stopCue(const juce::String& cueId)
+{
+  juce::String group;
+  for (const auto& arm : followArms)
+    if (arm.cueId == cueId) group = arm.groupId;
+  followArms.erase(std::remove_if(followArms.begin(), followArms.end(), [&](const auto& arm)
+    { return arm.cueId == cueId || (group.isNotEmpty() && arm.groupId == group); }), followArms.end());
+  if (playlistChain && playlistChain->currentChildId == cueId) playlistChain.reset();
+  if (groupSequentialChain && groupSequentialChain->currentChildId == cueId) groupSequentialChain.reset();
+  if (engine != nullptr) engine->stopCue(cueId);
 }
 
 void CommandDispatcher::dispatch(Command command)
@@ -236,6 +263,12 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   if (standby == nullptr)
     return;
 
+  if (! timecodeEnabled && standby->type.equalsIgnoreCase("Timecode"))
+  {
+    lastError = cuedeck::u8s(u8"LTC / MTC desativados a pedido do operador.");
+    return;
+  }
+
   const auto cueId = standby->id;
   const auto cueLabel = standby->number + cuedeck::u8s(u8" — ") + standby->name;
   const auto schedulerPath = standby->mediaPath;
@@ -283,8 +316,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       if (hasBusTarget)
       {
         busId = cue.busSends.front().busId;
-        // Fade e Audio usam o gain do send quando existe.
-        gainDb = cue.busSends.front().gainDb;
+        if (cueType.equalsIgnoreCase("Fade"))
+          gainDb = cue.busSends.front().gainDb;
       }
       break;
     }
@@ -427,7 +460,12 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     {
       // Rampa ao vivo do bus. A definição do Project.buses não é reescrita aqui.
       const double fade = fadeOutSec > 0.0 ? fadeOutSec : fadeSec;
-      engine->fadeBusGainDb(busId, gainDb, fade);
+      if (const auto* cue = findProjectCue(store, cueId))
+      {
+        for (const auto& send : cue->busSends) engine->fadeBusGainDb(send.busId, send.gainDb, fade);
+      }
+      else
+        engine->fadeBusGainDb(busId, gainDb, fade);
     }
     else if (action == TransportCue::Fade)
     {
@@ -525,7 +563,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 
   juce::String error;
   const auto& label = req->label.isNotEmpty() ? req->label : req->cueId;
-  if (! engine->playFile(path, req->busId, label, req->gainDb, req->cueId, region, error))
+  if (! playAudio(path, req->busId, label, req->gainDb, req->cueId, region, error))
   {
     scheduler->armStandby(indexBefore);
     lastError = error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível reproduzir o ficheiro.");
@@ -646,7 +684,7 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
 
     juce::String error;
     const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
-    if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+    if (! playAudio(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
     {
       lastError = error.isNotEmpty()
                     ? error
@@ -739,7 +777,7 @@ bool CommandDispatcher::firePlaylist(const std::vector<juce::String>& childCueId
   juce::String error;
   const auto& first = audioItems.front();
   const auto& label = first.label.isNotEmpty() ? first.label : first.cueId;
-  if (! engine->playFile(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
+  if (! playAudio(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
   {
     lastError = error.isNotEmpty() ? error : prefix + label + ".";
     return true;
@@ -798,7 +836,7 @@ bool CommandDispatcher::continuePlaylist(const juce::String& endedCueId)
 
   juce::String error;
   const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
-  if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+  if (! playAudio(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
   {
     playlistChain.reset();
     lastError = error.isNotEmpty() ? error : prefix + label + ".";
@@ -865,7 +903,7 @@ bool CommandDispatcher::fireSequentialGroup(const std::vector<juce::String>& chi
   juce::String error;
   const auto& first = audioItems.front();
   const auto& label = first.label.isNotEmpty() ? first.label : first.cueId;
-  if (! engine->playFile(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
+  if (! playAudio(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
   {
     lastError = error.isNotEmpty() ? error : prefix + label + ".";
     return true;
@@ -924,7 +962,7 @@ bool CommandDispatcher::continueSequentialGroup(const juce::String& endedCueId)
 
   juce::String error;
   const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
-  if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+  if (! playAudio(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
   {
     groupSequentialChain.reset();
     lastError = error.isNotEmpty() ? error : prefix + label + ".";

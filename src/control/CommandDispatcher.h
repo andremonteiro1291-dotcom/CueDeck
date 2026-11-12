@@ -39,12 +39,18 @@ public:
   std::function<bool(const juce::String& snapshotIdOrName, juce::String& error)> onSnapshotRecall;
 
   void dispatch(Command command);
+  void stopCue(const juce::String& cueId);
+  void setTimecodeEnabled(bool enabled) noexcept { timecodeEnabled = enabled; }
   void selectCue(const juce::String& cueId);
 
   std::uint64_t lastPlayGeneration() const noexcept { return lastGeneration; }
   juce::String getLastError() const { return lastError; }
 
 private:
+  bool playAudio(const juce::File& file, const juce::String& busId,
+                 const juce::String& label, double gainDb, const juce::String& cueId,
+                 const cuedeck::audio::PlayRegion& region, juce::String& error);
+  bool timecodeEnabled = true;
   /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança.
       Áudio AutoContinue, depois de tocar, dispara a standby seguinte no mesmo GO.
       autoContinueDepth limita esse salto a um: a cue seguinte não puxa outra por AutoContinue de áudio. */
