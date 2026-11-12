@@ -4,6 +4,7 @@
 #include "cues/CueScheduler.h"
 #include "persistence/ProjectStore.h"
 
+#include <optional>
 #include <vector>
 
 namespace cuedeck::control
@@ -37,12 +38,22 @@ private:
   void fireStandbyCue();
   /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado. */
   bool fireParallelGroup(const std::vector<juce::String>& childCueIds, int indexBefore);
+  /** Playlist: primeiro filho agora; os seguintes quando o anterior acaba sozinho. */
+  bool firePlaylist(const std::vector<juce::String>& childCueIds, int indexBefore);
+  bool continuePlaylist(const juce::String& endedCueId);
   void onVoiceEndedNaturally(const juce::String& cueId);
   void rememberFollow(const juce::String& cueId, const juce::String& transition, bool loop, std::uint64_t generation);
 
   struct FollowArm
   {
     juce::String cueId;
+    std::uint64_t generation = 0;
+  };
+
+  struct PlaylistChain
+  {
+    juce::String currentChildId;
+    std::vector<juce::String> pendingChildIds;
     std::uint64_t generation = 0;
   };
 
@@ -53,5 +64,6 @@ private:
   double lastStopFadeSec = 0.0;
   juce::String lastError;
   std::vector<FollowArm> followArms;
+  std::optional<PlaylistChain> playlistChain;
 };
 }

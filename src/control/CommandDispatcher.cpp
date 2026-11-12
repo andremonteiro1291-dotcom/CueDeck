@@ -67,6 +67,62 @@ bool cueDoesNotPlayFile(const juce::String& type)
 {
   return cueRunsWithoutMedia(type) || transportCue(type) != TransportCue::None;
 }
+
+struct ChildLaunch
+{
+  juce::File path;
+  juce::String busId;
+  juce::String label;
+  juce::String cueId;
+  double gainDb = 0.0;
+  cuedeck::audio::PlayRegion region;
+};
+
+const cuedeck::persistence::CueDefinition* findProjectCue(cuedeck::persistence::ProjectStore* store,
+                                                         const juce::String& id)
+{
+  if (store == nullptr || id.isEmpty())
+    return nullptr;
+  for (const auto& cue : store->getProject().cues)
+    if (cue.id == id)
+      return &cue;
+  return nullptr;
+}
+
+bool prepareAudioChild(const cuedeck::persistence::CueDefinition& child,
+                       ChildLaunch& launch,
+                       juce::String& error,
+                       const juce::String& prefix)
+{
+  const auto displayName = child.name.isNotEmpty() ? child.name : child.id;
+  if (child.mediaPath.isEmpty())
+  {
+    error = prefix + displayName + cuedeck::u8s(u8" não tem ficheiro.");
+    return false;
+  }
+
+  auto path = juce::File(child.mediaPath);
+  if (! path.existsAsFile())
+    path = cuedeck::media::MediaLibrary::resolvePath(child.mediaPath);
+  if (! path.existsAsFile())
+  {
+    error = prefix + cuedeck::u8s(u8"ficheiro em falta em ") + displayName
+            + " (" + child.mediaPath + ").";
+    return false;
+  }
+
+  launch.path = path;
+  launch.busId = child.busSends.empty() ? "bus.pa" : child.busSends.front().busId;
+  launch.label = child.number + cuedeck::u8s(u8" — ") + child.name;
+  launch.cueId = child.id;
+  launch.gainDb = child.gainDb;
+  launch.region.startSec = child.startSec;
+  launch.region.endSec = child.endSec;
+  launch.region.fadeInSec = child.fadeInSec;
+  launch.region.fadeOutSec = child.fadeOutSec > 0.0 ? child.fadeOutSec : child.fadeSec;
+  launch.region.loop = child.loop;
+  return true;
+}
 }
 
 namespace cuedeck::control
@@ -119,6 +175,8 @@ void CommandDispatcher::dispatch(Command command)
     case Command::StopAll:
     {
       followArms.clear();
+      playlistChain.reset();
+      engine->cancelAllWaits();
       const int fadeMs = lastStopFadeSec > 0.0
                            ? juce::jmax(1, (int) std::lround(lastStopFadeSec * 1000.0))
                            : 100;
@@ -127,7 +185,9 @@ void CommandDispatcher::dispatch(Command command)
     }
     case Command::Panic:
       followArms.clear();
+      playlistChain.reset();
       scheduler->invalidateGenerations();
+      engine->cancelAllWaits();
       engine->panic();
       break;
     case Command::SelectCue:
@@ -163,6 +223,7 @@ void CommandDispatcher::fireStandbyCue()
   bool regionLoop = standby->loop;
   juce::String cueType = standby->type;
   std::vector<juce::String> childCueIds = standby->childCueIds;
+  double durationSec = standby->durationSec;
 
   // A definição guardada no projecto é a fonte do ficheiro. O scheduler
   // pode estar uma cópia atrás depois de importar.
@@ -183,6 +244,7 @@ void CommandDispatcher::fireStandbyCue()
       playedTransition = canonicalTransition(cue.transition);
       cueType = cue.type;
       childCueIds = cue.childCueIds;
+      durationSec = cue.durationSec;
       hasBusTarget = ! cue.busSends.empty();
       if (hasBusTarget)
         busId = cue.busSends.front().busId;
@@ -190,7 +252,48 @@ void CommandDispatcher::fireStandbyCue()
     }
   }
 
-  // Marker, Note, Wait, Fade, Stop, Pause e Resume não abrem ficheiro.
+  // Wait: duração na audio thread. Negativa = partida. Auto-segue arma a espera.
+  if (cueType.equalsIgnoreCase("Wait"))
+  {
+    if (durationSec < 0.0)
+    {
+      lastError = cuedeck::u8s(u8"A Wait tem duração inválida.");
+      return;
+    }
+
+    const int indexBefore = scheduler->standbyIndex();
+    auto req = scheduler->go();
+    if (! req.has_value())
+    {
+      lastError = cuedeck::u8s(u8"A Wait tem duração inválida.");
+      return;
+    }
+    if (req->generation != scheduler->currentGeneration())
+    {
+      scheduler->armStandby(indexBefore);
+      return;
+    }
+
+    lastGeneration = req->generation;
+    lastError.clear();
+
+    if (playedTransition == "AutoFollow")
+    {
+      engine->armWait(cueId, durationSec);
+      rememberFollow(cueId, playedTransition, false, req->generation);
+      return;
+    }
+
+    if (playedTransition == "AutoContinue")
+    {
+      fireStandbyCue();
+      return;
+    }
+
+    return;
+  }
+
+  // Marker, Note, Fade, Stop, Pause e Resume não abrem ficheiro.
   if (cueDoesNotPlayFile(cueType))
   {
     const int indexBefore = scheduler->standbyIndex();
@@ -207,6 +310,7 @@ void CommandDispatcher::fireStandbyCue()
     if (action == TransportCue::Stop)
     {
       followArms.clear();
+      engine->cancelAllWaits();
       const double fade = fadeOutSec > 0.0 ? fadeOutSec : fadeSec;
       const int fadeMs = fade > 0.0 ? juce::jmax(1, (int) std::lround(fade * 1000.0)) : 1;
       if (fade > 0.0)
@@ -236,6 +340,12 @@ void CommandDispatcher::fireStandbyCue()
   if (cueType.equalsIgnoreCase("Group"))
   {
     fireParallelGroup(childCueIds, scheduler->standbyIndex());
+    return;
+  }
+
+  if (cueType.equalsIgnoreCase("Playlist"))
+  {
+    firePlaylist(childCueIds, scheduler->standbyIndex());
     return;
   }
 
@@ -432,6 +542,132 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
   return true;
 }
 
+bool CommandDispatcher::firePlaylist(const std::vector<juce::String>& childCueIds, int indexBefore)
+{
+  playlistChain.reset();
+
+  if (scheduler == nullptr || engine == nullptr)
+    return true;
+
+  if (engine->isPanicked())
+  {
+    lastError = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
+    return true;
+  }
+
+  if (childCueIds.empty())
+  {
+    lastError = cuedeck::u8s(u8"A playlist não tem itens.");
+    return true;
+  }
+
+  const auto generation = scheduler->currentGeneration();
+  const auto prefix = cuedeck::u8s(u8"A playlist não arranca: ");
+  std::vector<ChildLaunch> audioItems;
+
+  for (const auto& childId : childCueIds)
+  {
+    const auto* child = findProjectCue(store, childId);
+    if (child == nullptr)
+    {
+      lastError = cuedeck::u8s(u8"A playlist não arranca: membro em falta.");
+      return true;
+    }
+
+    const bool playsFile = child->type.isEmpty() || child->type.equalsIgnoreCase("Audio");
+    if (! playsFile)
+      continue;
+
+    ChildLaunch launch;
+    if (! prepareAudioChild(*child, launch, lastError, prefix))
+      return true;
+    audioItems.push_back(std::move(launch));
+  }
+
+  if (audioItems.empty())
+  {
+    lastError = cuedeck::u8s(u8"A playlist não tem itens de áudio.");
+    return true;
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  juce::String error;
+  const auto& first = audioItems.front();
+  const auto& label = first.label.isNotEmpty() ? first.label : first.cueId;
+  if (! engine->playFile(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
+  {
+    lastError = error.isNotEmpty() ? error : prefix + label + ".";
+    return true;
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  PlaylistChain chain;
+  chain.currentChildId = first.cueId;
+  chain.generation = generation;
+  for (size_t i = 1; i < audioItems.size(); ++i)
+    chain.pendingChildIds.push_back(audioItems[i].cueId);
+  playlistChain = std::move(chain);
+
+  scheduler->armStandby(indexBefore + 1);
+  lastGeneration = generation;
+  lastError.clear();
+  return true;
+}
+
+bool CommandDispatcher::continuePlaylist(const juce::String& endedCueId)
+{
+  if (! playlistChain.has_value() || playlistChain->currentChildId != endedCueId)
+    return false;
+
+  if (engine == nullptr || scheduler == nullptr || engine->isPanicked()
+      || scheduler->currentGeneration() != playlistChain->generation)
+  {
+    playlistChain.reset();
+    return true;
+  }
+
+  if (playlistChain->pendingChildIds.empty())
+  {
+    playlistChain.reset();
+    return true;
+  }
+
+  const auto nextId = playlistChain->pendingChildIds.front();
+  const auto* child = findProjectCue(store, nextId);
+  const auto prefix = cuedeck::u8s(u8"A playlist não arranca: ");
+  if (child == nullptr)
+  {
+    playlistChain.reset();
+    lastError = cuedeck::u8s(u8"A playlist não arranca: membro em falta.");
+    return true;
+  }
+
+  ChildLaunch launch;
+  if (! prepareAudioChild(*child, launch, lastError, prefix))
+  {
+    playlistChain.reset();
+    return true;
+  }
+
+  juce::String error;
+  const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
+  if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+  {
+    playlistChain.reset();
+    lastError = error.isNotEmpty() ? error : prefix + label + ".";
+    return true;
+  }
+
+  playlistChain->pendingChildIds.erase(playlistChain->pendingChildIds.begin());
+  playlistChain->currentChildId = launch.cueId;
+  lastError.clear();
+  return true;
+}
+
 void CommandDispatcher::rememberFollow(const juce::String& cueId,
                                        const juce::String& transition,
                                        bool loop,
@@ -449,6 +685,8 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
   if (scheduler == nullptr || engine == nullptr || store == nullptr || cueId.isEmpty())
     return;
   if (engine->isPanicked())
+    return;
+  if (continuePlaylist(cueId))
     return;
 
   const auto generation = scheduler->currentGeneration();
@@ -484,6 +722,19 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
     return;
 
   const auto& next = cues[(size_t) (index + 1)];
+  if (next.type.equalsIgnoreCase("Playlist") && ! isDeferredCueType(ended.type))
+  {
+    const int previous = scheduler->standbyIndex();
+    scheduler->armStandby(index + 1);
+    const auto* armedPlaylist = scheduler->standbyCue();
+    if (armedPlaylist == nullptr || armedPlaylist->id != next.id)
+    {
+      scheduler->armStandby(previous);
+      return;
+    }
+    fireStandbyCue();
+    return;
+  }
   if (isDeferredCueType(next.type) || isDeferredCueType(ended.type))
     return;
 
