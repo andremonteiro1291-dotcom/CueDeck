@@ -27,6 +27,7 @@ RoutingView::RoutingView()
   noteLabel.setColour(juce::Label::textColourId, warning);
   noteLabel.setJustificationType(juce::Justification::centredLeft);
   noteLabel.setMinimumHorizontalScale(0.8f);
+  noteLabel.setTooltip(cuedeck::u8s(u8"Sem fallback silencioso — master sem saída até corrigir o endpoint."));
   addAndMakeVisible(noteLabel);
 
   lockedNote.setText(cuedeck::u8s(u8"Espetáculo: routing bloqueado. Corrija dispositivos em Preparação."),

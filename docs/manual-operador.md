@@ -37,7 +37,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto. Enter com número exacto (ex. `01`) selecciona e arma a standby.
 - **Ir à standby**: Ctrl+J (ou Ctrl+Home) na lista; se o filtro a esconder, limpa o filtro.
 - **Entrar em Espetáculo**: corre preflight e mostra o resumo na barra de estado (bloqueios/avisos). Autosave desligado. Avisos visuais no Mixer (faders ao vivo), Routing (bloqueado), Inspector/Pads/Configurações (edição limitada / Aplicar bloqueado).
-- **OSC** ainda **não** está implementado (aviso nas Configurações).
+- **OSC** ainda **não** está implementado (aviso nas Configurações): sem servidor de porto; cues **OscSend** avançam na lista **sem** enviar rede.
 
 ## MIDI
 
