@@ -28,6 +28,8 @@ CueLibraryPanel::CueLibraryPanel()
   searchBox.setFont(juce::Font(juce::FontOptions(13.0f)));
   searchBox.setIndents(8, 4);
   searchBox.setTextToShowWhenEmpty("Pesquisar ficheiro", textSecondary);
+  searchBox.setTooltip(cuedeck::u8s(
+      u8"Filtra a biblioteca por nome de ficheiro ou display. Não altera o projecto."));
   searchBox.setColour(juce::TextEditor::backgroundColourId, surface);
   searchBox.setColour(juce::TextEditor::textColourId, text);
   searchBox.setColour(juce::TextEditor::highlightColourId, accent.withAlpha(0.35f));

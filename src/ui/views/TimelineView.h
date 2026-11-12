@@ -9,7 +9,8 @@
 namespace cuedeck::ui
 {
 /** Timeline multi-pista alimentada por EditDocument (edição não destrutiva). */
-class TimelineView final : public juce::Component
+class TimelineView final : public juce::Component,
+                           public juce::TooltipClient
 {
 public:
   TimelineView();
@@ -19,6 +20,7 @@ public:
   void resized() override;
   void mouseDown(const juce::MouseEvent& e) override;
   bool keyPressed(const juce::KeyPress& key) override;
+  juce::String getTooltip() override;
 
   /** Actualiza a posição do playhead. Com followClock falso, um clique na pista mantém-se. */
   void refresh(double timeSec, bool followClock);

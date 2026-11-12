@@ -174,6 +174,8 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
     repaint();
   };
 
+  fader.setTooltip(cuedeck::u8s(
+    u8"Ganho do bus no PA (−60 … +12 dB). Em Espetáculo altera ao vivo sem marcar o projecto sujo."));
   muteButton.setTooltip(cuedeck::u8s(u8"Mute do bus no PA"));
   soloButton.setTooltip(cuedeck::u8s(u8"Solo-in-place: cala os outros buses no PA (não é PFL)"));
   styleToggle(muteButton, false, tokens::danger);

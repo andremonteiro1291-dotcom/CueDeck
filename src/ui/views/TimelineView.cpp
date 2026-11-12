@@ -87,6 +87,19 @@ void TimelineView::resized()
   headerWidth = juce::jlimit(140, 200, getWidth() / 5);
 }
 
+juce::String TimelineView::getTooltip()
+{
+  const auto pos = getMouseXYRelative();
+  if (editorActionBounds(0).contains(pos) || editorActionBounds(1).contains(pos))
+  {
+    if (lockedHint)
+      return cuedeck::u8s(u8"Dividir bloqueado em Espetáculo");
+    return cuedeck::u8s(
+        u8"Dividir no playhead — corte não destrutivo (S). Cortar/Silêncio/Normalizar/Exportar ainda não neste marco.");
+  }
+  return {};
+}
+
 void TimelineView::mouseDown(const juce::MouseEvent& e)
 {
   grabKeyboardFocus();
