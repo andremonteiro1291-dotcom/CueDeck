@@ -21,6 +21,25 @@ juce::Colour colourFromHex(const juce::String& hex, juce::Colour fallback)
     return juce::Colour((juce::uint32) (0xff000000u | (juce::uint32) h.getHexValue32()));
   return fallback;
 }
+
+bool isMarkerCue(const cuedeck::persistence::CueDefinition& cue)
+{
+  const auto key = cue.type.trim();
+  return key.equalsIgnoreCase("Marker")
+      || key.equalsIgnoreCase("Note")
+      || key.equalsIgnoreCase("Memo");
+}
+
+bool omitsEmptyMediaWarning(const cuedeck::persistence::CueDefinition& cue)
+{
+  const auto key = cue.type.trim();
+  return isMarkerCue(cue)
+      || key.equalsIgnoreCase("Wait")
+      || key.equalsIgnoreCase("Fade")
+      || key.equalsIgnoreCase("Stop")
+      || key.equalsIgnoreCase("Pause")
+      || key.equalsIgnoreCase("Resume");
+}
 }
 
 CuesView::CuesView()
@@ -232,17 +251,29 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.drawText(typeLabel, typeCell.toNearestInt().reduced(4, 0), juce::Justification::centred, true);
   }
 
-  // Nome
+  // Nome. No marcador, o nome é a nota e ocupa a linha; não há ficheiro.
   g.setColour(textColour);
   g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
-  g.drawText(cue.name,
-             cols.nameX, 2, cols.nameW, height / 2,
-             juce::Justification::centredLeft, true);
-  g.setColour(secondary);
-  g.setFont(juce::FontOptions(11.0f));
-  g.drawText(juce::File(cue.mediaPath).getFileName(),
-             cols.nameX, height / 2 - 2, cols.nameW, height / 2,
-             juce::Justification::centredLeft, true);
+  if (isMarkerCue(cue))
+  {
+    g.drawText(cue.name,
+               cols.nameX, 2, cols.nameW, height - 4,
+               juce::Justification::centredLeft, true);
+  }
+  else
+  {
+    g.drawText(cue.name,
+               cols.nameX, 2, cols.nameW, height / 2,
+               juce::Justification::centredLeft, true);
+    if (cue.mediaPath.isNotEmpty())
+    {
+      g.setColour(secondary);
+      g.setFont(juce::FontOptions(11.0f));
+      g.drawText(juce::File(cue.mediaPath).getFileName(),
+                 cols.nameX, height / 2 - 2, cols.nameW, height / 2,
+                 juce::Justification::centredLeft, true);
+    }
+  }
 
   // Sem ficheiro e ficheiro em falta ficam visíveis mesmo na standby ou na selecção.
   if (warning.isNotEmpty())
@@ -385,7 +416,11 @@ juce::String CuesView::transitionLabelFor(const cuedeck::persistence::CueDefinit
 juce::String CuesView::fileWarningFor(const cuedeck::persistence::CueDefinition& cue)
 {
   if (cue.mediaPath.isEmpty())
+  {
+    if (omitsEmptyMediaWarning(cue))
+      return {};
     return cuedeck::u8s(u8"sem ficheiro");
+  }
 
   const auto resolved = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
   if (! resolved.existsAsFile())

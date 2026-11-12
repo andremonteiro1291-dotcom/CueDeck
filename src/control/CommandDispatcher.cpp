@@ -30,8 +30,15 @@ juce::String canonicalTransition(const juce::String& key)
 bool isDeferredCueType(const juce::String& type)
 {
   return type.equalsIgnoreCase("Group")
-      || type.equalsIgnoreCase("Wait")
       || type.equalsIgnoreCase("Playlist");
+}
+
+bool cueRunsWithoutMedia(const juce::String& type)
+{
+  return type.equalsIgnoreCase("Wait")
+      || type.equalsIgnoreCase("Marker")
+      || type.equalsIgnoreCase("Note")
+      || type.equalsIgnoreCase("Marker/Note");
 }
 }
 
@@ -126,6 +133,7 @@ void CommandDispatcher::fireStandbyCue()
   double fadeInSec = standby->fadeInSec;
   double fadeOutSec = standby->fadeOutSec > 0.0 ? standby->fadeOutSec : standby->fadeSec;
   bool regionLoop = standby->loop;
+  juce::String cueType = standby->type;
 
   // A definição guardada no projecto é a fonte do ficheiro. O scheduler
   // pode estar uma cópia atrás depois de importar.
@@ -144,10 +152,34 @@ void CommandDispatcher::fireStandbyCue()
       fadeOutSec = cue.fadeOutSec > 0.0 ? cue.fadeOutSec : cue.fadeSec;
       regionLoop = cue.loop;
       playedTransition = canonicalTransition(cue.transition);
+      cueType = cue.type;
       if (! cue.busSends.empty())
         busId = cue.busSends.front().busId;
       break;
     }
+  }
+
+  // Marker, Note e Wait não tocam. A standby avança já; o tempo do Wait fica para depois.
+  if (cueRunsWithoutMedia(cueType))
+  {
+    const int indexBefore = scheduler->standbyIndex();
+    auto req = scheduler->go();
+    if (! req.has_value())
+    {
+      if (indexBefore + 1 < scheduler->cueCount())
+        scheduler->armStandby(indexBefore + 1);
+    }
+    else if (req->generation != scheduler->currentGeneration())
+    {
+      scheduler->armStandby(indexBefore);
+      return;
+    }
+    else
+    {
+      lastGeneration = req->generation;
+    }
+    lastError.clear();
+    return;
   }
 
   // Sem ficheiro, ou com o ficheiro em falta, o GO fica mudo e a standby não se mexe.
@@ -283,19 +315,23 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
   if (isDeferredCueType(next.type) || isDeferredCueType(ended.type))
     return;
 
-  juce::String mediaPath = next.mediaPath;
-  if (mediaPath.isEmpty())
+  const bool nextWithoutMedia = cueRunsWithoutMedia(next.type);
+  if (! nextWithoutMedia)
   {
-    lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
-    return;
-  }
-  auto path = juce::File(mediaPath);
-  if (! path.existsAsFile())
-    path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
-  if (! path.existsAsFile())
-  {
-    lastError = cuedeck::u8s(u8"Ficheiro em falta: ") + mediaPath;
-    return;
+    juce::String mediaPath = next.mediaPath;
+    if (mediaPath.isEmpty())
+    {
+      lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
+      return;
+    }
+    auto path = juce::File(mediaPath);
+    if (! path.existsAsFile())
+      path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+    if (! path.existsAsFile())
+    {
+      lastError = cuedeck::u8s(u8"Ficheiro em falta: ") + mediaPath;
+      return;
+    }
   }
 
   const int previous = scheduler->standbyIndex();

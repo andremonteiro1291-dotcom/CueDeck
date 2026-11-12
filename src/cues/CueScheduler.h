@@ -41,8 +41,10 @@ public:
   void armStandby(int index);
 
   /** GO: dispara a cue em standby. Não altera a selecção.
-      mediaPath vazio: não avança. Manual e AutoContinue avançam uma cue.
-      AutoFollow não avança: o fim da cue no motor arma a seguinte. */
+      Audio sem mediaPath: não avança. Marker, Note e Wait não precisam de ficheiro
+      e avançam já (a duração do Wait fica para depois).
+      Manual e AutoContinue de áudio avançam uma cue.
+      AutoFollow de áudio não avança: o fim da cue no motor arma a seguinte. */
   std::optional<PlayRequest> go();
 
   /** Select nunca reproduz. */

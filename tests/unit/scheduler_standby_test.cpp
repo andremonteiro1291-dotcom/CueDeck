@@ -120,6 +120,66 @@ int main()
   if (scheduler.lastActionWasPlay() != playFlagAfterValidGo)
     return fail("go() recusado não deve reescrever lastActionWasPlay");
 
+  // Audio com mediaPath vazio: sem pedido e a standby fica.
+  {
+    auto emptyAudio = makeCue("cue-audio-empty", "04", "Audio sem ficheiro", {});
+    emptyAudio.type = "Audio";
+    auto following = makeCue("cue-04b", "05", "Cue seguinte", "assets/demo/c.wav");
+
+    std::vector<cuedeck::persistence::CueDefinition> audioCues;
+    audioCues.push_back(emptyAudio);
+    audioCues.push_back(following);
+
+    cuedeck::cues::CueScheduler audioScheduler;
+    audioScheduler.setCues(audioCues);
+    audioScheduler.selectByIndex(1);
+    audioScheduler.armStandby(0);
+    const int standbyBeforeEmptyAudio = audioScheduler.standbyIndex();
+    auto emptyAudioGo = audioScheduler.go();
+    if (emptyAudioGo.has_value())
+      return fail("Audio com mediaPath vazio não deve devolver PlayRequest");
+    if (audioScheduler.standbyIndex() != standbyBeforeEmptyAudio)
+      return fail("Audio com mediaPath vazio não deve avançar a standby");
+    if (audioScheduler.selectedIndex() != 1)
+      return fail("Audio com mediaPath vazio não deve alterar a selecção");
+  }
+
+  // Marker e Wait correm sem média: go() devolve pedido e avança a standby.
+  {
+    auto marker = makeCue("cue-marker", "M1", "Marcador", {});
+    marker.type = "Marker";
+    auto wait = makeCue("cue-wait", "W1", "Espera", {});
+    wait.type = "Wait";
+    auto after = makeCue("cue-after-nomedia", "A1", "Depois", "assets/demo/d.wav");
+
+    std::vector<cuedeck::persistence::CueDefinition> noMedia;
+    noMedia.push_back(marker);
+    noMedia.push_back(wait);
+    noMedia.push_back(after);
+
+    cuedeck::cues::CueScheduler noMediaScheduler;
+    noMediaScheduler.setCues(noMedia);
+    noMediaScheduler.selectByIndex(2);
+
+    noMediaScheduler.armStandby(0);
+    auto markerGo = noMediaScheduler.go();
+    if (! markerGo.has_value() || markerGo->cueId != "cue-marker" || ! markerGo->mediaPath.isEmpty())
+      return fail("Marker com mediaPath vazio deveria devolver pedido sem média");
+    if (noMediaScheduler.standbyIndex() != 1)
+      return fail("Marker com mediaPath vazio deveria avançar a standby");
+    if (noMediaScheduler.selectedIndex() != 2)
+      return fail("Marker go() não deve alterar a selecção");
+
+    noMediaScheduler.armStandby(1);
+    auto waitGo = noMediaScheduler.go();
+    if (! waitGo.has_value() || waitGo->cueId != "cue-wait" || ! waitGo->mediaPath.isEmpty())
+      return fail("Wait com mediaPath vazio deveria devolver pedido sem média");
+    if (noMediaScheduler.standbyIndex() != 2)
+      return fail("Wait com mediaPath vazio deveria avançar a standby");
+    if (noMediaScheduler.selectedIndex() != 2)
+      return fail("Wait go() não deve alterar a selecção");
+  }
+
   std::cout << "scheduler_standby_ok\n";
   return 0;
 }

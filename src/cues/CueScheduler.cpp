@@ -5,6 +5,14 @@ namespace cuedeck::cues
 {
 namespace
 {
+bool cueRunsWithoutMedia(const juce::String& type)
+{
+  return type.equalsIgnoreCase("Wait")
+      || type.equalsIgnoreCase("Marker")
+      || type.equalsIgnoreCase("Note")
+      || type.equalsIgnoreCase("Marker/Note");
+}
+
 juce::String canonicalTransition(const juce::String& key)
 {
   if (key.equalsIgnoreCase("AutoContinue")
@@ -106,7 +114,8 @@ std::optional<PlayRequest> CueScheduler::go()
   if (cue == nullptr)
     return std::nullopt;
 
-  if (cue->mediaPath.isEmpty())
+  const bool withoutMedia = cueRunsWithoutMedia(cue->type);
+  if (! withoutMedia && cue->mediaPath.isEmpty())
     return std::nullopt;
 
   PlayRequest req;
@@ -124,9 +133,9 @@ std::optional<PlayRequest> CueScheduler::go()
   req.generation = generation;
   lastWasPlay = true;
 
-  // AutoFollow: o fim da cue no motor arma a seguinte. Não avançar a standby aqui.
-  // Manual e AutoContinue avançam uma cue. AutoContinue fica em req.transition.
-  if (req.transition != "AutoFollow")
+  // Marker, Note e Wait avançam já: não há fim de áudio para esperar.
+  // No áudio, AutoFollow fica até a região acabar sozinha.
+  if (withoutMedia || req.transition != "AutoFollow")
     advanceStandby();
 
   return req;
