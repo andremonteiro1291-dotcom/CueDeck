@@ -29,6 +29,12 @@ int main()
     std::cerr << "pc MidiSend falhou\n";
     return 1;
   }
+  auto pb = cuedeck::control::parseMidiSendPath("pb/8192/1");
+  if (! pb || ! pb->isPitchWheel() || pb->getPitchWheelValue() != 8192)
+  {
+    std::cerr << "pb MidiSend falhou\n";
+    return 1;
+  }
   if (cuedeck::control::parseMidiSendPath("wav/foo"))
   {
     std::cerr << "path inválido aceite\n";

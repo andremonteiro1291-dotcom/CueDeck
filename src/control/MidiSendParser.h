@@ -6,7 +6,7 @@
 
 namespace cuedeck::control
 {
-/** mediaPath MidiSend: note/N/ch/vel ou cc/N/ch/val (canal 1–16). */
+/** mediaPath MidiSend: note|noteoff|cc|pc|pb / … (canal 1–16). */
 inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& path)
 {
   auto parts = juce::StringArray::fromTokens(path, "/:", "");
@@ -40,6 +40,13 @@ inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& pa
     if (number < 0 || number > 127)
       return std::nullopt;
     return juce::MidiMessage::programChange(channel, number);
+  }
+  if (kind == "pb" || kind == "pitch" || kind == "pitchbend")
+  {
+    // number = posição 0…16383 (8192 = centro). Canal em parts[2].
+    if (number < 0 || number > 16383)
+      return std::nullopt;
+    return juce::MidiMessage::pitchWheel(channel, number);
   }
   return std::nullopt;
 }

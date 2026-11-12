@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `1659bb2` — mediaPath editável; prune órfãos; MMC; limitações; atalhos Snapshot/Fade/MidiSend/Timecode.
+**HEAD:** `a actualizar` — limpar recentes; MidiSend noteoff/pc; toolchain vswhere; mediaPath UI; MMC.
 
 Build Release + **32/32** CTest. Pacote portátil inclui `limitacoes.md`. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot capture/remove · MSC Q_number/Q_list · MMC · Fade/MidiSend/Timecode insert + mediaPath UI · LTC fixture · Espetáculo mute/solo sync · Ctrl+Shift+X/S/F/M/C · reorder membros · edit Nº · preflight duplicate/orphan · docs/limitacoes.md
+Snapshot capture/remove · MSC Q_number/Q_list · MMC · MidiSend note/noteoff/cc/pc · Fade/Timecode insert · mediaPath UI · LTC fixture · Espetáculo mute/solo · atalhos lista · preflight · prune órfãos · limitacoes.md · Check-WindowsToolchain vswhere
 
 ### Ainda por fazer (hardware / fase maior)
 
