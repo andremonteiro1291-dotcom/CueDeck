@@ -1,6 +1,6 @@
 #pragma once
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace cuedeck::ui::tokens
 {
@@ -29,4 +29,39 @@ inline juce::Colour fromHex(const juce::String& hex)
     return juce::Colour((juce::uint32) (0xff000000 | (juce::uint32) h.getHexValue32()));
   return accent;
 }
+class LookAndFeel final : public juce::LookAndFeel_V4
+{
+public:
+  LookAndFeel()
+  {
+    setColour(juce::ResizableWindow::backgroundColourId, background);
+    setColour(juce::PopupMenu::backgroundColourId, panel);
+    setColour(juce::PopupMenu::textColourId, text);
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, surface);
+    setColour(juce::PopupMenu::highlightedTextColourId, accent);
+    setColour(juce::TextEditor::backgroundColourId, background);
+    setColour(juce::TextEditor::textColourId, text);
+    setColour(juce::TextEditor::outlineColourId, border);
+    setColour(juce::ComboBox::backgroundColourId, surface);
+    setColour(juce::ComboBox::textColourId, text);
+    setColour(juce::ComboBox::outlineColourId, border);
+  }
+  juce::Font getTextButtonFont(juce::TextButton&, int) override { return uiFont(13.0f); }
+  void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& colour,
+                            bool hovered, bool down) override
+  {
+    auto fill = colour;
+    if (hovered) fill = fill.brighter(0.06f);
+    if (down) fill = fill.brighter(0.12f);
+    g.setColour(fill.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.35f));
+    g.fillRoundedRectangle(button.getLocalBounds().toFloat().reduced(0.5f), 5.0f);
+  }
+  void drawTextEditorOutline(juce::Graphics& g, int width, int height, juce::TextEditor& editor) override
+  {
+    if (! editor.isEnabled()) return;
+    g.setColour(editor.hasKeyboardFocus(true) ? accent.withAlpha(0.7f) : border.withAlpha(0.55f));
+    g.drawRoundedRectangle(0.5f, 0.5f, (float) width - 1.0f, (float) height - 1.0f, 4.0f, 1.0f);
+  }
+};
+
 }

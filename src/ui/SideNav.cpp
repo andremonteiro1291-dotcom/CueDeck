@@ -30,7 +30,7 @@ SideNav::SideNav()
     { AppView::Pads, "Pads", {} },
     { AppView::Timeline, "Timeline", {} },
     { AppView::Mixer, "Mixer", {} },
-    { AppView::Routing, "Routing", {} },
+    { AppView::Routing, cuedeck::u8s(u8"Saídas"), {} },
     { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },
   };
 
