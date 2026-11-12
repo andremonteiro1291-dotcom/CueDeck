@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "app/Utf8.h"
+
 #include <functional>
 
 namespace cuedeck::ui
@@ -39,7 +41,7 @@ private:
 
   juce::Label titleLabel;
   juce::TextButton geralButton { "Geral" };
-  juce::TextButton audioButton { "Áudio" };
+  juce::TextButton audioButton { cuedeck::u8s(u8"Áudio") };
 
   juce::Label sampleRateCaption;
   juce::ComboBox sampleRateBox;

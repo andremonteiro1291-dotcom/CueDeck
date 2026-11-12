@@ -1,4 +1,5 @@
 #include "ui/views/PadsView.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -203,7 +204,7 @@ PadsView::PadsView()
 {
   using namespace tokens;
 
-  titleLabel.setText("Pads de disparo tátil", juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Pads de disparo tátil"), juce::dontSendNotification);
   titleLabel.setFont(juce::FontOptions(16.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
@@ -228,7 +229,7 @@ PadsView::PadsView()
     addAndMakeVisible(pads[i]);
   }
 
-  nowPlayingHeader.setText("Em reprodução", juce::dontSendNotification);
+  nowPlayingHeader.setText(cuedeck::u8s(u8"Em reprodução"), juce::dontSendNotification);
   nowPlayingHeader.setFont(juce::FontOptions(14.0f, juce::Font::bold));
   nowPlayingHeader.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(nowPlayingHeader);
@@ -332,7 +333,7 @@ void PadsView::rebuildPageTabs(int pageCount, int page)
   while (pageTabs.size() < pageCount)
   {
     const int index = pageTabs.size();
-    auto* tab = pageTabs.add(new juce::TextButton("Página " + juce::String(index + 1)));
+    auto* tab = pageTabs.add(new juce::TextButton(cuedeck::u8s(u8"Página ") + juce::String(index + 1)));
     tab->setClickingTogglesState(true);
     tab->setRadioGroupId(0xC0DE01);
     tab->setColour(juce::TextButton::buttonColourId, tokens::surface);
@@ -349,7 +350,7 @@ void PadsView::rebuildPageTabs(int pageCount, int page)
 
   for (int i = 0; i < pageTabs.size(); ++i)
   {
-    pageTabs[i]->setButtonText("Página " + juce::String(i + 1));
+    pageTabs[i]->setButtonText(cuedeck::u8s(u8"Página ") + juce::String(i + 1));
     pageTabs[i]->setToggleState(i == page, juce::dontSendNotification);
   }
 }

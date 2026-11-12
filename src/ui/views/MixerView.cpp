@@ -1,4 +1,5 @@
 #include "ui/views/MixerView.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -18,7 +19,7 @@ MixerView::MixerView()
 {
   using namespace tokens;
 
-  titleLabel.setText("Mixer — Saídas principais", juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Mixer — Saídas principais"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -183,7 +184,7 @@ void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& b
   busId = bus.id;
   accent = tokens::fromHex(bus.accentHex);
   nameLabel.setText(bus.name, juce::dontSendNotification);
-  deviceLabel.setText("Saída: " + bus.deviceLabel, juce::dontSendNotification);
+  deviceLabel.setText(cuedeck::u8s(u8"Saída: ") + bus.deviceLabel, juce::dontSendNotification);
   if (! fader.isMouseButtonDown())
   {
     fader.setValue(bus.gainDb, juce::dontSendNotification);

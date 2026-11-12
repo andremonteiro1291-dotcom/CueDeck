@@ -1,5 +1,13 @@
 #include "devices/DeviceEndpointRegistry.h"
 
+namespace
+{
+std::string utf8(const char8_t* text)
+{
+  return std::string(reinterpret_cast<const char*>(text));
+}
+}
+
 namespace cuedeck::devices
 {
 void DeviceEndpointRegistry::clear()
@@ -27,12 +35,14 @@ bool DeviceEndpointRegistry::resolve(const std::string& endpointId,
   const auto* found = find(endpointId);
   if (found == nullptr)
   {
-    error = "Endpoint em falta: " + endpointId + " (sem fallback automático).";
+    error = std::string("Endpoint em falta: ") + endpointId
+            + utf8(u8" (sem fallback automático).");
     return false;
   }
   if (! found->available)
   {
-    error = "Endpoint indisponível: " + endpointId + " (sem fallback automático).";
+    error = utf8(u8"Endpoint indisponível: ") + endpointId
+            + utf8(u8" (sem fallback automático).");
     return false;
   }
   out = *found;

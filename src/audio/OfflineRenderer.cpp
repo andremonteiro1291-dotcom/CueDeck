@@ -1,4 +1,5 @@
 #include "audio/OfflineRenderer.h"
+#include "app/Utf8.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,7 @@ bool renderSineWav(const juce::File& outputFile,
 {
   if (durationSec <= 0.0 || sampleRate <= 0)
   {
-    error = "Parâmetros inválidos.";
+    error = cuedeck::u8s(u8"Parâmetros inválidos.");
     return false;
   }
 
@@ -51,7 +52,7 @@ bool renderSineWav(const juce::File& outputFile,
       wav.createWriterFor(outStream.get(), (double) sampleRate, 2, 16, {}, 0));
     if (writer == nullptr)
     {
-      error = "Não foi possível criar writer WAV.";
+      error = cuedeck::u8s(u8"Não foi possível criar writer WAV.");
       return false;
     }
     outStream.release();
@@ -63,7 +64,7 @@ bool renderSineWav(const juce::File& outputFile,
     return true;
   }
 
-  error = "Não foi possível criar o ficheiro.";
+  error = cuedeck::u8s(u8"Não foi possível criar o ficheiro.");
   return false;
 }
 

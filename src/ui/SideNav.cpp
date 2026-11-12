@@ -1,4 +1,5 @@
 #include "SideNav.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -29,7 +30,7 @@ SideNav::SideNav()
     { AppView::Pads, "Pads", {} },
     { AppView::Mixer, "Mixer", {} },
     { AppView::Routing, "Routing", {} },
-    { AppView::Settings, "Configurações", {} },
+    { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },
   };
 
   setSize(kNavWidth, 600);

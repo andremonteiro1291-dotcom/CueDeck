@@ -1,4 +1,5 @@
 #include "ui/views/TimelineView.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -144,7 +145,7 @@ void TimelineView::paintTools(juce::Graphics& g) const
   auto toolsArea = toolsBounds;
   toolsArea.removeFromLeft(100);
   auto tools = toolsArea.removeFromLeft(160);
-  const juce::StringArray icons { "↖", "✂", "✋", "+", "−" };
+  const juce::StringArray icons { cuedeck::u8s(u8"↖"), cuedeck::u8s(u8"✂"), cuedeck::u8s(u8"✋"), "+", cuedeck::u8s(u8"−") };
   for (int i = 0; i < icons.size(); ++i)
   {
     auto cell = tools.removeFromLeft(28).reduced(2);
@@ -327,15 +328,15 @@ void TimelineView::paintEditor(juce::Graphics& g) const
   auto area = editorBounds.reduced(10);
   const auto* clip = selectedClip();
   const juce::String title = clip != nullptr
-    ? ("Editor de áudio — " + clip->displayName())
-    : "Editor de áudio — (nenhum clip)";
+    ? (cuedeck::u8s(u8"Editor de áudio — ") + clip->displayName())
+    : cuedeck::u8s(u8"Editor de áudio — (nenhum clip)");
 
   g.setColour(text);
   g.setFont(segoe(12.0f, juce::Font::bold));
   g.drawText(title, area.removeFromTop(18), juce::Justification::centredLeft);
 
   auto toolbar = area.removeFromTop(24);
-  const juce::StringArray actions { "Cortar", "Dividir", "Silêncio", "Normalizar", "Exportar" };
+  const juce::StringArray actions { "Cortar", "Dividir", cuedeck::u8s(u8"Silêncio"), "Normalizar", "Exportar" };
   for (const auto& action : actions)
   {
     auto cell = toolbar.removeFromLeft(78).reduced(2, 2);
@@ -372,7 +373,7 @@ void TimelineView::paintEditor(juce::Graphics& g) const
     g.setColour(textSecondary);
     g.setFont(segoe(10.0f));
     const juce::StringArray fields {
-      "Início  " + formatTimecode(clip->startSec(sr)),
+      cuedeck::u8s(u8"Início  ") + formatTimecode(clip->startSec(sr)),
       "Fim  " + formatTimecode(clip->endSec(sr)),
       "Ganho  " + juce::String(clip->gainDb, 1) + " dB",
       "Fade-in  " + juce::String(clip->fadeInSec(sr), 2) + " s",
@@ -397,7 +398,7 @@ void TimelineView::paintEditor(juce::Graphics& g) const
   g.fillRoundedRectangle(preview.toFloat(), 5.0f);
   g.setColour(background);
   g.setFont(segoe(11.0f, juce::Font::bold));
-  g.drawText("Pré-escuta", preview, juce::Justification::centred);
+  g.drawText(cuedeck::u8s(u8"Pré-escuta"), preview, juce::Justification::centred);
 }
 
 void TimelineView::paintWaveformStub(juce::Graphics& g, juce::Rectangle<float> area,

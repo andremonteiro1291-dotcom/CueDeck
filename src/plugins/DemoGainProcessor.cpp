@@ -1,4 +1,5 @@
 #include "plugins/DemoGainProcessor.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -44,7 +45,7 @@ DemoGainEditor::DemoGainEditor(DemoGainProcessor& p)
   : AudioProcessorEditor(p), processor(p)
 {
   setSize(360, 160);
-  title.setText("Editor de prova — CueDeck Demo Gain", juce::dontSendNotification);
+  title.setText(cuedeck::u8s(u8"Editor de prova — CueDeck Demo Gain"), juce::dontSendNotification);
   title.setColour(juce::Label::textColourId, cuedeck::ui::tokens::text);
   addAndMakeVisible(title);
 

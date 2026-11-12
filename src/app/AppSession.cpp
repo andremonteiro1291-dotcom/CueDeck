@@ -1,4 +1,5 @@
 #include "app/AppSession.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::app
 {
@@ -90,13 +91,13 @@ bool AppSession::playMediaRelative(const juce::String& relativePath,
 bool AppSession::chooseAndImport(juce::String& relativeOut, juce::String& error)
 {
   auto chooser = std::make_shared<juce::FileChooser>(
-    "Importar áudio",
+    cuedeck::u8s(u8"Importar áudio"),
     juce::File(),
     "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.ogg");
 
   if (! chooser->browseForFileToOpen())
   {
-    error = "Importação cancelada.";
+    error = cuedeck::u8s(u8"Importação cancelada.");
     return false;
   }
 
@@ -160,11 +161,11 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
     projectStore.markDirty();
     scheduler.setCues(projectStore.getProject().cues);
     scheduler.selectById(c.id);
-    statusMessage = "Cue " + c.number + " → " + absolute.getFileName();
+    statusMessage = "Cue " + c.number + cuedeck::u8s(u8" → ") + absolute.getFileName();
     return true;
   }
 
-  error = "Cue não encontrada no projecto.";
+  error = cuedeck::u8s(u8"Cue não encontrada no projecto.");
   statusMessage = error;
   return false;
 }
@@ -178,7 +179,7 @@ bool AppSession::importAudioForSelectedCue(juce::String& error)
 
   if (! chooser->browseForFileToOpen())
   {
-    error = "Importação cancelada.";
+    error = cuedeck::u8s(u8"Importação cancelada.");
     statusMessage = error;
     return false;
   }
@@ -208,13 +209,13 @@ bool AppSession::importAudioForPad(int padNumber, juce::String& error)
         }
       }
       found = true;
-      statusMessage = "Pad " + juce::String(p.number) + " → " + juce::File(relative).getFileName();
+      statusMessage = "Pad " + juce::String(p.number) + cuedeck::u8s(u8" → ") + juce::File(relative).getFileName();
       break;
     }
   }
   if (! found)
   {
-    error = "Pad inválido.";
+    error = cuedeck::u8s(u8"Pad inválido.");
     return false;
   }
   padBank.setPads(std::move(pads));
@@ -234,7 +235,7 @@ bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
   projectStore.getProjectMutable().bufferSize = bufferSize;
   projectStore.markDirty();
   audioEngine.setBuses(projectStore.getProject().buses);
-  statusMessage = "Áudio aplicado: " + juce::String(sampleRate) + " Hz, buffer "
+  statusMessage = cuedeck::u8s(u8"Áudio aplicado: ") + juce::String(sampleRate) + " Hz, buffer "
                   + juce::String(bufferSize);
   return true;
 }

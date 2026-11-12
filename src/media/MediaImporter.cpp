@@ -1,4 +1,5 @@
 #include "media/MediaImporter.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::media
 {
@@ -28,7 +29,7 @@ bool MediaImporter::importFile(const juce::File& source,
 
   if (! isSupportedExtension(source.getFileExtension()))
   {
-    error = "Extensão não suportada (wav/aiff/flac/mp3/ogg).";
+    error = cuedeck::u8s(u8"Extensão não suportada (wav/aiff/flac/mp3/ogg).");
     return false;
   }
 
@@ -39,7 +40,7 @@ bool MediaImporter::importFile(const juce::File& source,
 
   if (! destDir.createDirectory() && ! destDir.isDirectory())
   {
-    error = "Não foi possível criar a pasta de média.";
+    error = cuedeck::u8s(u8"Não foi possível criar a pasta de média.");
     return false;
   }
 
@@ -49,7 +50,7 @@ bool MediaImporter::importFile(const juce::File& source,
 
   if (! source.copyFileTo(dest))
   {
-    error = "Falha ao copiar o ficheiro de média.";
+    error = cuedeck::u8s(u8"Falha ao copiar o ficheiro de média.");
     return false;
   }
 

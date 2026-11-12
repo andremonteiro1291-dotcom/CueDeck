@@ -1,4 +1,5 @@
 #include "ui/views/RoutingView.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -13,14 +14,14 @@ RoutingView::RoutingView()
 {
   using namespace tokens;
 
-  titleLabel.setText("Routing — Masters → dispositivos", juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Routing — Masters → dispositivos"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(titleLabel);
 
-  noteLabel.setText("Validação: endpoint em falta ou indisponível não tem fallback silencioso — "
-                    "o master fica sem saída até ser corrigido.",
+  noteLabel.setText(cuedeck::u8s(u8"Validação: endpoint em falta ou indisponível não tem fallback silencioso — ")
+                    + cuedeck::u8s(u8"o master fica sem saída até ser corrigido."),
                     juce::dontSendNotification);
   noteLabel.setFont(segoe(12.0f));
   noteLabel.setColour(juce::Label::textColourId, warning);
@@ -97,7 +98,7 @@ void RoutingView::paint(juce::Graphics& g)
     g.drawText(row.channelsText, cell.removeFromLeft(colChannels).reduced(10, 0),
                juce::Justification::centredLeft);
 
-    const juce::String status = row.valid ? "OK" : "Inválido";
+    const juce::String status = row.valid ? "OK" : cuedeck::u8s(u8"Inválido");
     g.setColour(row.valid ? playing : danger);
     g.setFont(segoe(11.0f, juce::Font::bold));
     auto statusCell = cell.reduced(10, 6);
@@ -160,7 +161,7 @@ juce::String RoutingView::busNameFor(const juce::String& busId,
 juce::String RoutingView::formatChannels(const std::vector<int>& channels)
 {
   if (channels.empty())
-    return "—";
+    return cuedeck::u8s(u8"—");
 
   // Canais no projecto são 0-based; UI mostra 1-based.
   juce::StringArray parts;
@@ -179,7 +180,7 @@ juce::String RoutingView::formatChannels(const std::vector<int>& channels)
   }();
 
   if (contiguous)
-    return juce::String(channels.front() + 1) + " – " + juce::String(channels.back() + 1);
+    return juce::String(channels.front() + 1) + cuedeck::u8s(u8" – ") + juce::String(channels.back() + 1);
 
   return parts.joinIntoString(", ");
 }

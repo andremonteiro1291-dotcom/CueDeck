@@ -1,4 +1,5 @@
 #include "plugins/PluginHostController.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::plugins
 {
@@ -22,7 +23,7 @@ PluginHostProbeResult PluginHostController::probe() const
 #if JUCE_PLUGINHOST_VST3
   r.state = Vst3HostState::HostReady;
   r.detail = "JUCE_PLUGINHOST_VST3 activo (SDK embutido JUCE 9). "
-             "Editor de prova interno disponível; scan VST3 de sistema opcional.";
+             cuedeck::u8s(u8"Editor de prova interno disponível; scan VST3 de sistema opcional.");
   r.canOpenEditorWindow = true;
 #else
   r = probeVst3Host();
@@ -51,7 +52,7 @@ bool PluginHostController::openDemoEditorWindow(juce::String& error)
     return false;
   }
 
-  demoWindow = std::make_unique<EditorWindow>("CueDeck — Editor de prova", editor);
+  demoWindow = std::make_unique<EditorWindow>(cuedeck::u8s(u8"CueDeck — Editor de prova"), editor);
   return true;
 }
 
@@ -105,12 +106,12 @@ bool PluginHostController::tryOpenFirstSystemVst3(juce::String& detail)
 
   if (auto* editor = vst3Instance->createEditor())
   {
-    vst3Window = std::make_unique<EditorWindow>("CueDeck — VST3: " + typesFound[0]->name, editor);
+    vst3Window = std::make_unique<EditorWindow>(cuedeck::u8s(u8"CueDeck — VST3: ") + typesFound[0]->name, editor);
     detail = "VST3 aberto: " + typesFound[0]->name;
     return true;
   }
 
-  detail = "Instância VST3 sem editor; plugin: " + typesFound[0]->name;
+  detail = cuedeck::u8s(u8"Instância VST3 sem editor; plugin: ") + typesFound[0]->name;
   return false;
 #endif
 }

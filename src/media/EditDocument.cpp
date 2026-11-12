@@ -1,4 +1,5 @@
 #include "media/EditDocument.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::media
 {
@@ -36,7 +37,7 @@ EditDocument EditDocument::makeDemo()
 
   EditTrack music;
   music.id = "track.music";
-  music.name = "Música";
+  music.name = cuedeck::u8s(u8"Música");
   music.routeLabel = "Main L/R";
   music.accentHex = "39BFD0";
   music.level = 0.82f;

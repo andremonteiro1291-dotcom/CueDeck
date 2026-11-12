@@ -1,5 +1,13 @@
 #include "sync/LtcRoundTrip.h"
 
+namespace
+{
+std::string utf8(const char8_t* text)
+{
+  return std::string(reinterpret_cast<const char*>(text));
+}
+}
+
 namespace cuedeck::sync
 {
 namespace
@@ -106,7 +114,7 @@ bool decodeLtcFrame(const std::vector<std::uint8_t>& bits, TimecodeFrame& out, s
   {
     if (bits[(size_t) (64 + i)] != kSyncPattern[i])
     {
-      error = "Sync word LTC inválida.";
+      error = utf8(u8"Sync word LTC inválida.");
       return false;
     }
   }
@@ -114,7 +122,7 @@ bool decodeLtcFrame(const std::vector<std::uint8_t>& bits, TimecodeFrame& out, s
   const int rate = decodeRateCode(readBits(bits, 30, 2));
   if (rate < 0)
   {
-    error = "Taxa de frames LTC não suportada.";
+    error = utf8(u8"Taxa de frames LTC não suportada.");
     return false;
   }
 
@@ -130,14 +138,14 @@ bool ltcRoundTripOk(const TimecodeFrame& tc, std::string& error)
 {
   if (! isSupportedFrameRate(tc.frameRate))
   {
-    error = "Taxa de frames não suportada no fixture.";
+    error = utf8(u8"Taxa de frames não suportada no fixture.");
     return false;
   }
 
   const int maxF = maxFrameIndex(tc.frameRate);
   if (tc.frames < 0 || tc.frames > maxF)
   {
-    error = "Índice de frame fora do intervalo da taxa.";
+    error = utf8(u8"Índice de frame fora do intervalo da taxa.");
     return false;
   }
 

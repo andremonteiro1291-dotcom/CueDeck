@@ -1,4 +1,5 @@
 #include "ui/views/SettingsView.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -13,7 +14,7 @@ SettingsView::SettingsView()
 {
   using namespace tokens;
 
-  titleLabel.setText("Configurações", juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Configurações"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   addAndMakeVisible(titleLabel);
@@ -34,7 +35,7 @@ SettingsView::SettingsView()
   sampleRateBox.setSelectedId(48000, juce::dontSendNotification);
   addAndMakeVisible(sampleRateBox);
 
-  bufferCaption.setText("Buffer (latência)", juce::dontSendNotification);
+  bufferCaption.setText(cuedeck::u8s(u8"Buffer (latência)"), juce::dontSendNotification);
   bufferCaption.setFont(segoe(12.0f));
   bufferCaption.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(bufferCaption);
@@ -47,7 +48,7 @@ SettingsView::SettingsView()
   bufferBox.setSelectedId(256, juce::dontSendNotification);
   addAndMakeVisible(bufferBox);
 
-  devicesCaption.setText("Dispositivos de áudio disponíveis", juce::dontSendNotification);
+  devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio disponíveis"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
   devicesCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(devicesCaption);
@@ -58,7 +59,7 @@ SettingsView::SettingsView()
   deviceList.setRowHeight(28);
   addAndMakeVisible(deviceList);
 
-  syncCaption.setText("Sincronização", juce::dontSendNotification);
+  syncCaption.setText(cuedeck::u8s(u8"Sincronização"), juce::dontSendNotification);
   syncCaption.setFont(segoe(12.0f, juce::Font::bold));
   syncCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(syncCaption);
@@ -151,8 +152,8 @@ void SettingsView::paint(juce::Graphics& g)
   {
     g.setColour(textSecondary);
     g.setFont(segoe(13.0f));
-    g.drawFittedText("Preferências gerais do projecto (nome, idioma da UI e arranque) "
-                     "ficam disponíveis nas próximas iterações.",
+    g.drawFittedText(cuedeck::u8s(u8"Preferências gerais do projecto (nome, idioma da UI e arranque) ")
+                     + cuedeck::u8s(u8"ficam disponíveis nas próximas iterações."),
                      contentBounds.reduced(16),
                      juce::Justification::topLeft, 4);
   }

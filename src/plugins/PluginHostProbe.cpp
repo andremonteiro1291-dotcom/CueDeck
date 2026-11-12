@@ -15,7 +15,7 @@ PluginHostProbeResult probeVst3Host()
   r.canOpenEditorWindow = true;
 #elif defined(CUEDECK_WITH_VST3) && CUEDECK_WITH_VST3
   r.state = Vst3HostState::SdkPresent;
-  r.detail = "SDK presente; host ainda não activado.";
+  r.detail = reinterpret_cast<const char*>(u8"SDK presente; host ainda não activado.");
   r.canOpenEditorWindow = false;
 #else
   r.state = Vst3HostState::NotConfigured;
