@@ -1,4 +1,4 @@
-#include "ui/views/CueInspector.h"
+﻿#include "ui/views/CueInspector.h"
 #include "app/Utf8.h"
 
 #include "media/MediaLibrary.h"
@@ -1020,7 +1020,7 @@ CueInspector::CueInspector()
   groupModeCombo.addItem(cuedeck::u8s(u8"Stems"), 3);
   groupModeCombo.setSelectedId(1, juce::dontSendNotification);
   groupModeCombo.setTooltip(cuedeck::u8s(
-      u8"Paralelo = todos juntos; Sequencial = um a um; Stems = canais separados (aviso se incompleto)"));
+      u8"Paralelo = todos juntos; Sequencial = um a um; Stems = gravado mas GO não toca (sem cursor único)"));
   groupModeCombo.setColour(juce::ComboBox::backgroundColourId, surface);
   groupModeCombo.setColour(juce::ComboBox::textColourId, text);
   groupModeCombo.setColour(juce::ComboBox::outlineColourId, border);
