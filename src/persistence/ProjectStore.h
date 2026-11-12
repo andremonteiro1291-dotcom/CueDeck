@@ -175,6 +175,9 @@ public:
   /** Insere Wait com duração em segundos (mínimo 0). Devolve o novo id. */
   juce::String insertWaitCue(int afterIndex, double durationSec);
 
+  /** Reordena a cue um passo (−1 sobe, +1 desce). Devolve false se não mexeu. */
+  bool moveCue(const juce::String& cueId, int delta);
+
 private:
   Project project;
   bool dirty = false;

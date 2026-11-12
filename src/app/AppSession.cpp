@@ -620,6 +620,37 @@ juce::String AppSession::insertWaitCue(juce::String& error, double durationSec)
   return id;
 }
 
+bool AppSession::moveCue(const juce::String& cueId, int delta, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se reordenam cues.");
+    statusMessage = error;
+    return false;
+  }
+  if (! projectStore.moveCue(cueId, delta))
+  {
+    error = cuedeck::u8s(u8"Não foi possível mover a cue.");
+    statusMessage = error;
+    return false;
+  }
+  const auto standbyId = scheduler.standbyCue() != nullptr ? scheduler.standbyCue()->id : juce::String();
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(cueId);
+  if (standbyId.isNotEmpty())
+  {
+    for (int i = 0; i < scheduler.cueCount(); ++i)
+    {
+      scheduler.armStandby(i);
+      if (scheduler.standbyCue() != nullptr && scheduler.standbyCue()->id == standbyId)
+        break;
+    }
+  }
+  statusMessage = cuedeck::u8s(u8"Cue reordenada.");
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

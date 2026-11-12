@@ -45,6 +45,8 @@ public:
   std::function<void()> onInsertBlankCue;
   /** Ctrl+W: nova Wait 1 s. */
   std::function<void()> onInsertWaitCue;
+  /** Alt+Up/Down: reordenar (−1 / +1). */
+  std::function<void(int row, int delta)> onMoveCue;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

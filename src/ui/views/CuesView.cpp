@@ -449,6 +449,13 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onInsertWaitCue();
     return true;
   }
+  if (onMoveCue
+      && (key == juce::KeyPress(juce::KeyPress::upKey, juce::ModifierKeys::altModifier, 0)
+          || key == juce::KeyPress(juce::KeyPress::downKey, juce::ModifierKeys::altModifier, 0)))
+  {
+    onMoveCue(selectedIndex, key.isKeyCode(juce::KeyPress::upKey) ? -1 : 1);
+    return true;
+  }
   return false;
 }
 

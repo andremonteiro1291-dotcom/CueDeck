@@ -308,6 +308,29 @@ juce::String ProjectStore::insertWaitCue(int afterIndex, double durationSec)
   return project.cues[(size_t) insertAt].id;
 }
 
+bool ProjectStore::moveCue(const juce::String& cueId, int delta)
+{
+  if (cueId.isEmpty() || delta == 0)
+    return false;
+  int index = -1;
+  for (int i = 0; i < (int) project.cues.size(); ++i)
+  {
+    if (project.cues[(size_t) i].id == cueId)
+    {
+      index = i;
+      break;
+    }
+  }
+  if (index < 0)
+    return false;
+  const int target = index + delta;
+  if (target < 0 || target >= (int) project.cues.size())
+    return false;
+  std::swap(project.cues[(size_t) index], project.cues[(size_t) target]);
+  dirty = true;
+  return true;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

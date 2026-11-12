@@ -108,6 +108,8 @@ public:
   juce::String insertBlankAudioCue(juce::String& error);
   /** Insere Wait (1 s por omissão). Bloqueado em Espetáculo. Sem autoplay. */
   juce::String insertWaitCue(juce::String& error, double durationSec = 1.0);
+  /** Reordena cue (−1 sobe / +1 desce). Bloqueado em Espetáculo. */
+  bool moveCue(const juce::String& cueId, int delta, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,
