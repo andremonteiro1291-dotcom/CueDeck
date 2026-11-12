@@ -4,21 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** ver `git log -1` (main privado). Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal Composer).
+**HEAD:** `69c1882`+ — atalhos preparação + Snapshot/Fade/MSC/LTC OUT fixture.
+
+Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-| Fatia | Notas |
-| --- | --- |
-| Snapshot recall/captura | Só gains de bus; Definições → Capturar |
-| MSC Sound + Q_number | Arma `cue.number` exacto |
-| Fade de bus | `fadeBusGainDb` rampa linear |
-| LTC OUT fixture | `renderLtcAudioFrame` (sem bus TC no motor) |
-| Espetáculo | Bloqueia delete/rename/grupos/região/duração/saída/timeline/snapshots/dispositivos |
-| Ensaio | Selecção arma standby |
-| Atalhos lista | Delete, Ctrl+D/N/W/M, Alt+↑/↓ |
-| Demo | Cues 09–12 Snapshot/Fade/MidiSend/Timecode |
-| Preflight | `snapshot.missing` |
+Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · atalhos Delete/Ctrl+D/N/W/M/T/R · Alt+↑↓ · demo 09–12 · preflight snapshot · `Check-WindowsToolchain.ps1`
 
 ### Ainda por fazer (hardware / fase maior)
 
@@ -30,4 +22,5 @@ ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 v
 cmake --build --preset windows-msvc-release --config Release -- /m:1
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
+.\scripts\Check-WindowsToolchain.ps1
 ```
