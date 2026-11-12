@@ -1240,10 +1240,10 @@ void MainComponent::onSaveAs()
     cuedeck::u8s(u8"Guardar projecto CueDeck como…"),
     juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
     "*.json");
-  constexpr auto flags = juce::FileBrowserComponent::saveMode
-                       | juce::FileBrowserComponent::canSelectFiles
-                       | juce::FileBrowserComponent::warnAboutOverwriting;
-  chooser->launchAsync(flags, [this, chooser](const juce::FileChooser& fc)
+  constexpr auto browserFlags = juce::FileBrowserComponent::saveMode
+                              | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting;
+  chooser->launchAsync(browserFlags, [this, chooser](const juce::FileChooser& fc)
   {
     auto file = fc.getResult();
     if (file == juce::File())

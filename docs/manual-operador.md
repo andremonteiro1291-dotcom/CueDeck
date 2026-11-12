@@ -93,6 +93,11 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - O artefacto overnight é o **folder portátil**.
 - `packaging/CueDeck.wxs` + `scripts/Build-CueDeckMsi.ps1` geram MSI só se o WiX estiver no PATH. Sem WiX → saída 2, sem MSI inventado. Sem assinatura Authenticode neste marco.
 
+## Ficheiro
+
+- **Guardar**: escreve o projecto actual (atómico + backups).
+- **Guardar como…**: escolhe um `.json` novo; passa a ser o projecto actual (bloqueado em Espetáculo).
+
 ## Limitações
 
 Lista honesta (o que falta / o que não está certificado): `docs/limitacoes.md`.
