@@ -96,6 +96,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(recentBox);
   openRecentButton.setColour(juce::TextButton::buttonColourId, surface);
   openRecentButton.setColour(juce::TextButton::textColourOffId, text);
+  openRecentButton.setTooltip(cuedeck::u8s(u8"Abre o projecto mais recente desta máquina (bloqueado em Espetáculo)"));
   openRecentButton.onClick = [this]
   {
     const int id = recentBox.getSelectedId();
@@ -107,6 +108,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(openRecentButton);
   clearRecentButton.setColour(juce::TextButton::buttonColourId, surface);
   clearRecentButton.setColour(juce::TextButton::textColourOffId, text);
+  clearRecentButton.setTooltip(cuedeck::u8s(u8"Limpa a lista de recentes nesta máquina — não apaga ficheiros .json"));
   clearRecentButton.onClick = [this]
   {
     if (onClearRecentProjects)
