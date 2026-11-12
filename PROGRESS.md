@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `ab3c325` — filtro cues Ctrl+F · MMC LOCATE · preflight clocks/media vazia · folha de cues.
+**HEAD:** `c20cd7c` — filtro/Ctrl+J · folha cues · MMC LOCATE · preflight Espetáculo · Wait≤0.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
+Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-makeBlankProject · nome do projecto · demo/vazio · Snapshot auto-link · MSC Q_list · MMC (+ LOCATE recusado) · MidiSend completo · Guardar como/Reabrir · Ctrl+S/O · prune · Espetáculo mute/solo · preflight · filtro cues Ctrl+F · folha de cues TSV · TopBar cues/vozes · vswhere · docs/limitacoes.md
+filtro Ctrl+F · Ctrl+J standby · folha cues TSV · MMC LOCATE recusado · preflight clocks/media/Wait · Espetáculo status preflight · TopBar cues/vozes · makeBlankProject · MSC/MMC · MidiSend · Guardar como · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
