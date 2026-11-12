@@ -218,6 +218,7 @@ private:
   juce::Label groupModeLabel;
   juce::ComboBox groupModeCombo;
   juce::Label groupModeWarnLabel;
+  juce::Label typeHintLabel;
   juce::Label membersLabel;
   juce::Label emptyMembersLabel;
   juce::Label candidateLabel;
@@ -231,6 +232,8 @@ private:
   bool showGroupMode = false;
   bool showWait = false;
   bool showPathEditor = false;
+  bool showTypeHint = false;
+  bool audioRegionRelevant = true;
 
   std::optional<cuedeck::persistence::CueDefinition> current;
   bool suppressNotify = false;

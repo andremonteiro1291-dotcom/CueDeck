@@ -1032,6 +1032,12 @@ CueInspector::CueInspector()
   groupModeWarnLabel.setMinimumHorizontalScale(0.7f);
   addChildComponent(groupModeWarnLabel);
 
+  typeHintLabel.setFont(juce::FontOptions(11.0f));
+  typeHintLabel.setColour(juce::Label::textColourId, tokens::warning);
+  typeHintLabel.setJustificationType(juce::Justification::centredLeft);
+  typeHintLabel.setMinimumHorizontalScale(0.7f);
+  addChildComponent(typeHintLabel);
+
   membersLabel.setText(cuedeck::u8s(u8"Membros"), juce::dontSendNotification);
   membersLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
   membersLabel.setColour(juce::Label::textColourId, text);
@@ -1105,6 +1111,7 @@ int CueInspector::preferredContentHeight() const
        + kLabelH + kNotesH + kGapM
        + kMediaH + kGapM
        + (showPathEditor ? (kEditorH + kGapM) : 0)
+       + (showTypeHint ? (kStemsWarnH + kGapS) : 0)
        + (showWait ? editorBlock() : 0)
        + kWaveH + kAfterWave
        + kLabelH + kRegionGap
@@ -1126,6 +1133,12 @@ void CueInspector::resized()
   auto area = getLocalBounds().reduced(kInsetX, kInsetY);
   headerLabel.setBounds(area.removeFromTop(kHeaderH));
   area.removeFromTop(kGapS);
+  typeHintLabel.setVisible(showTypeHint);
+  if (showTypeHint)
+  {
+    typeHintLabel.setBounds(area.removeFromTop(kStemsWarnH));
+    area.removeFromTop(kGapS);
+  }
   cueMetaLabel.setBounds(area.removeFromTop(kMetaH));
   area.removeFromTop(kGapS);
 
@@ -1317,6 +1330,9 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     waveform.setMedia({}, 0.0, 0.0, false);
     showWait = false;
     showPathEditor = false;
+    showTypeHint = false;
+    audioRegionRelevant = true;
+    typeHintLabel.setText({}, juce::dontSendNotification);
     syncControlsFromCue();
     rebuildGroupMembers();
     resized();
@@ -1370,6 +1386,37 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   waveform.setMedia(hideWave ? juce::String() : cue->mediaPath,
                     cue->startSec, cue->endSec, ! hideWave);
   showWait = cue->type.trim().equalsIgnoreCase("Wait");
+  {
+    const auto t = cue->type.trim();
+    showTypeHint = false;
+    audioRegionRelevant = true;
+    juce::String hint;
+    if (t.equalsIgnoreCase("Stop") || t.equalsIgnoreCase("Pause") || t.equalsIgnoreCase("Resume"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"Transporte All: actua em todas as vozes (não é stop/pause por cue).");
+    }
+    else if (t.equalsIgnoreCase("OscSend"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"OSC ainda não implementado — o GO avança sem enviar rede.");
+    }
+    else if (t.equalsIgnoreCase("Snapshot"))
+    {
+      showTypeHint = true;
+      audioRegionRelevant = false;
+      hint = cuedeck::u8s(u8"Snapshot: só gains de bus neste marco (sem plugins).");
+    }
+    else if (t.equalsIgnoreCase("MidiSend") || t.equalsIgnoreCase("Timecode")
+             || t.equalsIgnoreCase("Fade") || t.equalsIgnoreCase("Marker")
+             || t.equalsIgnoreCase("Wait") || isChildListType(t))
+    {
+      audioRegionRelevant = false;
+    }
+    typeHintLabel.setText(hint, juce::dontSendNotification);
+  }
   syncControlsFromCue(keepStart, keepEnd, keepDuration, editingPath, editingNotes);
   rebuildGroupMembers();
   resized();
@@ -1689,20 +1736,21 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     return;
   }
 
-  gainSlider.setEnabled(true);
-  fadeInSlider.setEnabled(true);
-  fadeSlider.setEnabled(true);
-  outputCombo.setEnabled(true);
+  const bool audioOk = audioRegionRelevant;
+  gainSlider.setEnabled(audioOk);
+  fadeInSlider.setEnabled(audioOk);
+  fadeSlider.setEnabled(audioOk);
+  outputCombo.setEnabled(audioOk);
   transitionCombo.setEnabled(true);
-  loopToggle.setEnabled(true);
+  loopToggle.setEnabled(audioOk);
   nameEditor.setEnabled(true);
   notesEditor.setEnabled(true);
   if (! keepNotesText && notesEditor.getText() != current->notes)
     notesEditor.setText(current->notes, juce::dontSendNotification);
   colourBar.setEnabledBar(true);
   colourBar.setSelectedHex(current->colourHex);
-  startEditor.setEnabled(true);
-  endEditor.setEnabled(true);
+  startEditor.setEnabled(audioOk);
+  endEditor.setEnabled(audioOk);
   durationEditor.setEnabled(showWait);
 
   const double fadeOut = displayedFadeOut(*current);

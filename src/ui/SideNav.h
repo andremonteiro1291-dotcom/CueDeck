@@ -10,7 +10,8 @@
 namespace cuedeck::ui
 {
 /** Navegação lateral esquerda com vistas da aplicação. */
-class SideNav final : public juce::Component
+class SideNav final : public juce::Component,
+                        public juce::TooltipClient
 {
 public:
   SideNav();
@@ -21,6 +22,7 @@ public:
   void mouseDown(const juce::MouseEvent& event) override;
   void mouseMove(const juce::MouseEvent& event) override;
   void mouseExit(const juce::MouseEvent& event) override;
+  juce::String getTooltip() override;
 
   std::function<void(cuedeck::app::AppView)> onViewChanged;
 

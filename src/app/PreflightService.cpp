@@ -407,26 +407,30 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   juce::String firstDuplicateCueId;
   {
     juce::StringArray seen;
+    juce::StringArray seenIds;
     for (const auto& cue : project.cues)
     {
       const auto num = cue.number.trim();
       if (num.isEmpty())
         continue;
-      if (seen.contains(num, true))
+      const int seenIdx = seen.indexOf(num, true);
+      if (seenIdx >= 0)
       {
         if (! duplicateNums.contains(num, true))
         {
           duplicateNums.add(num);
-          if (firstDuplicateCueId.isEmpty())
+          if (firstDuplicateCueId.isEmpty()
+              && juce::isPositiveAndBelow(seenIdx, seenIds.size()))
           {
-            // Id da primeira cue que *repete* um número já visto.
-            firstDuplicateCueId = cue.id;
+            // Id da *primeira* ocorrência (a que o MSC GO arma).
+            firstDuplicateCueId = seenIds[seenIdx];
           }
         }
       }
       else
       {
         seen.add(num);
+        seenIds.add(cue.id);
       }
     }
   }
@@ -482,9 +486,11 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 
   int badMidiSend = 0;
+  juce::String firstBadMidiSendId;
   int midiSendCount = 0;
   juce::String firstMidiSendId;
   int badTimecode = 0;
+  juce::String firstBadTimecodeId;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
@@ -495,7 +501,11 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
         firstMidiSendId = cue.id;
       if (cue.mediaPath.isEmpty()
           || ! cuedeck::control::parseMidiSendPath(cue.mediaPath).has_value())
+      {
         ++badMidiSend;
+        if (firstBadMidiSendId.isEmpty())
+          firstBadMidiSendId = cue.id;
+      }
     }
     else if (type.equalsIgnoreCase("Timecode"))
     {
@@ -503,7 +513,11 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
       auto parts = juce::StringArray::fromTokens(cue.mediaPath, ":", "");
       parts.removeEmptyStrings();
       if (parts.size() < 4)
+      {
         ++badTimecode;
+        if (firstBadTimecodeId.isEmpty())
+          firstBadTimecodeId = cue.id;
+      }
     }
   }
   if (midiSendCount > 0 && ! midiOutputOpen)
@@ -517,23 +531,32 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   {
     addItem(items, PreflightSeverity::Warn, "midisend.invalid",
             cuedeck::u8s(u8"Há ") + juce::String(badMidiSend)
-              + cuedeck::u8s(u8" cue(s) MidiSend com mediaPath inválido."));
+              + cuedeck::u8s(u8" cue(s) MidiSend com mediaPath inválido."),
+            firstBadMidiSendId);
   }
   if (badTimecode > 0)
   {
     addItem(items, PreflightSeverity::Warn, "timecode.invalid",
             cuedeck::u8s(u8"Há ") + juce::String(badTimecode)
-              + cuedeck::u8s(u8" cue(s) Timecode com mediaPath inválido (use HH:MM:SS:FF)."));
+              + cuedeck::u8s(u8" cue(s) Timecode com mediaPath inválido (use HH:MM:SS:FF)."),
+            firstBadTimecodeId);
   }
 
   int zeroWait = 0;
+  juce::String firstZeroWaitId;
   int badFade = 0;
+  juce::String firstBadFadeId;
   int zeroFade = 0;
+  juce::String firstZeroFadeId;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
     if (type.equalsIgnoreCase("Wait") && cue.durationSec <= 0.0)
+    {
       ++zeroWait;
+      if (firstZeroWaitId.isEmpty())
+        firstZeroWaitId = cue.id;
+    }
     if (type.equalsIgnoreCase("Fade"))
     {
       bool hasBus = false;
@@ -548,54 +571,75 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
       if (! hasBus)
       {
         ++badFade;
+        if (firstBadFadeId.isEmpty())
+          firstBadFadeId = cue.id;
         continue;
       }
       const double fade = cue.fadeOutSec > 0.0 ? cue.fadeOutSec : cue.fadeSec;
       if (fade <= 0.0)
+      {
         ++zeroFade;
+        if (firstZeroFadeId.isEmpty())
+          firstZeroFadeId = cue.id;
+      }
     }
   }
   if (zeroWait > 0)
   {
     addItem(items, PreflightSeverity::Warn, "wait.zero-duration",
             cuedeck::u8s(u8"Há ") + juce::String(zeroWait)
-              + cuedeck::u8s(u8" cue(s) Wait com duração ≤ 0. O autofollow pode avançar imediatamente."));
+              + cuedeck::u8s(u8" cue(s) Wait com duração ≤ 0. O autofollow pode avançar imediatamente."),
+            firstZeroWaitId);
   }
   if (badFade > 0)
   {
     addItem(items, PreflightSeverity::Warn, "fade.missing-bus",
             cuedeck::u8s(u8"Há ") + juce::String(badFade)
-              + cuedeck::u8s(u8" cue(s) Fade sem busSends/busId. O GO avança sem rampa."));
+              + cuedeck::u8s(u8" cue(s) Fade sem busSends/busId. O GO avança sem rampa."),
+            firstBadFadeId);
   }
   if (zeroFade > 0)
   {
     addItem(items, PreflightSeverity::Warn, "fade.zero-duration",
             cuedeck::u8s(u8"Há ") + juce::String(zeroFade)
-              + cuedeck::u8s(u8" cue(s) Fade com duração ≤ 0. A rampa não é audível."));
+              + cuedeck::u8s(u8" cue(s) Fade com duração ≤ 0. A rampa não é audível."),
+            firstZeroFadeId);
   }
 
   int oscSend = 0;
+  juce::String firstOscId;
   int stemsGroups = 0;
+  juce::String firstStemsId;
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
     if (type.equalsIgnoreCase("OscSend"))
+    {
       ++oscSend;
+      if (firstOscId.isEmpty())
+        firstOscId = cue.id;
+    }
     if (type.equalsIgnoreCase("Group")
         && cue.groupMode.trim().equalsIgnoreCase("Stems"))
+    {
       ++stemsGroups;
+      if (firstStemsId.isEmpty())
+        firstStemsId = cue.id;
+    }
   }
   if (oscSend > 0)
   {
     addItem(items, PreflightSeverity::Warn, "osc.not-implemented",
             cuedeck::u8s(u8"Há ") + juce::String(oscSend)
-              + cuedeck::u8s(u8" cue(s) OscSend. OSC não está implementado — o GO avança sem enviar."));
+              + cuedeck::u8s(u8" cue(s) OscSend. OSC não está implementado — o GO avança sem enviar."),
+            firstOscId);
   }
   if (stemsGroups > 0)
   {
     addItem(items, PreflightSeverity::Warn, "stems.no-cursor",
             cuedeck::u8s(u8"Há ") + juce::String(stemsGroups)
-              + cuedeck::u8s(u8" Group em modo Stems. Sem cursor único no motor — o GO não toca."));
+              + cuedeck::u8s(u8" Group em modo Stems. Sem cursor único no motor — o GO não toca."),
+            firstStemsId);
   }
 
 #if JUCE_WINDOWS

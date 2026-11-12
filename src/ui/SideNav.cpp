@@ -134,6 +134,23 @@ void SideNav::mouseExit(const juce::MouseEvent&)
   }
 }
 
+juce::String SideNav::getTooltip()
+{
+  using cuedeck::app::AppView;
+  if (! juce::isPositiveAndBelow(hoveredIndex, (int) items.size()))
+    return {};
+  switch (items[(size_t) hoveredIndex].view)
+  {
+    case AppView::Cues: return cuedeck::u8s(u8"Cues — Ctrl+1");
+    case AppView::Pads: return cuedeck::u8s(u8"Pads — Ctrl+2");
+    case AppView::Timeline: return "Timeline — Ctrl+3";
+    case AppView::Mixer: return "Mixer — Ctrl+4";
+    case AppView::Routing: return "Routing — Ctrl+5";
+    case AppView::Settings: return cuedeck::u8s(u8"Configurações — Ctrl+6");
+  }
+  return {};
+}
+
 void SideNav::setCurrentView(cuedeck::app::AppView view)
 {
   if (currentView == view)

@@ -162,6 +162,16 @@ void CuesView::paint(juce::Graphics& g)
   headerArea.removeFromTop(4);
   auto colHeader = headerArea.removeFromTop(22);
   paintHeader(g, colHeader);
+
+  if (filterEditor.getText().trim().isNotEmpty() && visibleRows.empty())
+  {
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(13.0f));
+    g.drawText(cuedeck::u8s(u8"Nenhuma cue corresponde ao filtro (Esc limpa)."),
+               list.getBounds().reduced(16, 24),
+               juce::Justification::centredTop,
+               true);
+  }
 }
 
 void CuesView::resized()

@@ -91,7 +91,8 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
 {
   grabKeyboardFocus();
 
-  if (editorActionBounds(1).contains(e.getPosition()))
+  if (editorActionBounds(0).contains(e.getPosition())
+      || editorActionBounds(1).contains(e.getPosition()))
   {
     splitSelectedClip();
     return;
@@ -194,11 +195,13 @@ double TimelineView::xToTime(float x, juce::Rectangle<int> lane) const
 
 juce::Rectangle<int> TimelineView::editorActionBounds(int index) const
 {
+  // Só o botão «Dividir» (index 1 histórico) permanece clicável — agora na posição 0.
+  if (index != 1 && index != 0)
+    return {};
   auto area = editorBounds.reduced(10);
   area.removeFromTop(18);
   area.removeFromTop(16);
   auto toolbar = area.removeFromTop(24);
-  toolbar.removeFromLeft(juce::jmax(0, index) * 78);
   return toolbar.removeFromLeft(78).reduced(2, 2);
 }
 
@@ -445,16 +448,21 @@ void TimelineView::paintEditor(juce::Graphics& g) const
              true);
 
   auto toolbar = area.removeFromTop(24);
-  const juce::StringArray actions { "Cortar", "Dividir", cuedeck::u8s(u8"Silêncio"), "Normalizar", "Exportar" };
-  for (const auto& action : actions)
+  // Neste marco só «Dividir» tem acção (playhead). Os outros nomes não são botões activos.
   {
     auto cell = toolbar.removeFromLeft(78).reduced(2, 2);
-    g.setColour(panel);
+    g.setColour(accent.withAlpha(0.35f));
     g.fillRoundedRectangle(cell.toFloat(), 4.0f);
-    g.setColour(textSecondary);
-    g.setFont(segoe(10.0f));
-    g.drawText(action, cell, juce::Justification::centred);
+    g.setColour(text);
+    g.setFont(segoe(10.0f, juce::Font::bold));
+    g.drawText("Dividir", cell, juce::Justification::centred);
   }
+  g.setColour(textSecondary);
+  g.setFont(segoe(10.0f));
+  g.drawText(cuedeck::u8s(u8"Cortar / Silêncio / Normalizar / Exportar — ainda não neste marco"),
+             toolbar.reduced(6, 0),
+             juce::Justification::centredLeft,
+             true);
 
   area.removeFromTop(6);
   auto side = area.removeFromRight(120);
@@ -502,12 +510,11 @@ void TimelineView::paintEditor(juce::Graphics& g) const
                juce::Justification::topLeft, true);
   }
 
-  auto preview = side.removeFromTop(28).reduced(0, 2);
-  g.setColour(accent);
-  g.fillRoundedRectangle(preview.toFloat(), 5.0f);
-  g.setColour(background);
-  g.setFont(segoe(11.0f, juce::Font::bold));
-  g.drawText(cuedeck::u8s(u8"Pré-escuta"), preview, juce::Justification::centred);
+  auto preview = side.removeFromTop(36).reduced(0, 2);
+  g.setColour(textSecondary);
+  g.setFont(segoe(10.0f));
+  g.drawText(cuedeck::u8s(u8"Pré-escuta ainda não ligada ao motor."),
+             preview, juce::Justification::topLeft, true);
 }
 
 void TimelineView::paintWaveformStub(juce::Graphics& g, juce::Rectangle<float> area,
