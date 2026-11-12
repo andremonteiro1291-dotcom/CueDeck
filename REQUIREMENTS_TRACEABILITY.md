@@ -37,7 +37,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Lista honesta de limitações | `docs/limitacoes.md` | pacote portátil (LEIA-ME) | feito |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1 -RunPoolTest` | pendente (modelo + pool test; sem medição 4 h) |
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
-| Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito |
+| Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito (desligado em Espetáculo) |
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
 | Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders/mute/solo ao vivo sem dirty; sync gains/mute/solo à saída) |
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
@@ -57,6 +57,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Remover snapshot | `removeLastSnapshot` + Definições | UI; limpa mediaPath de cues Snapshot | feito |
 | Preflight números/grupos/paths | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child`, `midisend.invalid`, `timecode.invalid` | feito |
 | Guardar como / Reabrir ficheiro | `MainComponent` FileChooser + `saveProjectToFile` | UI; bloqueado em Espetáculo | feito |
+| Projecto vazio / demo / nome | `makeBlankProject` + Definições | UI Geral | feito |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 
 ## Próxima fatia exacta
