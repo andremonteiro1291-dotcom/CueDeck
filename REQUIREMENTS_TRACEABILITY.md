@@ -18,7 +18,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Gravação de masters | `MasterRecorder` | UI Definições; não inclui preview/click | feito |
 | MIDI Note On → GO/Stop/Panic/Pause | `MidiCommandRouter`, `AppSession` | `midi_router` | feito |
 | Escolha de porta MIDI sem fallback | `AppSession`, `ProjectStore.midiInput*` | `project_roundtrip` (persistência); preflight | feito |
-| MIDI Learn / feedback / Clock / MSC | Learn + Clock + `MidiLoopGuard` + OUT GO | `midi_router`, `midi_clock`, `midi_loop_guard` | parcial (feedback GO; sem MSC/picker OUT) |
+| MIDI Learn / feedback / Clock / MSC | Learn + Clock IN/OUT + feedback GO | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard` | parcial (Clock OUT F8; sem MSC) |
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |

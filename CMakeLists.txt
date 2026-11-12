@@ -104,6 +104,8 @@ target_sources(CueDeck PRIVATE
   src/control/MidiCommandRouter.h
   src/control/MidiClockReceiver.cpp
   src/control/MidiClockReceiver.h
+  src/control/MidiClockTransmitter.cpp
+  src/control/MidiClockTransmitter.h
   src/control/MtcQuarterFrameDecoder.cpp
   src/control/MtcQuarterFrameDecoder.h
   src/control/MidiLoopGuard.cpp
@@ -226,6 +228,23 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_events
   )
   add_test(NAME midi_clock COMMAND cuedeck_midi_clock_test)
+
+  juce_add_console_app(cuedeck_midi_clock_out_test PRODUCT_NAME "cuedeck_midi_clock_out_test")
+  target_sources(cuedeck_midi_clock_out_test PRIVATE
+    tests/unit/midi_clock_out_test.cpp
+    src/control/MidiClockTransmitter.cpp
+  )
+  target_include_directories(cuedeck_midi_clock_out_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_midi_clock_out_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_midi_clock_out_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_core
+    juce::juce_events
+  )
+  add_test(NAME midi_clock_out COMMAND cuedeck_midi_clock_out_test)
 
   juce_add_console_app(cuedeck_mtc_test PRODUCT_NAME "cuedeck_mtc_test")
   target_sources(cuedeck_mtc_test PRIVATE

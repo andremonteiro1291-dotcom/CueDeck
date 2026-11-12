@@ -25,6 +25,9 @@ public:
   std::function<void()> onCancelMasterRecording;
   std::function<void(int commandId)> onMidiLearnStart; // 1=Go 2=Stop 3=Panic 4=Pause
   std::function<void()> onMidiLearnCancel;
+  std::function<void(bool enabled)> onMidiClockOutToggle;
+  std::function<void()> onMidiClockOutStart;
+  std::function<void()> onMidiClockOutStop;
   int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
@@ -39,6 +42,7 @@ public:
   void setMidiInputStatus(const juce::String& status);
   void setMidiLearnStatus(const juce::String& status, bool learning);
   void setMidiClockStatus(const juce::String& status);
+  void setMidiClockOutEnabled(bool enabled, bool running);
   void setMtcStatus(const juce::String& status);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
@@ -92,6 +96,9 @@ private:
   juce::TextButton midiLearnCancelButton { cuedeck::u8s(u8"Cancelar Learn") };
   juce::Label midiLearnStatusLabel;
   juce::Label midiClockStatusLabel;
+  juce::ToggleButton midiClockOutToggle { cuedeck::u8s(u8"Clock OUT") };
+  juce::TextButton midiClockOutStartButton { cuedeck::u8s(u8"Start Clock") };
+  juce::TextButton midiClockOutStopButton { "Stop Clock" };
   juce::Label mtcStatusLabel;
   juce::TextButton preflightToggle;
   juce::Label preflightBody;

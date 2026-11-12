@@ -5,6 +5,7 @@
 #include "audio/AudioEngine.h"
 #include "control/CommandDispatcher.h"
 #include "control/MidiClockReceiver.h"
+#include "control/MidiClockTransmitter.h"
 #include "control/MidiCommandRouter.h"
 #include "control/MidiLoopGuard.h"
 #include "control/MtcQuarterFrameDecoder.h"
@@ -54,7 +55,8 @@ public:
   cuedeck::control::TimecodeClock& timecode() noexcept { return tcClock; }
   cuedeck::control::MidiCommandRouter& midi() noexcept { return midiRouter; }
   cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
-  juce::String midiClockStatus() const { return midiClockIn.statusText(); }
+  juce::String midiClockStatus() const;
+  cuedeck::control::MidiClockTransmitter& midiClockOut() noexcept { return midiClockTx; }
   juce::String mtcStatus() const { return mtcDecoder.statusText(); }
   juce::String midiOutputFeedbackStatus() const { return midiOutputStatus; }
 
@@ -145,6 +147,7 @@ private:
   cuedeck::control::TimecodeClock tcClock;
   cuedeck::control::MidiCommandRouter midiRouter;
   cuedeck::control::MidiClockReceiver midiClockIn;
+  cuedeck::control::MidiClockTransmitter midiClockTx;
   cuedeck::control::MtcQuarterFrameDecoder mtcDecoder;
   cuedeck::control::MidiLoopGuard midiLoopGuard;
   std::unique_ptr<juce::MidiInput> midiInput;

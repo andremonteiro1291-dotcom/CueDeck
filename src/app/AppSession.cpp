@@ -36,6 +36,16 @@ void AppSession::initialise()
   }
   openMidiInputFromPreference();
   openMidiOutputFromPreference();
+  midiClockTx.setEnabled(false); // omissão: não emite Clock OUT
+  midiClockTx.setBpm(120.0);
+  midiClockTx.setSendCallback([this](const juce::MidiMessage& msg)
+  {
+    if (midiOutput == nullptr)
+      return;
+    const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    midiLoopGuard.rememberOutbound(msg, hostSec);
+    midiOutput->sendMessageNow(msg);
+  });
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
@@ -347,6 +357,24 @@ void AppSession::tick(double deltaSec)
   if (! tcClock.isRunning())
     tcClock.setRunning(true);
   tcClock.tick(deltaSec);
+  midiClockTx.advance(deltaSec);
+}
+
+juce::String AppSession::midiClockStatus() const
+{
+  juce::String s = midiClockIn.statusText();
+  if (midiClockTx.isEnabled())
+  {
+    s += cuedeck::u8s(u8" · OUT ");
+    s += midiClockTx.isRunning() ? cuedeck::u8s(u8"a emitir") : cuedeck::u8s(u8"armado");
+    s += cuedeck::u8s(u8" @ ") + juce::String(midiClockTx.bpm(), 1) + " BPM";
+    s += cuedeck::u8s(u8" (não sincroniza o PA)");
+  }
+  else
+  {
+    s += cuedeck::u8s(u8" · OUT desligado");
+  }
+  return s;
 }
 
 juce::File AppSession::resolveMedia(const juce::String& relativeOrAbsolute) const

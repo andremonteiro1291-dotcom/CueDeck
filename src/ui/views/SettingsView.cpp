@@ -138,6 +138,33 @@ SettingsView::SettingsView()
                                juce::dontSendNotification);
   addAndMakeVisible(midiClockStatusLabel);
 
+  midiClockOutToggle.setClickingTogglesState(true);
+  midiClockOutToggle.setToggleState(false, juce::dontSendNotification);
+  midiClockOutToggle.setColour(juce::ToggleButton::textColourId, textSecondary);
+  midiClockOutToggle.onClick = [this]
+  {
+    if (onMidiClockOutToggle)
+      onMidiClockOutToggle(midiClockOutToggle.getToggleState());
+  };
+  addAndMakeVisible(midiClockOutToggle);
+
+  midiClockOutStartButton.setColour(juce::TextButton::buttonColourId, surface);
+  midiClockOutStartButton.setColour(juce::TextButton::textColourOffId, text);
+  midiClockOutStopButton.setColour(juce::TextButton::buttonColourId, surface);
+  midiClockOutStopButton.setColour(juce::TextButton::textColourOffId, text);
+  midiClockOutStartButton.onClick = [this]
+  {
+    if (onMidiClockOutStart)
+      onMidiClockOutStart();
+  };
+  midiClockOutStopButton.onClick = [this]
+  {
+    if (onMidiClockOutStop)
+      onMidiClockOutStop();
+  };
+  addAndMakeVisible(midiClockOutStartButton);
+  addAndMakeVisible(midiClockOutStopButton);
+
   mtcStatusLabel.setFont(segoe(12.0f));
   mtcStatusLabel.setColour(juce::Label::textColourId, textSecondary);
   mtcStatusLabel.setJustificationType(juce::Justification::centredLeft);
@@ -381,7 +408,14 @@ void SettingsView::resized()
     midiLearnStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(2);
     midiClockStatusLabel.setBounds(content.removeFromTop(22));
-    content.removeFromTop(2);
+    content.removeFromTop(4);
+    auto clockOutRow = content.removeFromTop(28);
+    midiClockOutToggle.setBounds(clockOutRow.removeFromLeft(110));
+    clockOutRow.removeFromLeft(8);
+    midiClockOutStartButton.setBounds(clockOutRow.removeFromLeft(110));
+    clockOutRow.removeFromLeft(8);
+    midiClockOutStopButton.setBounds(clockOutRow.removeFromLeft(110));
+    content.removeFromTop(4);
     mtcStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(8);
     preflightToggle.setBounds(content.removeFromTop(24).removeFromLeft(120));
@@ -544,6 +578,13 @@ void SettingsView::setMidiClockStatus(const juce::String& status)
                                juce::dontSendNotification);
 }
 
+void SettingsView::setMidiClockOutEnabled(bool enabled, bool running)
+{
+  midiClockOutToggle.setToggleState(enabled, juce::dontSendNotification);
+  midiClockOutStartButton.setEnabled(enabled && ! running);
+  midiClockOutStopButton.setEnabled(enabled && running);
+}
+
 void SettingsView::setMtcStatus(const juce::String& status)
 {
   mtcStatusLabel.setText(status.isNotEmpty()
@@ -668,6 +709,9 @@ void SettingsView::updateSectionVisibility()
   midiLearnCancelButton.setVisible(audio);
   midiLearnStatusLabel.setVisible(audio);
   midiClockStatusLabel.setVisible(audio);
+  midiClockOutToggle.setVisible(audio);
+  midiClockOutStartButton.setVisible(audio);
+  midiClockOutStopButton.setVisible(audio);
   mtcStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);

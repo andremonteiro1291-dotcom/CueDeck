@@ -4,9 +4,9 @@
 
 ## Checkpoint
 
-**HEAD:** `e9ed931` — host VST declarado sem isolamento fora de processo.
+**HEAD:** a actualizar após MIDI Clock OUT.
 
-Build Release + **21/21** CTest OK. Sem certificação de hardware.
+Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
@@ -22,6 +22,7 @@ Build Release + **21/21** CTest OK. Sem certificação de hardware.
 | PA perdido isolado | sem fallback de dispositivo |
 | Rastreio + scripts | `REQUIREMENTS_TRACEABILITY`, perfil, portátil+AGPL |
 | VST probe | `outOfProcessHosting=false` |
+| MIDI Clock OUT | opcional, desligado por omissão; não sincroniza o PA |
 
 ### Ainda por fazer
 
@@ -45,4 +46,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-MIDI Clock OUT opcional (desligado por omissão) que emite F8 sem afirmar sincronismo do PA; ou perfil de carga no PC de referência.
+Perfil de carga no PC de referência; ou Start/Stop SysEx no Clock OUT (FA/FC) alinhado ao transporte.

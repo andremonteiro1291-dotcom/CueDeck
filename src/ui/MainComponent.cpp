@@ -391,6 +391,24 @@ void MainComponent::wireCallbacks()
     session.midi().cancelLearn();
     refreshAll();
   };
+  settingsView.onMidiClockOutToggle = [this](bool enabled)
+  {
+    session.midiClockOut().setEnabled(enabled);
+    if (! enabled)
+      session.midiClockOut().stop();
+    refreshAll();
+  };
+  settingsView.onMidiClockOutStart = [this]
+  {
+    session.midiClockOut().setEnabled(true);
+    session.midiClockOut().start();
+    refreshAll();
+  };
+  settingsView.onMidiClockOutStop = [this]
+  {
+    session.midiClockOut().stop();
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
@@ -672,6 +690,8 @@ void MainComponent::refreshAll()
     settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: inactivo."), false);
   }
   settingsView.setMidiClockStatus(session.midiClockStatus());
+  settingsView.setMidiClockOutEnabled(session.midiClockOut().isEnabled(),
+                                      session.midiClockOut().isRunning());
   settingsView.setMtcStatus(session.mtcStatus() + " · " + session.midiOutputFeedbackStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
