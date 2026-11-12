@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `62648ae` — edit_document CTest · tooltips standby · **34/34** testes.
+**HEAD:** `95ba59d` — Learn lock Espetáculo · EditDocument CTest · **34/34**.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
