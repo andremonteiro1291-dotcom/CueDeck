@@ -70,6 +70,7 @@ private:
   struct ColumnLayout
   {
     int numX = 0, numW = 40;
+    int typeX = 0, typeW = 78;
     int nameX = 0, nameW = 160;
     int stateX = 0, stateW = 150;
     int durX = 0, durW = 70;
@@ -86,6 +87,7 @@ private:
                                  bool playing);
   static juce::String transitionLabelFor(const cuedeck::persistence::CueDefinition& cue);
   static juce::String outputLabelFor(const cuedeck::persistence::CueDefinition& cue);
+  static juce::String typeLabelFor(const cuedeck::persistence::CueDefinition& cue);
   static juce::String fileWarningFor(const cuedeck::persistence::CueDefinition& cue);
   const cuedeck::audio::VoiceSnapshot* findVoiceForCue(const juce::String& cueName) const;
 

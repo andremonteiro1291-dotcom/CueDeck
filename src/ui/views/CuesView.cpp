@@ -100,23 +100,25 @@ CuesView::ColumnLayout CuesView::layoutColumns(int width) const
   const int gap = 6;
   c.numX = pad;
   c.numW = 40;
+  c.typeW = 78;
   c.transW = 108;
   c.outW = 68;
   c.remainW = 70;
   c.durW = 70;
   c.stateW = juce::jlimit(148, 176, width / 5);
 
-  const int gaps = gap * 6;
-  const int fixed = c.numW + c.stateW + c.durW + c.remainW + c.outW + c.transW;
+  const int gaps = gap * 7;
+  const int fixed = c.numW + c.typeW + c.stateW + c.durW + c.remainW + c.outW + c.transW;
   int nameW = width - pad * 2 - fixed - gaps;
   if (nameW < 56)
   {
     c.stateW = juce::jmax(136, c.stateW - (56 - nameW));
-    nameW = width - pad * 2 - (c.numW + c.stateW + c.durW + c.remainW + c.outW + c.transW) - gaps;
+    nameW = width - pad * 2 - (c.numW + c.typeW + c.stateW + c.durW + c.remainW + c.outW + c.transW) - gaps;
   }
 
   c.nameW = juce::jmax(40, nameW);
-  c.nameX = c.numX + c.numW + gap;
+  c.typeX = c.numX + c.numW + gap;
+  c.nameX = c.typeX + c.typeW + gap;
   c.stateX = c.nameX + c.nameW + gap;
   c.durX = c.stateX + c.stateW + gap;
   c.remainX = c.durX + c.durW + gap;
@@ -138,6 +140,7 @@ void CuesView::paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const
   };
 
   draw(cols.numX, cols.numW, cuedeck::u8s(u8"Nº"));
+  draw(cols.typeX, cols.typeW, "Tipo");
   draw(cols.nameX, cols.nameW, "Nome");
   draw(cols.stateX, cols.stateW, "Estado");
   draw(cols.durX, cols.durW, cuedeck::u8s(u8"Duração"));
@@ -214,6 +217,20 @@ void CuesView::paintListBoxItem(int rowNumber,
   }
   g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
   g.drawText(cue.number, numCell.toNearestInt(), juce::Justification::centred, false);
+
+  // Tipo: só o nome curto. Não desenha o comportamento dos outros tipos.
+  {
+    const auto typeLabel = typeLabelFor(cue);
+    auto typeCell = juce::Rectangle<float>((float) cols.typeX,
+                                           (float) height * 0.5f - 10.0f,
+                                           (float) juce::jmax(24, cols.typeW - 4),
+                                           20.0f);
+    g.setColour(standbyReady ? tokens::background.withAlpha(0.35f) : tokens::border);
+    g.drawRoundedRectangle(typeCell, 4.0f, 1.0f);
+    g.setColour(textColour);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText(typeLabel, typeCell.toNearestInt().reduced(4, 0), juce::Justification::centred, true);
+  }
 
   // Nome
   g.setColour(textColour);
@@ -375,6 +392,30 @@ juce::String CuesView::fileWarningFor(const cuedeck::persistence::CueDefinition&
     return cuedeck::u8s(u8"ficheiro em falta");
 
   return {};
+}
+
+juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& cue)
+{
+  const auto key = cue.type.trim();
+  if (key.isEmpty() || key.equalsIgnoreCase("Audio"))
+    return cuedeck::u8s(u8"Áudio");
+  if (key.equalsIgnoreCase("Group"))
+    return "Grupo";
+  if (key.equalsIgnoreCase("Wait"))
+    return "Espera";
+  if (key.equalsIgnoreCase("Fade"))
+    return "Fade";
+  if (key.equalsIgnoreCase("Stop"))
+    return "Parar";
+  if (key.equalsIgnoreCase("Pause"))
+    return "Pausa";
+  if (key.equalsIgnoreCase("Resume"))
+    return "Retomar";
+  if (key.equalsIgnoreCase("Playlist"))
+    return "Playlist";
+  if (key.equalsIgnoreCase("Marker") || key.equalsIgnoreCase("Note") || key.equalsIgnoreCase("Memo"))
+    return "Marcador";
+  return key;
 }
 
 juce::String CuesView::outputLabelFor(const cuedeck::persistence::CueDefinition& cue)
