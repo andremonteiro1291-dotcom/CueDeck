@@ -125,6 +125,22 @@ bool ProjectStore::updateCueChildren(const juce::String& groupId,
   return false;
 }
 
+bool ProjectStore::updateCueDuration(const juce::String& cueId, double durationSec)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.durationSec = durationSec;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

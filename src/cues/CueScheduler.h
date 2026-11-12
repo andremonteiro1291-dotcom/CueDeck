@@ -41,10 +41,10 @@ public:
   void armStandby(int index);
 
   /** GO: dispara a cue em standby. Não altera a selecção.
-      Audio sem mediaPath: não avança. Group sem filhos: não avança.
-      Group com filhos devolve a cue com transição Manual e avança uma vez.
-      Marker, Note e Wait não precisam de ficheiro
-      e avançam já (a duração do Wait fica para depois).
+      Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.
+      Group e Playlist com filhos avançam uma vez, como Manual.
+      Marker/Note avançam já. Wait com durationSec < 0 não avança.
+      Wait Manual/AutoContinue avançam; Wait AutoFollow espera o motor.
       Manual e AutoContinue de áudio avançam uma cue.
       AutoFollow de áudio não avança: o fim da cue no motor arma a seguinte. */
   std::optional<PlayRequest> go();

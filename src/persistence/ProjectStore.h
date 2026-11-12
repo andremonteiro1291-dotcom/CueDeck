@@ -103,6 +103,9 @@ public:
   bool updateCueChildren(const juce::String& groupId,
                          const std::vector<juce::String>& childIds);
 
+  /** Actualiza a duração de uma cue (Wait ou metadados de Audio). */
+  bool updateCueDuration(const juce::String& cueId, double durationSec);
+
 private:
   Project project;
   bool dirty = false;
