@@ -10,7 +10,6 @@
 - CueScheduler preserva seleção e standby por ID ao editar/reordenar. Corrigidos avisos de ficheiro falsos em Snapshot/MIDI e conversão UTF-8 dos textos visuais alterados.
 - Teste cue_interaction cobre seleção sem disparo/preparação implícita, refresh, reordenação, pesquisa, Ctrl+N numa lista vazia, separadores e confirmação de nome. Captura de componentes reais: build/ui-preview/cues-workspace.png. LTC/MTC continuam suspensos.
 
-
 ## Sessão Codex — 2026-11-12
 
 - **Decisão do utilizador:** desenvolvimento LTC/MTC suspenso até novo pedido explícito. Receção MTC ignorada, relógio parado, criação/execução de cues Timecode bloqueada e interface identificada como desativada. Código e dados anteriores preservados.
@@ -19,7 +18,7 @@
 - Painéis Biblioteca/Inspetor/Mixer configuráveis por divisórias, com visibilidade e dimensões guardadas localmente. Painel Em reprodução com scroll e tempos relativos à região; identificação por ID.
 - Saídas: nomes, endpoint principal/secundário e canais configuráveis; vários envios por cue com níveis independentes, renderizados a partir de uma única voz. Compatibilidade com níveis absolutos já guardados; configuração persistida no JSON existente.
 - Teste output_routing: áudio renderizado em memória, múltiplos canais/envios, ganhos, IDs com nomes iguais, pausa, repetição, paragem individual e suspensão de Timecode. project_roundtrip alargado para saídas personalizadas. offline_render usa agora um ficheiro temporário e preserva o WAV local.
-- Validação desta sessão: build Release MSVC concluído e **36/36 CTests aprovados**, incluindo app_smoke e output_routing. Executável: build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe. WAV local preservado (SHA-256 inalterado durante a sessão).
+- Validação desta sessão: build Release MSVC concluído e **37/37 CTests aprovados**, incluindo app_smoke e output_routing. Executável: build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe. WAV local preservado (SHA-256 inalterado durante a sessão).
 - Hardware e interface visual interativa exigem validação pelo operador. A saída secundária mantém o limite de dois canais e ASRC parcial.
 
 ## Registo anterior
@@ -28,7 +27,7 @@
 
 ## Checkpoint
 
-**HEAD:** `58431a6` — tooltips UI/Settings/Timeline/Transport · recent_projects · PathSafety · **35/35** CTest.
+**HEAD:** `a25bb27` — AppSession/Preflight/CommandDispatcher/Scheduler/Views/LookAndFeel/TopBar/Transport/Build/Docs/Tests consolidados · **37/37** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
