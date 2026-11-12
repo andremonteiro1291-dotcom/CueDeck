@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `90936ca` — tooltips Settings/UI · recent_projects CTest · PathSafety · **35/35** CTest.
+**HEAD:** `58431a6` — tooltips UI/Settings/Timeline/Transport · recent_projects · PathSafety · **35/35** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
