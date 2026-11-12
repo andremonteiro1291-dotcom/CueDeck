@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `472d04e` (+ Start/Stop FA/FC a caminho).
+**HEAD:** `2dde1f7` — MIDI Clock OUT com F8 + Start/Stop (FA/FC).
 
 Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
@@ -22,7 +22,7 @@ Build Release + **22/22** CTest OK. Sem certificação de hardware.
 | PA perdido isolado | sem fallback de dispositivo |
 | Rastreio + scripts | `REQUIREMENTS_TRACEABILITY`, perfil, portátil+AGPL |
 | VST probe | `outOfProcessHosting=false` |
-| MIDI Clock OUT | opcional, desligado por omissão; não sincroniza o PA |
+| MIDI Clock OUT | F8 + FA/FC; desligado por omissão; não sincroniza o PA |
 
 ### Ainda por fazer
 
