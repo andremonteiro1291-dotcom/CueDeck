@@ -148,6 +148,8 @@ SettingsView::SettingsView()
   addAndMakeVisible(exportCueSheetButton);
   exportMidiMapButton.setColour(juce::TextButton::buttonColourId, surface);
   exportMidiMapButton.setColour(juce::TextButton::textColourOffId, text);
+  exportMidiMapButton.setTooltip(
+      cuedeck::u8s(u8"TSV dos bindings MIDI Learn (+ clipboard) — note/cc/armStandby; não é SysEx"));
   exportMidiMapButton.onClick = [this]
   {
     if (onExportMidiMap)
