@@ -43,7 +43,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
 | Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T/R/G/L, Ctrl+Shift+A/X/G/S/F/M/C, Alt+↑↓, Ctrl+F filtro, Ctrl+J standby | feito (bloqueados em Espetáculo via AppSession) |
 | Filtro da lista de cues | `CuesView` TextEditor + `visibleRows` | Ctrl+F / Esc; standby/GO usam índice real | feito |
-| Folha de cues TSV | `AppSession::exportCueSheet` | Definições → Geral; Documentos/CueDeck + clipboard | feito |
+| Folha de cues TSV | `AppSession::exportCueSheet` | Definições → Geral / Ctrl+E; Documentos/CueDeck + clipboard | feito |
+| Copiar caminho do projecto | `SettingsView` + clipboard | Definições → Geral | feito |
 | Renumeração após reordenar | `ProjectStore::renumberCuesSequential` | Ctrl+R | feito (altera Q_number MSC) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
