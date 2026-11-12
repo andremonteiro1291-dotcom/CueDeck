@@ -157,6 +157,31 @@ if(CUEDECK_BUILD_TESTS)
   target_include_directories(cuedeck_ltc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME ltc_roundtrip COMMAND cuedeck_ltc_test)
 
+  add_executable(cuedeck_ltc_rates_test
+    tests/unit/ltc_rates_test.cpp
+    src/sync/LtcRoundTrip.cpp
+  )
+  target_include_directories(cuedeck_ltc_rates_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME ltc_rates COMMAND cuedeck_ltc_rates_test)
+
+  juce_add_console_app(cuedeck_midi_router_test PRODUCT_NAME "cuedeck_midi_router_test")
+  target_sources(cuedeck_midi_router_test PRIVATE
+    tests/unit/midi_router_test.cpp
+    src/control/MidiCommandRouter.cpp
+  )
+  target_include_directories(cuedeck_midi_router_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_midi_router_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_midi_router_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_core
+    juce::juce_events
+    juce::juce_graphics
+  )
+  add_test(NAME midi_router COMMAND cuedeck_midi_router_test)
+
   juce_add_console_app(cuedeck_scheduler_test PRODUCT_NAME "cuedeck_scheduler_test")
   target_sources(cuedeck_scheduler_test PRIVATE
     tests/unit/scheduler_test.cpp
