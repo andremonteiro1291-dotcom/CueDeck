@@ -1,4 +1,4 @@
-#include "MainComponent.h"
+﻿#include "MainComponent.h"
 #include "app/Utf8.h"
 
 #include "control/CommandDispatcher.h"
@@ -86,8 +86,8 @@ MainComponent::MainComponent()
   saveButton.setTooltip(cuedeck::u8s(u8"Guardar — Ctrl+S"));
   saveAsButton.setTooltip(cuedeck::u8s(u8"Guardar como… (bloqueado em Espetáculo)"));
   loadButton.setTooltip(cuedeck::u8s(u8"Reabrir — Ctrl+O (bloqueado em Espetáculo)"));
-  importButton.setTooltip(cuedeck::u8s(u8"Atribuir ficheiro à cue seleccionada"));
-  pluginButton.setTooltip(cuedeck::u8s(u8"Editor VST demo / primeiro VST3 do sistema (em processo)"));
+  importButton.setTooltip(cuedeck::u8s(u8"Atribuir ficheiro à cue seleccionada (bloqueado em Espetáculo; PathSafety rejeita .. / absolutos)"));
+  pluginButton.setTooltip(cuedeck::u8s(u8"Editor VST demo / primeiro VST3 (em processo — sem isolamento OOP; crash do plugin pode derrubar a app)"));
   pluginHostNote.setText(cuedeck::u8s(u8"Sem plugins por bus; host VST sem isolamento OOP neste marco."),
                          juce::dontSendNotification);
   pluginHostNote.setFont(juce::FontOptions(11.0f));

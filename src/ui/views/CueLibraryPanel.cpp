@@ -51,6 +51,7 @@ CueLibraryPanel::CueLibraryPanel()
   addAndMakeVisible(list);
 
   assignButton.setButtonText(cuedeck::u8s(u8"Atribuir à cue"));
+  assignButton.setTooltip(cuedeck::u8s(u8"Atribui o ficheiro seleccionado à cue activa"));
   assignButton.setColour(juce::TextButton::buttonColourId, accent);
   assignButton.setColour(juce::TextButton::buttonOnColourId, accent);
   assignButton.setColour(juce::TextButton::textColourOffId, background);
@@ -275,7 +276,9 @@ void CueLibraryPanel::setShowLockedHint(bool locked)
                        ? cuedeck::u8s(u8"Biblioteca (Espetáculo — só leitura)")
                        : "Biblioteca",
                      juce::dontSendNotification);
-  assignButton.setTooltip(locked ? cuedeck::u8s(u8"Bloqueado em Espetáculo") : juce::String());
+  assignButton.setTooltip(locked
+                            ? cuedeck::u8s(u8"Bloqueado em Espetáculo")
+                            : cuedeck::u8s(u8"Atribui o ficheiro seleccionado à cue activa"));
   updateAssignEnabled();
 }
 
