@@ -4,6 +4,9 @@
 #include "cues/CueScheduler.h"
 #include "persistence/ProjectStore.h"
 
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -26,6 +29,9 @@ public:
   void bind(cuedeck::cues::CueScheduler& scheduler,
             cuedeck::audio::AudioEngine& engine,
             cuedeck::persistence::ProjectStore& store);
+
+  /** Emite MIDI Send de cue (Note/CC). Opcional. */
+  std::function<void(const juce::MidiMessage&)> onMidiSendMessage;
 
   void dispatch(Command command);
   void selectCue(const juce::String& cueId);

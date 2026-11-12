@@ -34,6 +34,18 @@ void AppSession::initialise()
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
   commands.bind(scheduler, audioEngine, projectStore);
+  commands.onMidiSendMessage = [this](const juce::MidiMessage& msg)
+  {
+    if (midiOutput == nullptr)
+    {
+      statusMessage = cuedeck::u8s(u8"MidiSend: sem saída MIDI aberta.");
+      return;
+    }
+    const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    midiLoopGuard.rememberOutbound(msg, hostSec);
+    midiOutput->sendMessageNow(msg);
+    statusMessage = cuedeck::u8s(u8"MidiSend emitido.");
+  };
   if (project.midiBindings.empty())
   {
     midiRouter.applyDefaultBindings();
@@ -56,7 +68,8 @@ void AppSession::initialise()
     midiOutput->sendMessageNow(msg);
   });
   tcClock.setRunning(true);
-  statusMessage = "Projecto demo carregado com biblioteca de media.";
+  if (! (sessionLock != nullptr && sessionLock->previousSessionCrashed()))
+    statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
 
 void AppSession::shutdown()

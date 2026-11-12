@@ -1,4 +1,5 @@
 #include "control/CommandDispatcher.h"
+#include "control/MidiSendParser.h"
 
 #include "app/Utf8.h"
 #include "media/MediaLibrary.h"
@@ -38,7 +39,8 @@ bool cueRunsWithoutMedia(const juce::String& type)
   return type.equalsIgnoreCase("Wait")
       || type.equalsIgnoreCase("Marker")
       || type.equalsIgnoreCase("Note")
-      || type.equalsIgnoreCase("Marker/Note");
+      || type.equalsIgnoreCase("Marker/Note")
+      || type.equalsIgnoreCase("MidiSend");
 }
 
 enum class TransportCue
@@ -301,7 +303,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     return;
   }
 
-  // Marker, Note, Fade, Stop, Pause e Resume não abrem ficheiro.
+  // Marker, Note, MidiSend, Fade, Stop, Pause e Resume não abrem ficheiro.
   if (cueDoesNotPlayFile(cueType))
   {
     const int indexBefore = scheduler->standbyIndex();
@@ -313,6 +315,23 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     }
     if (scheduler->standbyIndex() == indexBefore && indexBefore + 1 < scheduler->cueCount())
       scheduler->armStandby(indexBefore + 1);
+
+    if (cueType.equalsIgnoreCase("MidiSend"))
+    {
+      if (auto msg = cuedeck::control::parseMidiSendPath(mediaPath))
+      {
+        if (onMidiSendMessage)
+          onMidiSendMessage(*msg);
+        lastError.clear();
+      }
+      else
+      {
+        lastError = cuedeck::u8s(u8"MidiSend: mediaPath inválido (ex. note/36/1/100 ou cc/16/1/127).");
+      }
+      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
+        fireStandbyCue(autoContinueDepth + 1);
+      return;
+    }
 
     const auto action = transportCue(cueType);
     if (action == TransportCue::Stop)

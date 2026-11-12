@@ -1,0 +1,34 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <optional>
+
+namespace cuedeck::control
+{
+/** mediaPath MidiSend: note/N/ch/vel ou cc/N/ch/val (canal 1–16). */
+inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& path)
+{
+  auto parts = juce::StringArray::fromTokens(path, "/:", "");
+  parts.removeEmptyStrings();
+  if (parts.size() < 2)
+    return std::nullopt;
+  const auto kind = parts[0].trim().toLowerCase();
+  const int number = parts[1].getIntValue();
+  const int channel = parts.size() >= 3 ? juce::jlimit(1, 16, parts[2].getIntValue()) : 1;
+  const int value = parts.size() >= 4 ? juce::jlimit(0, 127, parts[3].getIntValue()) : 100;
+  if (kind == "note" || kind == "noteon")
+  {
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::noteOn(channel, number, (juce::uint8) value);
+  }
+  if (kind == "cc" || kind == "control")
+  {
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::controllerEvent(channel, number, value);
+  }
+  return std::nullopt;
+}
+}
