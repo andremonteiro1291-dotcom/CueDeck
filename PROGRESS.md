@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `dc7bdfb` — Timeline Dividir · inspector hints · SideNav tooltips · preflight cueIds · filtro vazio.
+**HEAD:** `b60561e` — Mixer live overlay · sem VST3 falso · Routing texto · Volume PA sync.
 
 Build Release + **33/33** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-SideNav Timeline/tooltips · TC honesto · Ctrl+. · MidiSend OUT · LEIA-ME · diagnóstico · ClipRegion · Pads · Settings lock · preflight nº/cueId · mapa MIDI · Timeline só Dividir · inspector All/OSC/Snapshot · filtro vazio
+Timeline/SideNav/Pads/Settings/inspector honestos · TC · Ctrl+. · diagnóstico · ClipRegion · preflight cueIds · Mixer live em Espetáculo · Routing OK texto
 
 ### Ainda por fazer (hardware / fase maior)
 
