@@ -41,32 +41,6 @@ bool directoryAcceptsWrite(const juce::File& dir)
   return false;
 }
 
-struct OutputLabels
-{
-  juce::String pa;
-  juce::String click;
-};
-
-OutputLabels outputLabels(const cuedeck::persistence::Project& project)
-{
-  OutputLabels labels;
-  for (const auto& entry : project.routing)
-  {
-    if (entry.busId == "bus.pa" && labels.pa.isEmpty())
-      labels.pa = entry.deviceLabel.trim();
-    if (entry.busId == "bus.click" && labels.click.isEmpty())
-      labels.click = entry.deviceLabel.trim();
-  }
-  for (const auto& bus : project.buses)
-  {
-    if (bus.id == "bus.pa" && labels.pa.isEmpty())
-      labels.pa = bus.deviceLabel.trim();
-    if ((bus.id == "bus.click" || bus.role.equalsIgnoreCase("Click")) && labels.click.isEmpty())
-      labels.click = bus.deviceLabel.trim();
-  }
-  return labels;
-}
-
 bool secondaryStatusNames(const juce::String& status, const juce::String& deviceName)
 {
   return deviceName.isNotEmpty() && status.startsWith(deviceName + " @ ");
@@ -148,6 +122,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   juce::StringArray preferredLabels;
   for (const auto& entry : project.routing)
   {
+    if (entry.deviceEndpointId != "dev.primary" && entry.deviceEndpointId != "dev.secondary") continue;
     const auto label = entry.deviceLabel.trim();
     if (label.isNotEmpty() && ! preferredLabels.contains(label))
       preferredLabels.add(label);
@@ -186,29 +161,18 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     }
   }
 
-  const auto labels = outputLabels(project);
-  const bool wantsSecondary = labels.click.isNotEmpty()
-                              && ! labels.click.equalsIgnoreCase(labels.pa);
   const bool secondaryOpen = engine.hasSecondaryOpen();
-  const auto secondary = engine.secondaryStatus();
-
-  if (wantsSecondary && ! secondaryOpen)
+  for (const auto& route : project.routing)
   {
-    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
-            cuedeck::u8s(u8"O click pede «") + labels.click
-              + cuedeck::u8s(u8"» e a saída secundária está fechada. O click fica em silêncio."));
+    if (route.deviceEndpointId != "dev.secondary") continue;
+    if (! secondaryOpen || ! secondaryStatusNames(engine.secondaryStatus(), route.deviceLabel))
+      addItem(items, PreflightSeverity::Block, "secondary.mismatch",
+              cuedeck::u8s(u8"Saída secundária indisponível: ") + route.deviceLabel);
   }
-  else if (wantsSecondary && ! secondaryStatusNames(secondary, labels.click))
-  {
-    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
-            cuedeck::u8s(u8"A saída secundária aberta não é «") + labels.click
-              + cuedeck::u8s(u8"». Estado: ") + secondary);
-  }
-  else if (! wantsSecondary && secondaryOpen)
-  {
-    addItem(items, PreflightSeverity::Warn, "secondary.mismatch",
-            cuedeck::u8s(u8"A saída secundária está aberta e o click não pede um dispositivo diferente do PA."));
-  }
+  for (const auto& cue : project.cues)
+    if (cue.type.equalsIgnoreCase("Timecode"))
+      addItem(items, PreflightSeverity::Block, "timecode.disabled",
+              cuedeck::u8s(u8"LTC / MTC desativados. Esta cue não será executada."), cue.id);
 
   if (secondaryOpen)
   {

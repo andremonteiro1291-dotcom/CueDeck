@@ -63,7 +63,7 @@ public:
   cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
   juce::String midiClockStatus() const;
   cuedeck::control::MidiClockTransmitter& midiClockOut() noexcept { return midiClockTx; }
-  juce::String mtcStatus() const { return mtcDecoder.statusText(); }
+  juce::String mtcStatus() const { return juce::String("LTC / MTC desativados"); }
   juce::String mscStatus() const { return mscDecoder.statusText(); }
   juce::String mmcStatus() const { return mmcDecoder.statusText(); }
   juce::String midiOutputFeedbackStatus() const { return midiOutputStatus; }
@@ -90,6 +90,10 @@ public:
   juce::String currentMidiOutputDeviceId() const { return openMidiOutputDeviceId; }
 
   bool saveProject(juce::String& error);
+  bool importLibraryFiles(const juce::StringArray& paths, juce::String& error);
+  bool configureOutput(const juce::String& busId, const juce::String& name,
+                       const juce::String& endpoint, const juce::String& device,
+                       int leftChannel, int rightChannel, juce::String& error);
   /** Guarda para um ficheiro escolhido e passa a ser o projecto actual. */
   bool saveProjectToFile(const juce::File& file, juce::String& error);
   bool loadProject(juce::String& error);
@@ -165,7 +169,8 @@ public:
                          const juce::String& busId,
                          const juce::String& voiceLabel,
                          juce::String& error,
-                         double gainDb = 0.0);
+                         double gainDb = 0.0,
+                         const juce::String& voiceId = {});
   bool importAudioForSelectedCue(juce::String& error);
   bool assignFileToSelectedCue(const juce::File& source, juce::String& error);
   bool importAudioForPad(int padNumber, juce::String& error);
