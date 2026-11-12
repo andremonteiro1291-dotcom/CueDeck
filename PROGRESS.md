@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `97fbe15` — PathSafety sanitize sem `juce::File` (cwd) · filtro cues tooltip · LOCK diagnóstico fixture · **35/35** CTest.
+**HEAD:** `5612b2f` — Routing tooltip · LEIA-ME TC fixture · tooltips UI · MidiLoopGuard CC · **35/35** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
