@@ -89,6 +89,7 @@ private:
                         int width,
                         int height,
                         bool rowIsSelected) override;
+  juce::String getTooltipForRow(int row) override;
   void listBoxItemClicked(int row, const juce::MouseEvent&) override;
   void selectedRowsChanged(int lastRowSelected) override;
   juce::Component* refreshComponentForRow(int rowNumber,

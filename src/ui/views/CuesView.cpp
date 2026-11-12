@@ -271,6 +271,23 @@ void CuesView::setStandbyIndex(int index)
   }
 }
 
+juce::String CuesView::getTooltipForRow(int row)
+{
+  if (! juce::isPositiveAndBelow(row, (int) visibleRows.size()))
+    return {};
+  const int cueIndex = visibleRows[(size_t) row];
+  if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
+    return {};
+  const auto& cue = cues[(size_t) cueIndex];
+  juce::String tip = cue.number + " · " + typeLabelFor(cue) + " — " + cue.name;
+  if (cue.notes.trim().isNotEmpty())
+    tip += "\n" + cue.notes.trim();
+  const auto warn = fileWarningFor(cue);
+  if (warn.isNotEmpty())
+    tip += "\n(" + warn + ")";
+  return tip;
+}
+
 int CuesView::getNumRows()
 {
   return (int) visibleRows.size();
