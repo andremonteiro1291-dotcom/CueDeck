@@ -1,0 +1,60 @@
+# Build
+build/
+out/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+_deps/
+
+# Visual Studio / MSVC
+.vs/
+*.vcxproj.user
+*.sln.docstates
+*.user
+*.suo
+*.sdf
+*.opensdf
+ipch/
+*.pdb
+*.ilk
+*.obj
+*.exe
+*.dll
+*.lib
+*.exp
+*.idb
+*.pch
+
+# JUCE / plugins
+**/JuceLibraryCode/BinaryData.*
+*_artefacts/
+*_Builds/
+Builds/
+JuceLibraryCode/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local secrets / env
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Generated media cache (regenerable)
+cache/
+*.cuedeck-cache/
+
+# FetchContent downloads (prefer pinned in build/)
+third_party/downloaded/
