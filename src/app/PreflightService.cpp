@@ -449,7 +449,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     if (type.equalsIgnoreCase("OscSend"))
       ++oscSend;
     if (type.equalsIgnoreCase("Group")
-        && cue.mediaPath.trim().equalsIgnoreCase("Stems"))
+        && cue.groupMode.trim().equalsIgnoreCase("Stems"))
       ++stemsGroups;
   }
   if (oscSend > 0)
