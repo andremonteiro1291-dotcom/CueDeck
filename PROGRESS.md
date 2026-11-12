@@ -4,9 +4,9 @@
 
 ## Checkpoint
 
-**HEAD:** `4625342` — sync Unlocked honesto · **35/35** CTest · keep-shipping.
+**HEAD:** `ed512ec` — PathSafety trailing slash · sync Unlocked · **35/35** CTest.
 
-Build Release. Pacote portátil regenerável. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Ainda por fazer (hardware / fase maior)
 
