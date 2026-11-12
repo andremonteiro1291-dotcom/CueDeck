@@ -1,14 +1,14 @@
 # PROGRESS — CueDeck
 
-Última actualização: 2026-11-12
+Última actualização: 2026-11-12 (sessão overnight)
 
 ## Checkpoint
 
-O repositório privado está em `d27cf6b` ou à frente, se o chat GitHub já tiver enviado mais. A sessão continua sozinha, sem perguntas ao operador.
+Sessão sem perguntas ao operador. Build Release e **14/14** testes a passar.
 
-**Feito e no código:** aplicação Release, WAV e importação, ganho ao vivo, biblioteca na vista Cues, inspector com região e waveform real, standby separada da selecção, GO na standby, início/fim/fade-in/fade-out/loop, Auto-segue no fim natural, PANIC até Rearmar, modos Preparação/Espetáculo/Ensaio, preview e click fora do PA, acentos via `cuedeck::u8s`.
+**Feito e no código:** aplicação Release, WAV e importação, ganho ao vivo, biblioteca na vista Cues, inspector com região e waveform real, standby separada da selecção, GO na standby, início/fim/fade-in/fade-out/loop, Auto-segue no fim natural, PANIC até Rearmar, modos Preparação/Espetáculo/Ensaio, preview e click fora do PA, acentos via `cuedeck::u8s`, Group paralelo com `childCueIds`, Wait com `armWait` na audio thread, saída secundária por FIFO (click sem fallback para o PA), gravação do master PA em thread de disco (`MasterRecorder`), Playlist sequencial (primeiro filho no GO, cadeia no fim natural).
 
-**Próxima tarefa exacta:** Group paralelo. Sem membros, o GO não toca e a standby não avança. Com membros Audio prontos, disparam no mesmo GO. Pesquisa em `docs/research/praticas-tipos-de-cue.md`. A seguir: duas interfaces sem fallback (`docs/research/praticas-duas-interfaces.md`) e gravação dos masters (`docs/research/praticas-gravacao-masters.md`). Não certificar hardware.
+**Próxima tarefa exacta:** UI/labels da Playlist, teste de scheduler da Playlist, editor no projecto (corte/ripple mínimo), depois escala de vozes. Não certificar hardware.
 
 ## Chats fixos
 
