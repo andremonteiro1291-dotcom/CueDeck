@@ -56,7 +56,7 @@ private:
 
   juce::TextButton saveButton { "Guardar" };
   juce::TextButton loadButton { "Reabrir" };
-  juce::TextButton importButton { "Importar áudio" };
+  juce::TextButton importButton { "Ficheiro da cue" };
   juce::TextButton pluginButton { "Editor plugin" };
   juce::Label statusBar;
 

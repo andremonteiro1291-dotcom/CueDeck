@@ -32,7 +32,7 @@ CuesView::CuesView()
 
   list.setColour(juce::ListBox::backgroundColourId, panel);
   list.setColour(juce::ListBox::outlineColourId, border);
-  list.setRowHeight(40);
+  list.setRowHeight(48);
   list.setOutlineThickness(0);
   addAndMakeVisible(list);
 }
@@ -162,7 +162,12 @@ void CuesView::paintListBoxItem(int rowNumber,
   g.setColour(textColour);
   g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
   g.drawText(cue.name,
-             cols.nameX, 0, cols.nameW, height,
+             cols.nameX, 2, cols.nameW, height / 2,
+             juce::Justification::centredLeft, true);
+  g.setColour(secondary);
+  g.setFont(juce::FontOptions(11.0f));
+  g.drawText(juce::File(cue.mediaPath).getFileName(),
+             cols.nameX, height / 2 - 2, cols.nameW, height / 2,
              juce::Justification::centredLeft, true);
 
   // Estado

@@ -26,6 +26,7 @@ public:
   void setOutputOptions(const juce::StringArray& options);
 
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
+  std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
 
 private:
   class WaveformPanel final : public juce::Component
@@ -45,6 +46,7 @@ private:
 
   juce::Label headerLabel;
   juce::Label cueMetaLabel;
+  juce::Label mediaLabel;
   WaveformPanel waveform;
   juce::Label gainLabel;
   juce::Slider gainSlider;

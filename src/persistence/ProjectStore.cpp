@@ -63,6 +63,22 @@ void ProjectStore::setProject(Project next)
   dirty = true;
 }
 
+bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
+{
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    if (c.busSends.empty())
+      c.busSends.push_back({ busId, c.gainDb });
+    else
+      c.busSends.front().busId = busId;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec)
 {
   for (auto& c : project.cues)

@@ -78,6 +78,7 @@ public:
   bool fromVar(const juce::var& root, juce::String& error);
 
   bool updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec);
+  bool updateCueOutput(const juce::String& cueId, const juce::String& busId);
 
 private:
   Project project;

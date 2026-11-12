@@ -1,5 +1,7 @@
 #include "control/CommandDispatcher.h"
 
+#include "media/MediaLibrary.h"
+
 #include <cmath>
 
 namespace cuedeck::control
@@ -38,10 +40,10 @@ void CommandDispatcher::dispatch(Command command)
         lastGeneration = req->generation;
         lastStopFadeSec = req->fadeSec;
 
-        const auto path = juce::File(CUEDECK_SOURCE_DIR).getChildFile(req->mediaPath);
+        const auto path = cuedeck::media::MediaLibrary::resolvePath(req->mediaPath);
         if (! path.existsAsFile())
         {
-          lastError = "Ficheiro em falta: " + path.getFullPathName();
+          lastError = "Ficheiro em falta: " + req->mediaPath;
           break;
         }
 

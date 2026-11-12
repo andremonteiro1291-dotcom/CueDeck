@@ -68,6 +68,11 @@ CueInspector::CueInspector()
   cueMetaLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(cueMetaLabel);
 
+  mediaLabel.setText("Ficheiro: —", juce::dontSendNotification);
+  mediaLabel.setColour(juce::Label::textColourId, textSecondary);
+  mediaLabel.setFont(juce::FontOptions(12.0f));
+  addAndMakeVisible(mediaLabel);
+
   addAndMakeVisible(waveform);
 
   auto styleLabel = [](juce::Label& l, const juce::String& t)
@@ -132,6 +137,19 @@ CueInspector::CueInspector()
   outputCombo.setColour(juce::ComboBox::textColourId, text);
   outputCombo.setColour(juce::ComboBox::arrowColourId, textSecondary);
   setOutputOptions({});
+  outputCombo.onChange = [this]
+  {
+    if (suppressNotify || ! current.has_value() || ! onOutputChanged)
+      return;
+    const auto label = outputCombo.getText();
+    juce::String busId = "bus.pa";
+    if (label.equalsIgnoreCase("PALCO")) busId = "bus.palco";
+    else if (label.equalsIgnoreCase("CLICK")) busId = "bus.click";
+    else if (label.equalsIgnoreCase("BROADCAST")) busId = "bus.broadcast";
+    else if (label.equalsIgnoreCase("PREVIEW")) busId = "bus.preview";
+    else if (label.containsIgnoreCase("PALCO") && label.containsIgnoreCase("PA")) busId = "bus.pa";
+    onOutputChanged(current->id, busId);
+  };
   addAndMakeVisible(outputCombo);
 
   syncControlsFromCue();
@@ -149,8 +167,9 @@ void CueInspector::resized()
   auto area = getLocalBounds().reduced(14, 12);
   headerLabel.setBounds(area.removeFromTop(22));
   area.removeFromTop(6);
-  cueMetaLabel.setBounds(area.removeFromTop(28));
-  area.removeFromTop(10);
+  cueMetaLabel.setBounds(area.removeFromTop(26));
+  mediaLabel.setBounds(area.removeFromTop(18));
+  area.removeFromTop(8);
   waveform.setBounds(area.removeFromTop(110));
   area.removeFromTop(16);
 
@@ -175,10 +194,22 @@ void CueInspector::resized()
 
 void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
 {
+  if (cue != nullptr && current.has_value() && current->id == cue->id)
+  {
+    if (gainSlider.isMouseButtonDown() || fadeSlider.isMouseButtonDown())
+      return;
+    if (current->mediaPath == cue->mediaPath
+        && std::abs(current->gainDb - cue->gainDb) < 0.05
+        && std::abs(current->fadeSec - cue->fadeSec) < 0.05
+        && (current->busSends.empty() == cue->busSends.empty()))
+      return;
+  }
+
   if (cue == nullptr)
   {
     current.reset();
     cueMetaLabel.setText("Nenhum cue seleccionado", juce::dontSendNotification);
+    mediaLabel.setText("Ficheiro: —", juce::dontSendNotification);
     waveform.setDuration(30.0);
     syncControlsFromCue();
     return;
@@ -186,6 +217,8 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
 
   current = *cue;
   cueMetaLabel.setText(cue->name, juce::dontSendNotification);
+  mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
+                     juce::dontSendNotification);
   headerLabel.setText("Inspector do Cue  ·  Cue " + cue->number, juce::dontSendNotification);
   waveform.setDuration(cue->durationSec);
   syncControlsFromCue();

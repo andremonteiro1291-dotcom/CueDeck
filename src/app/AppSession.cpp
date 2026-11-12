@@ -131,9 +131,18 @@ bool AppSession::importAudioForSelectedCue(juce::String& error)
     if (c.id == cue->id)
     {
       c.mediaPath = relative;
+      for (const auto& entry : mediaLibrary.getEntries())
+      {
+        if (entry.relativePath == relative && entry.durationSec > 0.0)
+        {
+          c.durationSec = entry.durationSec;
+          break;
+        }
+      }
       projectStore.markDirty();
       scheduler.setCues(projectStore.getProject().cues);
       scheduler.selectById(c.id);
+      statusMessage = "Cue " + c.number + " → " + juce::File(relative).getFileName();
       return true;
     }
   }
@@ -155,7 +164,16 @@ bool AppSession::importAudioForPad(int padNumber, juce::String& error)
     if (p.number == padNumber)
     {
       p.mediaPath = relative;
+      for (const auto& entry : mediaLibrary.getEntries())
+      {
+        if (entry.relativePath == relative && entry.durationSec > 0.0)
+        {
+          p.durationSec = entry.durationSec;
+          break;
+        }
+      }
       found = true;
+      statusMessage = "Pad " + juce::String(p.number) + " → " + juce::File(relative).getFileName();
       break;
     }
   }

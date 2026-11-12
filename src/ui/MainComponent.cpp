@@ -77,7 +77,12 @@ void MainComponent::wireCallbacks()
   cueInspector.onGainFadeChanged = [this](const juce::String& cueId, double gain, double fade)
   {
     session.store().updateSelectedCueGainFade(cueId, gain, fade);
-    refreshAll();
+  };
+  cueInspector.onOutputChanged = [this](const juce::String& cueId, const juce::String& busId)
+  {
+    session.store().updateCueOutput(cueId, busId);
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
   };
 
   padsView.onPadTriggered = [this](const cuedeck::cues::PadDefinition& pad)
@@ -245,7 +250,12 @@ void MainComponent::onGo()
   if (session.engine().isPanicked())
     session.engine().clearPanic();
   session.dispatcher().dispatch(cuedeck::control::Command::Go);
+  const auto err = session.dispatcher().getLastError();
+  if (err.isNotEmpty())
+    statusBar.setText(err, juce::dontSendNotification);
   refreshAll();
+  if (err.isNotEmpty())
+    statusBar.setText(err, juce::dontSendNotification);
 }
 
 void MainComponent::onPause()
@@ -284,8 +294,24 @@ void MainComponent::onLoad()
 void MainComponent::onImportCueMedia()
 {
   juce::String error;
-  session.importAudioForSelectedCue(error);
+  bool ok = false;
+  if (session.currentView() == cuedeck::app::AppView::Pads)
+  {
+    if (lastHighlightedPad < 1)
+    {
+      statusBar.setText("Clica num pad e depois em Ficheiro da cue.", juce::dontSendNotification);
+      return;
+    }
+    ok = session.importAudioForPad(lastHighlightedPad, error);
+  }
+  else
+  {
+    ok = session.importAudioForSelectedCue(error);
+  }
+
   refreshAll();
+  if (! ok && error.isNotEmpty())
+    statusBar.setText(error, juce::dontSendNotification);
 }
 
 void MainComponent::onOpenPlugin()

@@ -53,18 +53,23 @@ bool MediaImporter::importFile(const juce::File& source,
     return false;
   }
 
-  if (useProjectDir)
+  const auto sourceRoot = juce::File(CUEDECK_SOURCE_DIR);
+  if (dest.isAChildOf(sourceRoot))
   {
-    // Relativo à pasta pai do media dir (raiz do projecto), com separadores '/'.
+    relativeOut = dest.getRelativePathFrom(sourceRoot).replaceCharacter('\\', '/');
+  }
+  else if (useProjectDir)
+  {
     relativeOut = dest.getRelativePathFrom(projectMediaDir.getParentDirectory())
                     .replaceCharacter('\\', '/');
-    if (relativeOut.isEmpty())
-      relativeOut = dest.getFileName();
   }
   else
   {
     relativeOut = "assets/demo/imported/" + dest.getFileName();
   }
+
+  if (relativeOut.isEmpty())
+    relativeOut = dest.getFileName();
 
   error.clear();
   return true;

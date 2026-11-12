@@ -141,7 +141,7 @@ target_link_libraries(CueDeck PRIVATE
 )
 
 if(MSVC)
-  target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
+  target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8)
 endif()
 
 enable_testing()

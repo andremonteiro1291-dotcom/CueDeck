@@ -141,6 +141,7 @@ bool AudioEngine::playFile(const juce::File& file,
   freeVoice(v);
   v.source = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
   v.transport.setSource(v.source.get(), 0, nullptr, v.source->getAudioFormatReader()->sampleRate);
+  v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
   v.busId = busId;
   v.label = label;
   v.lengthSec = lengthSec;
