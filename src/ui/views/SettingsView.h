@@ -69,7 +69,7 @@ public:
   /** Em Espetáculo: cabeçalho lembra que Aplicar/dispositivos estão bloqueados. */
   void setShowLockedHint(bool locked);
 
-  /** Linhas de preflight (+ cueIds opcionais alinhados). Vazio mostra «Preflight: a avaliar…». */
+  /** Linhas de preflight (+ cueIds opcionais alinhados). Vazio mostra «Preflight: sem avisos.». */
   void setPreflightLines(const juce::StringArray& lines,
                          const juce::StringArray& cueIds = {});
   /** Abre a secção Áudio com o painel Preflight expandido (atalho Ctrl+P). */

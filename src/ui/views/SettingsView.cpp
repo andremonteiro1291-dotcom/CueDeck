@@ -412,7 +412,7 @@ SettingsView::SettingsView()
   };
   addAndMakeVisible(jumpPreflightCueButton);
 
-  preflightBody.setText(cuedeck::u8s(u8"Preflight: a avaliar…"), juce::dontSendNotification);
+  preflightBody.setText(cuedeck::u8s(u8"Preflight: sem avisos."), juce::dontSendNotification);
   preflightBody.setFont(segoe(12.0f));
   preflightBody.setColour(juce::Label::textColourId, textSecondary);
   preflightBody.setJustificationType(juce::Justification::topLeft);
