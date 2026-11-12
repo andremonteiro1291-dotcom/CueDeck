@@ -164,6 +164,17 @@ int main()
 
   bak1.deleteFile();
   temp.deleteFile();
+
+  {
+    const auto blank = cuedeck::persistence::ProjectStore::makeBlankProject();
+    if (! blank.cues.empty() || ! blank.snapshots.empty() || blank.buses.size() < 5
+        || blank.routing.size() < 5)
+    {
+      std::cerr << "makeBlankProject deve ter buses/routing e zero cues/snapshots\n";
+      return 1;
+    }
+  }
+
   std::cout << "project_roundtrip_ok\n";
   return 0;
 }
