@@ -999,6 +999,19 @@ juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
     statusMessage = cuedeck::u8s(u8"Captura de snapshot falhou (nome vazio).");
     return {};
   }
+  // Se a cue seleccionada é Snapshot sem alvo, liga ao recém-capturado.
+  if (const auto* sel = scheduler.selectedCue())
+  {
+    const auto type = sel->type.trim();
+    if ((type.equalsIgnoreCase("Snapshot") || type.equalsIgnoreCase("Recall")
+         || type.equalsIgnoreCase("SnapshotRecall"))
+        && sel->mediaPath.isEmpty())
+    {
+      projectStore.updateCueMediaPath(sel->id, id);
+      scheduler.setCues(projectStore.getProject().cues);
+      scheduler.selectById(sel->id);
+    }
+  }
   statusMessage = cuedeck::u8s(u8"Snapshot capturado (só gains de bus): ") + name
                   + " [" + id + "]";
   return id;
