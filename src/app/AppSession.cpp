@@ -72,7 +72,11 @@ bool AppSession::playMediaRelative(const juce::String& relativePath,
                                    double gainDb)
 {
   if (audioEngine.isPanicked())
-    audioEngine.clearPanic();
+  {
+    error = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
+    statusMessage = error;
+    return false;
+  }
 
   auto path = resolveMedia(relativePath);
   if (! path.existsAsFile())
