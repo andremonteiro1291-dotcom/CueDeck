@@ -40,6 +40,21 @@ MixerView::MixerView()
   pluginNote.setJustificationType(juce::Justification::centredLeft);
   pluginNote.setMinimumHorizontalScale(0.65f);
   addAndMakeVisible(pluginNote);
+
+  liveShowNote.setText(cuedeck::u8s(u8"Espetáculo: faders/mute/solo ao vivo; sync ao sair do modo."),
+                       juce::dontSendNotification);
+  liveShowNote.setFont(segoe(11.0f));
+  liveShowNote.setColour(juce::Label::textColourId, accent);
+  liveShowNote.setJustificationType(juce::Justification::centredLeft);
+  liveShowNote.setMinimumHorizontalScale(0.65f);
+  liveShowNote.setVisible(false);
+  addChildComponent(liveShowNote);
+}
+
+void MixerView::setLiveShowHint(bool liveShow)
+{
+  liveShowNote.setVisible(liveShow);
+  resized();
 }
 
 void MixerView::paint(juce::Graphics& g)
@@ -58,6 +73,8 @@ void MixerView::resized()
   titleLabel.setBounds(area.removeFromTop(20));
   clockNote.setBounds(area.removeFromTop(16));
   pluginNote.setBounds(area.removeFromTop(16));
+  if (liveShowNote.isVisible())
+    liveShowNote.setBounds(area.removeFromTop(16));
   area.removeFromTop(4);
 
   if (strips.isEmpty())

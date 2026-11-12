@@ -26,6 +26,8 @@ public:
 
   void refresh(const std::vector<cuedeck::persistence::BusDefinition>& buses,
                const std::vector<cuedeck::audio::BusMeter>& meters);
+  /** Em Espetáculo: faders/mute/solo ao vivo sem marcar o projecto sujo. */
+  void setLiveShowHint(bool liveShow);
 
 private:
   class ChannelStrip final : public juce::Component
@@ -68,6 +70,7 @@ private:
   juce::Label titleLabel;
   juce::Label clockNote;
   juce::Label pluginNote;
+  juce::Label liveShowNote;
   juce::OwnedArray<ChannelStrip> strips;
 
   static juce::Font segoe(float height, int style = juce::Font::plain);

@@ -1161,6 +1161,7 @@ void MainComponent::refreshAll()
   padsView.refresh(session.pads(), voices, lastHighlightedPad);
   timelineView.setDocument(session.edit());
   timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
+  mixerView.setLiveShowHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   mixerView.refresh(project.buses, meters);
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
