@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (actualizar após commit) — diagnóstico alargado · ClipRegion CTest · SideNav Timeline · TC honesto · Ctrl+.
+**HEAD:** `30da723` — diagnóstico alargado · ClipRegion CTest · SideNav Timeline · TC honesto · Ctrl+.
 
 Build Release + **33/33** CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
 
