@@ -34,6 +34,8 @@ public:
   void refresh(const cuedeck::cues::PadBank& bank,
                const std::vector<cuedeck::audio::VoiceSnapshot>& voices,
                int highlightedPadNumber = -1);
+  /** Em Espetáculo: disparo OK; atribuição de media continua bloqueada. */
+  void setShowLiveHint(bool liveShow);
 
   std::function<void(const cuedeck::cues::PadDefinition&)> onPadTriggered;
   std::function<void(int pageIndex)> onPageChanged;

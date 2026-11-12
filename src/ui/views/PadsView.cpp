@@ -200,6 +200,14 @@ juce::String PadsView::NowPlayingPanel::formatTime(double sec)
 }
 
 //==============================================================================
+void PadsView::setShowLiveHint(bool liveShow)
+{
+  titleLabel.setText(liveShow
+                       ? cuedeck::u8s(u8"Pads (Espetáculo — disparo OK; media bloqueada)")
+                       : cuedeck::u8s(u8"Pads de disparo tátil"),
+                     juce::dontSendNotification);
+}
+
 PadsView::PadsView()
 {
   using namespace tokens;

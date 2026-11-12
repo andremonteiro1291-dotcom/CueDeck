@@ -1173,6 +1173,7 @@ void MainComponent::refreshAll()
     outs.add(b.name);
   cueInspector.setOutputOptions(outs);
 
+  padsView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   padsView.refresh(session.pads(), voices, lastHighlightedPad);
   timelineView.setDocument(session.edit());
   timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
