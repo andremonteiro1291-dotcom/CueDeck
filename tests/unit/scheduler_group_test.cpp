@@ -114,6 +114,41 @@ int main()
   if (continueScheduler.standbyIndex() != 1)
     return fail("Group AutoContinue deveria avançar a standby no go()");
 
+  // Sequential usa a mesma standby do paralelo: o encadeamento dos filhos fica no dispatcher.
+  auto emptySequential = makeCue("group-seq-empty", "GS0", "Sequencial vazio", {});
+  emptySequential.type = "Group";
+  emptySequential.groupMode = "Sequential";
+  auto afterSeqEmpty = makeCue("after-seq-empty", "05", "Depois do sequencial vazio", "assets/demo/a.wav");
+  cuedeck::cues::CueScheduler emptySeqScheduler;
+  emptySeqScheduler.setCues({ emptySequential, afterSeqEmpty });
+  emptySeqScheduler.selectByIndex(1);
+  emptySeqScheduler.armStandby(0);
+  auto emptySeqGo = emptySeqScheduler.go();
+  if (emptySeqGo.has_value())
+    return fail("Group Sequential vazio não deve devolver PlayRequest");
+  if (emptySeqScheduler.standbyIndex() != 0)
+    return fail("Group Sequential vazio não deve avançar a standby");
+  if (emptySeqScheduler.selectedIndex() != 1)
+    return fail("Group Sequential vazio não deve alterar a selecção");
+
+  auto seqGroup = makeCue("group-seq", "GS", "Grupo sequencial", {});
+  seqGroup.type = "Group";
+  seqGroup.groupMode = "Sequential";
+  seqGroup.childCueIds = { childA.id, childB.id };
+  auto afterSeq = makeCue("after-seq", "06", "Depois do sequencial", "assets/demo/depois_seq.wav");
+  cuedeck::cues::CueScheduler seqScheduler;
+  seqScheduler.setCues({ seqGroup, afterSeq, childA, childB });
+  seqScheduler.selectByIndex(2);
+  seqScheduler.armStandby(0);
+  auto seqGo = seqScheduler.go();
+  if (! seqGo.has_value() || seqGo->cueId != "group-seq" || seqGo->transition != "Manual")
+    return fail("Group Sequential com filhos deveria devolver o grupo em Manual");
+  if (seqScheduler.standbyIndex() != 1 || seqScheduler.standbyCue() == nullptr
+      || seqScheduler.standbyCue()->id != "after-seq")
+    return fail("Group Sequential com filhos deveria avançar a standby para depois do grupo");
+  if (seqScheduler.selectedIndex() != 2)
+    return fail("Group Sequential go() não deve alterar a selecção");
+
   std::cout << "scheduler_group_ok\n";
   return 0;
 }
