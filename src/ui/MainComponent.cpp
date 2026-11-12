@@ -941,10 +941,30 @@ void MainComponent::wireCallbacks()
   };
   settingsView.onRelinkMedia = [this]
   {
-    juce::String error;
-    session.relinkMissingMedia(error);
-    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
-    refreshAll();
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se religam ficheiros de media."),
+                        juce::dontSendNotification);
+      return;
+    }
+    auto chooser = std::make_shared<juce::FileChooser>(
+      cuedeck::u8s(u8"Pasta para religar media (Cancelar = só assets/demo)"),
+      juce::File(),
+      "*",
+      true,
+      false,
+      nullptr);
+    constexpr auto flags = juce::FileBrowserComponent::openMode
+                         | juce::FileBrowserComponent::canSelectDirectories;
+    chooser->launchAsync(flags, [this, chooser](const juce::FileChooser& fc)
+    {
+      juce::String error;
+      const auto folder = fc.getResult();
+      // Cancelar: pasta inválida → só assets/demo (+ imported).
+      session.relinkMissingMedia(error, folder);
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+      refreshAll();
+    });
   };
   settingsView.onCaptureSnapshot = [this]
   {

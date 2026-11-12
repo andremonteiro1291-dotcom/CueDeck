@@ -109,7 +109,7 @@ private:
   juce::TextButton exportMidiMapButton { cuedeck::u8s(u8"Exportar mapa MIDI") };
   juce::TextButton copyProjectPathButton { cuedeck::u8s(u8"Copiar caminho do projecto") };
   juce::TextButton restoreBackupButton { cuedeck::u8s(u8"Restaurar backup .bak") };
-  juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media") };
+  juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media…") };
   juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
   juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };
   juce::TextButton pruneOrphansButton { cuedeck::u8s(u8"Limpar filhos órfãos") };

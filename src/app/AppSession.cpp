@@ -1169,7 +1169,7 @@ bool AppSession::pruneOrphanChildren(juce::String& error)
   return true;
 }
 
-bool AppSession::relinkMissingMedia(juce::String& error)
+bool AppSession::relinkMissingMedia(juce::String& error, const juce::File& extraSearchRoot)
 {
   if (sessionMode == SessionMode::Espetaculo)
   {
@@ -1179,6 +1179,8 @@ bool AppSession::relinkMissingMedia(juce::String& error)
   }
 
   std::vector<juce::File> roots;
+  if (extraSearchRoot.isDirectory())
+    roots.push_back(extraSearchRoot);
   roots.push_back(mediaRoot);
   roots.push_back(mediaRoot.getChildFile("imported"));
   const auto result = cuedeck::media::relinkMissingAudioByFileName(
@@ -1192,6 +1194,8 @@ bool AppSession::relinkMissingMedia(juce::String& error)
   statusMessage = cuedeck::u8s(u8"Religar: ")
                   + juce::String(result.relinked) + cuedeck::u8s(u8" ok, ")
                   + juce::String(result.stillMissing) + cuedeck::u8s(u8" em falta.");
+  if (extraSearchRoot.isDirectory())
+    statusMessage += cuedeck::u8s(u8" Pasta: ") + extraSearchRoot.getFullPathName();
   if (result.relinked == 0 && result.stillMissing > 0)
   {
     error = statusMessage;

@@ -109,8 +109,12 @@ public:
   bool exportCueSheet(juce::File& outFile, juce::String& error);
   /** Mapa MIDI actual (note/cc/armStandby) em TSV + área de transferência. */
   bool exportMidiMap(juce::File& outFile, juce::String& error);
-  /** Religar cues Audio em falta pelo nome do ficheiro sob assets/demo. Sem autoplay. */
-  bool relinkMissingMedia(juce::String& error);
+  /**
+   * Religar cues Audio em falta pelo nome do ficheiro.
+   * Procura em assets/demo (+ imported) e, se válido, também em extraSearchRoot.
+   * Sem autoplay. Bloqueado em Espetáculo.
+   */
+  bool relinkMissingMedia(juce::String& error, const juce::File& extraSearchRoot = {});
   /** Captura gains actuais dos buses para um snapshot novo (só gains; sem plugins). */
   juce::String captureBusGainsSnapshot(const juce::String& name);
   /** Remove o último snapshot do projecto. Bloqueado em Espetáculo. */
