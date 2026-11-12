@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `df766c6` — notas · Stop/Pause/Resume All · Pause/Rearmar · Arm Standby · mapa MIDI · cor · saída suja.
+**HEAD:** `a18dc6d` — Wait countdown · religar pasta · notas · Stop/Pause/Resume · Pause/Rearmar · Arm Standby.
 
 Build Release + **32/32** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · diagnóstico · snapshots órfãos · Ctrl+Space/R · scroll standby · Learn Arm · notas · Stop/Pause/Resume All
+Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · diagnóstico · snapshots órfãos · Ctrl+Space/R · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown UI
 
 ### Ainda por fazer (hardware / fase maior)
 
@@ -18,7 +18,7 @@ ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 v
 
 ### Próximas fatias só-software (fila)
 
-Religar media com pasta · countdown Wait · salto preflight→cue
+Salto preflight→cue · mais polish operador
 
 ## Build
 
