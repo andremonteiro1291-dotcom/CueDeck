@@ -4,6 +4,7 @@
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace cuedeck::ui
@@ -79,14 +80,14 @@ CuesView::CuesView()
 {
   using namespace tokens;
 
-  titleLabel.setText(cuedeck::u8s(u8"Cues — Operação de espetáculo"), juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Lista de cues"), juce::dontSendNotification);
   titleLabel.setFont(juce::FontOptions(16.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
 
-  filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Filtrar nº / nome / tipo / notas (Ctrl+F)"), textSecondary);
+  filterEditor.setTextToShowWhenEmpty(cuedeck::u8s(u8"Pesquisar cues..."), textSecondary);
   filterEditor.setTooltip(cuedeck::u8s(
-      u8"Ctrl+F foca o filtro. Enter com nº exacto arma standby. Esc limpa. Ctrl+J salta à standby (limpa filtro se estiver escondida)."));
+      u8"Ctrl+F foca o filtro. Enter com nº exato seleciona a cue. Esc limpa. Ctrl+J salta à standby (limpa filtro se estiver escondida)."));
   filterEditor.setColour(juce::TextEditor::backgroundColourId, panel);
   filterEditor.setColour(juce::TextEditor::outlineColourId, border);
   filterEditor.setColour(juce::TextEditor::textColourId, text);
@@ -130,7 +131,6 @@ CuesView::CuesView()
       selectedIndex = i;
       if (onCueSelected)
         onCueSelected(i);
-      armStandbyFromNumber(i);
       list.scrollToEnsureRowIsOnscreen(row);
       list.grabKeyboardFocus();
       return;
@@ -139,9 +139,71 @@ CuesView::CuesView()
   filterEditor.addKeyListener(this);
   addAndMakeVisible(filterEditor);
 
+  for (auto* button : { &newButton, &moreButton, &prepareButton, &playButton, &pauseButton, &stopButton, &loopButton })
+  {
+    button->setColour(juce::TextButton::buttonColourId, surface);
+    button->setColour(juce::TextButton::buttonOnColourId, accent);
+    button->setColour(juce::TextButton::textColourOffId, text);
+    button->setColour(juce::TextButton::textColourOnId, background);
+    button->setWantsKeyboardFocus(false);
+    addAndMakeVisible(*button);
+  }
+  newButton.onClick = [this]
+  {
+    juce::PopupMenu menu;
+    menu.addItem(1, cuedeck::u8s(u8"Áudio"));
+    menu.addItem(2, "Espera");
+    menu.addItem(3, "Grupo");
+    menu.addItem(4, "Playlist");
+    menu.addItem(5, "Marcador");
+    menu.addItem(6, "Fade");
+    menu.addItem(7, "MIDI");
+    menu.addItem(8, "Parar tudo");
+    menu.addItem(9, "Pausar tudo");
+    menu.addItem(10, "Retomar tudo");
+    menu.addItem(11, "Snapshot");
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&newButton),
+      [safe = juce::Component::SafePointer<CuesView>(this)](int result)
+      {
+        if (safe == nullptr || safe->liveShowHint) return;
+        std::function<void()> action;
+        switch (result)
+        {
+          case 1: action = safe->onInsertBlankCue; break;
+          case 2: action = safe->onInsertWaitCue; break;
+          case 3: action = safe->onInsertGroupCue; break;
+          case 4: action = safe->onInsertPlaylistCue; break;
+          case 5: action = safe->onInsertMarkerCue; break;
+          case 6: action = safe->onInsertFadeCue; break;
+          case 7: action = safe->onInsertMidiSendCue; break;
+          case 8: action = safe->onInsertStopCue; break;
+          case 9: action = safe->onInsertPauseCue; break;
+          case 10: action = safe->onInsertResumeCue; break;
+          case 11: action = safe->onInsertSnapshotCue; break;
+        }
+        if (action) action();
+      });
+  };
+  moreButton.onClick = [this] { showCueMenu(); };
+  prepareButton.onClick = [this] { prepareCue(selectedIndex); };
+  prepareButton.setTooltip(cuedeck::u8s(u8"Define a cue selecionada como próxima no GO. Não reproduz áudio."));
+  playButton.setColour(juce::TextButton::buttonColourId, accent.withAlpha(0.2f));
+  playButton.setColour(juce::TextButton::textColourOffId, accent);
+  selectionLabel.setFont(juce::FontOptions(12.0f));
+  selectionLabel.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(selectionLabel);
+  renameButton.onClick = [this] { if (onRenameCue) onRenameCue(selectedIndex); };
+  duplicateButton.onClick = [this] { if (onDuplicateCue) onDuplicateCue(selectedIndex); };
+  playButton.onClick = [this] { if (onPlayCue) onPlayCue(selectedIndex); };
+  pauseButton.onClick = [this] { if (onPauseCue) onPauseCue(selectedIndex); };
+  stopButton.onClick = [this] { if (onStopCue) onStopCue(selectedIndex); };
+  loopButton.onClick = [this] { if (onToggleLoop) onToggleLoop(selectedIndex); };
+  loopButton.setTooltip(cuedeck::u8s(u8"Ativar ou desativar repetição da região da cue selecionada"));
   list.setColour(juce::ListBox::backgroundColourId, panel);
   list.setColour(juce::ListBox::outlineColourId, border);
-  list.setRowHeight(48);
+  list.setRowHeight(52);
+  list.setMultipleSelectionEnabled(false);
+  list.setClickingTogglesRowSelection(false);
   list.setOutlineThickness(0);
   list.addKeyListener(this);
   addAndMakeVisible(list);
@@ -157,13 +219,12 @@ void CuesView::paint(juce::Graphics& g)
 {
   g.fillAll(tokens::background);
 
-  auto headerArea = getLocalBounds().reduced(12, 8);
-  headerArea.removeFromTop(28);
-  headerArea.removeFromTop(4);
-  headerArea.removeFromTop(26); // filtro
-  headerArea.removeFromTop(4);
-  auto colHeader = headerArea.removeFromTop(22);
-  paintHeader(g, colHeader);
+  auto headerArea = getLocalBounds().reduced(18, 14);
+  headerArea.removeFromTop(84);
+  paintHeader(g, headerArea.removeFromTop(26));
+  g.setColour(tokens::border.withAlpha(0.5f));
+  const int footer = list.getBottom() + 8;
+  g.drawHorizontalLine(footer, 18.0f, (float) getWidth() - 18.0f);
 
   if (cues.empty())
   {
@@ -187,14 +248,52 @@ void CuesView::paint(juce::Graphics& g)
 
 void CuesView::resized()
 {
-  auto area = getLocalBounds().reduced(12, 8);
-  titleLabel.setBounds(area.removeFromTop(26));
-  area.removeFromTop(4);
-  filterEditor.setBounds(area.removeFromTop(26));
-  area.removeFromTop(4);
-  area.removeFromTop(22); // espaço do cabeçalho de colunas (pintado)
-  area.removeFromTop(4);
+  auto area = getLocalBounds().reduced(18, 14);
+  auto heading = area.removeFromTop(32);
+  newButton.setBounds(heading.removeFromRight(110));
+  heading.removeFromRight(8);
+  moreButton.setBounds(heading.removeFromRight(92));
+  titleLabel.setBounds(heading);
+  area.removeFromTop(14);
+  filterEditor.setBounds(area.removeFromTop(32));
+  area.removeFromTop(6);
+  area.removeFromTop(26);
+  auto controls = area.removeFromBottom(84);
+  selectionLabel.setBounds(controls.removeFromTop(26));
+  controls.removeFromTop(8);
+  const int actionWidth = juce::jmax(1, controls.getWidth() / 5);
+  for (auto* button : { &playButton, &pauseButton, &stopButton, &loopButton, &prepareButton })
+    button->setBounds(controls.removeFromLeft(actionWidth).withHeight(34).reduced(3, 0));
+  area.removeFromBottom(12);
   list.setBounds(area);
+}
+
+void CuesView::showCueMenu()
+{
+  if (! juce::isPositiveAndBelow(selectedIndex, (int) cues.size())) return;
+  const auto id = cues[(size_t) selectedIndex].id;
+  juce::PopupMenu menu;
+  menu.addItem(1, "Renomear", ! liveShowHint);
+  menu.addItem(2, "Duplicar", ! liveShowHint);
+  menu.addSeparator();
+  menu.addItem(3, "Mover para cima", ! liveShowHint && selectedIndex > 0);
+  menu.addItem(4, "Mover para baixo", ! liveShowHint && selectedIndex + 1 < (int) cues.size());
+  menu.addSeparator();
+  menu.addItem(5, "Eliminar cue", ! liveShowHint);
+  menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&moreButton),
+    [safe = juce::Component::SafePointer<CuesView>(this), id](int result)
+    {
+      if (safe == nullptr || safe->liveShowHint) return;
+      int index = -1;
+      for (int i = 0; i < (int) safe->cues.size(); ++i)
+        if (safe->cues[(size_t) i].id == id) { index = i; break; }
+      if (index < 0) return;
+      if (result == 1 && safe->onRenameCue) safe->onRenameCue(index);
+      if (result == 2 && safe->onDuplicateCue) safe->onDuplicateCue(index);
+      if (result == 3 && safe->onMoveCue) safe->onMoveCue(index, -1);
+      if (result == 4 && safe->onMoveCue) safe->onMoveCue(index, 1);
+      if (result == 5 && safe->onDeleteCue) safe->onDeleteCue(index);
+    });
 }
 
 void CuesView::rebuildVisibleRows()
@@ -218,8 +317,8 @@ void CuesView::rebuildVisibleRows()
   if (q.isEmpty())
   {
     titleLabel.setText(liveShowHint
-                         ? cuedeck::u8s(u8"Cues — Espetáculo (edição limitada)")
-                         : cuedeck::u8s(u8"Cues — Operação de espetáculo"),
+                         ? cuedeck::u8s(u8"Cues · Espetáculo")
+                         : cuedeck::u8s(u8"Lista de cues"),
                        juce::dontSendNotification);
   }
   else
@@ -261,20 +360,49 @@ void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& n
   cues = nextCues;
   voices = nextVoices;
   selectedIndex = nextSelected;
-  rebuildVisibleRows();
-
-  list.updateContent();
-
+  updateActionState();
+  const juce::ScopedValueSetter<bool> selectionGuard(suppressCallback, true);
+  juce::String signature;
+  for (const auto& cue : cues) signature += cue.id + "|" + cue.number + "|" + cue.name + "|" + cue.notes + "|" + cue.type + "\n";
+  if (signature != listSignature)
+  {
+    listSignature = signature;
+    rebuildVisibleRows();
+    list.updateContent();
+  }
   suppressCallback = true;
   const int row = rowForCueIndex(selectedIndex);
-  if (row >= 0)
-    list.selectRow(row, false, false);
-  else
-    list.deselectAllRows();
+  if (row != list.getSelectedRow())
+  {
+    if (row >= 0) list.selectRow(row, false, true);
+    else list.deselectAllRows();
+  }
   suppressCallback = false;
-
   list.repaint();
-  repaint();
+}
+
+void CuesView::updateActionState()
+{
+  const bool selected = juce::isPositiveAndBelow(selectedIndex, (int) cues.size());
+  newButton.setEnabled(! liveShowHint);
+  moreButton.setEnabled(selected && ! liveShowHint);
+  prepareButton.setEnabled(selected);
+  selectionLabel.setText(selected ? juce::String::fromUTF8("Selecionada · ") + cues[(size_t) selectedIndex].number + "  " + cues[(size_t) selectedIndex].name : "Selecione uma cue para trabalhar", juce::dontSendNotification);
+  playButton.setEnabled(selected);
+  bool active = false;
+  if (selected)
+    for (const auto& voice : voices) active = active || voice.cueId == cues[(size_t) selectedIndex].id;
+  bool paused = false;
+  if (selected)
+    for (const auto& voice : voices) if (voice.cueId == cues[(size_t) selectedIndex].id && ! voice.playing) paused = true;
+  pauseButton.setButtonText(paused ? "Retomar" : "Pausar");
+  pauseButton.setEnabled(active);
+  stopButton.setEnabled(active);
+  loopButton.setEnabled(selected && (active || ! liveShowHint) && cues[(size_t) selectedIndex].type.equalsIgnoreCase("Audio"));
+  bool loop = selected && cues[(size_t) selectedIndex].loop;
+  if (selected)
+    for (const auto& voice : voices) if (voice.cueId == cues[(size_t) selectedIndex].id) { loop = voice.loop; break; }
+  loopButton.setToggleState(loop, juce::dontSendNotification);
 }
 
 void CuesView::setStandbyIndex(int index)
@@ -283,13 +411,7 @@ void CuesView::setStandbyIndex(int index)
     return;
   standbyIndex = index;
   list.repaint();
-  // Em show: manter a standby visível após GO/autofollow (respeita filtro).
-  if (index >= 0)
-  {
-    const int row = rowForCueIndex(index);
-    if (row >= 0)
-      list.scrollToEnsureRowIsOnscreen(row);
-  }
+
 }
 
 juce::String CuesView::getTooltipForRow(int row)
@@ -300,9 +422,10 @@ juce::String CuesView::getTooltipForRow(int row)
   if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
     return {};
   const auto& cue = cues[(size_t) cueIndex];
-  juce::String tip = cue.number + " · " + typeLabelFor(cue) + " — " + cue.name;
+  juce::String tip = cue.number + juce::String::fromUTF8(" · ") + typeLabelFor(cue) + juce::String::fromUTF8(" — ") + cue.name;
   if (cue.notes.trim().isNotEmpty())
     tip += "\n" + cue.notes.trim();
+  tip += "\n" + cuedeck::u8s(u8"Saídas: ") + outputLabelFor(cue);
   const auto warn = fileWarningFor(cue);
   if (warn.isNotEmpty())
     tip += "\n(" + warn + ")";
@@ -321,12 +444,12 @@ CuesView::ColumnLayout CuesView::layoutColumns(int width) const
   const int gap = 6;
   c.numX = pad;
   c.numW = 40;
-  c.typeW = 78;
-  c.transW = 108;
-  c.outW = 68;
-  c.remainW = 70;
-  c.durW = 70;
-  c.stateW = juce::jlimit(148, 176, width / 5);
+  c.typeW = width < 650 ? 0 : 68;
+  c.transW = 0;
+  c.outW = width < 760 ? 0 : 100;
+  c.remainW = 0;
+  c.durW = 72;
+  c.stateW = width < 500 ? 90 : 120;
 
   const int gaps = gap * 7;
   const int fixed = c.numW + c.typeW + c.stateW + c.durW + c.remainW + c.outW + c.transW;
@@ -364,7 +487,7 @@ void CuesView::paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const
   draw(cols.typeX, cols.typeW, "Tipo");
   draw(cols.nameX, cols.nameW, "Nome");
   draw(cols.stateX, cols.stateW, "Estado");
-  draw(cols.durX, cols.durW, cuedeck::u8s(u8"Duração"));
+  draw(cols.durX, cols.durW, "Tempo");
   draw(cols.remainX, cols.remainW, "Restante");
   draw(cols.outX, cols.outW, cuedeck::u8s(u8"Saída"));
   draw(cols.transX, cols.transW, cuedeck::u8s(u8"Transição"));
@@ -381,77 +504,38 @@ void CuesView::paintListBoxItem(int rowNumber,
     return;
 
   const auto& cue = cues[(size_t) cueIndex];
-  const auto* voice = findVoiceForCue(cue.name);
+  const auto* voice = findVoiceForCue(cue.id);
   const bool playing = voice != nullptr && voice->playing;
   const bool selected = cueIndex == selectedIndex;
   const bool standby = cueIndex == standbyIndex;
 
   auto bounds = juce::Rectangle<float>(0.0f, 1.0f, (float) width, (float) height - 2.0f);
   const auto warning = fileWarningFor(cue);
-  // Ciano = cue que o GO dispara. A selecção do inspector é o contorno, à parte.
-  const bool standbyReady = standby && ! playing && warning.isEmpty();
-
-  if (standbyReady)
-  {
-    g.setColour(tokens::accent);
-    g.fillRoundedRectangle(bounds.reduced(2.0f), 6.0f);
-  }
-  else
-  {
-    g.setColour(rowNumber % 2 == 0 ? tokens::panel : tokens::surface);
-    g.fillRoundedRectangle(bounds.reduced(2.0f), 6.0f);
-  }
-
-  if (standby && ! standbyReady)
-  {
-    g.setColour(tokens::warning);
-    g.drawRoundedRectangle(bounds.reduced(3.0f), 6.0f, 2.0f);
-  }
-
+  g.setColour(selected ? tokens::accent.withAlpha(0.13f) : tokens::panel);
+  g.fillRect(bounds);
   if (selected)
   {
-    const float inset = (standby && ! standbyReady) ? 6.0f : 3.0f;
-    g.setColour(standbyReady ? tokens::background : tokens::blue);
-    g.drawRoundedRectangle(bounds.reduced(inset), 6.0f, 2.0f);
+    g.setColour(tokens::accent);
+    g.fillRect(0, 4, 3, height - 8);
   }
-
+  g.setColour(tokens::border.withAlpha(0.35f));
+  g.drawHorizontalLine(height - 1, 0.0f, (float) width);
   const auto cols = layoutColumns(width);
-  const auto textColour = standbyReady ? tokens::background : tokens::text;
-  const auto secondary = standbyReady ? tokens::background.withAlpha(0.75f)
-                                      : tokens::textSecondary;
-
-  // Nº é o gesto de armar: contorno sempre, preenchimento quando já é a standby.
-  auto numCell = juce::Rectangle<float>((float) cols.numX,
-                                        (float) height * 0.5f - 11.0f,
-                                        (float) juce::jmax(18, cols.numW - 6),
-                                        22.0f);
+  const auto textColour = tokens::text;
+  const auto secondary = tokens::textSecondary;
+  g.setColour(standby ? tokens::warning : secondary);
+  g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+  g.drawText(cue.number, cols.numX, 0, cols.numW, height, juce::Justification::centredLeft);
   if (standby)
-  {
-    g.setColour(standbyReady ? tokens::background : tokens::warning);
-    g.fillRoundedRectangle(numCell, 4.0f);
-    g.setColour(standbyReady ? tokens::accent : tokens::background);
-  }
-  else
+    g.fillEllipse((float) cols.numX - 7.0f, (float) height * 0.5f - 2.0f, 4.0f, 4.0f);
+  if (cols.typeW > 0)
   {
     g.setColour(secondary);
-    g.drawRoundedRectangle(numCell, 4.0f, 1.4f);
-    g.setColour(textColour);
-  }
-  g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-  g.drawText(cue.number, numCell.toNearestInt(), juce::Justification::centred, false);
-
-  // Tipo: só o nome curto. Não desenha o comportamento dos outros tipos.
-  {
-    const auto typeLabel = typeLabelFor(cue);
-    auto typeCell = juce::Rectangle<float>((float) cols.typeX,
-                                           (float) height * 0.5f - 10.0f,
-                                           (float) juce::jmax(24, cols.typeW - 4),
-                                           20.0f);
-    g.setColour(standbyReady ? tokens::background.withAlpha(0.35f) : tokens::border);
-    g.drawRoundedRectangle(typeCell, 4.0f, 1.0f);
-    g.setColour(textColour);
-    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText(typeLabel, typeCell.toNearestInt().reduced(4, 0), juce::Justification::centred, true);
+    g.setFont(juce::FontOptions(11.0f));
+    g.setColour(colourFromHex(cue.colourHex, tokens::accent));
+    g.fillEllipse((float) cols.typeX, (float) height * 0.5f - 2.0f, 4.0f, 4.0f);
+    g.setColour(secondary);
+    g.drawText(typeLabelFor(cue), cols.typeX + 12, 0, cols.typeW - 12, height, juce::Justification::centredLeft, true);
   }
 
   // Nome. No marcador, o nome é a nota e ocupa a linha; não há ficheiro.
@@ -498,7 +582,7 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.fillPath(tri);
 
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText("A REPRODUZIR",
+    g.drawText("A reproduzir",
                cols.stateX + 16, 2, cols.stateW - 16, height / 2,
                juce::Justification::centredLeft, true);
 
@@ -512,6 +596,12 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.setColour(tokens::playing);
     g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * progress), 2.0f);
   }
+  else if (voice != nullptr)
+  {
+    g.setColour(tokens::warning);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText("Em pausa", cols.stateX, 0, cols.stateW, height, juce::Justification::centredLeft, true);
+  }
   else if (const auto members = groupMembershipLabel(cue); members.isNotEmpty())
   {
     g.setColour(textColour);
@@ -524,7 +614,7 @@ void CuesView::paintListBoxItem(int rowNumber,
   {
     g.setColour(textColour);
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText(cuedeck::u8s(u8"pronta"),
+    g.drawText(cuedeck::u8s(u8"Preparada · GO"),
                cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
@@ -532,7 +622,7 @@ void CuesView::paintListBoxItem(int rowNumber,
   {
     g.setColour(secondary);
     g.setFont(juce::FontOptions(11.0f));
-    g.drawText("em espera",
+    g.drawText(juce::String::fromUTF8("—"),
                cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
@@ -540,7 +630,7 @@ void CuesView::paintListBoxItem(int rowNumber,
   // Duração
   g.setColour(secondary);
   g.setFont(juce::FontOptions(12.0f));
-  g.drawText(formatDuration(cue.durationSec),
+  g.drawText(voice != nullptr ? formatDuration(remainingSeconds(cue, voice, playing)) : formatDuration(cue.durationSec),
              cols.durX, 0, cols.durW, height,
              juce::Justification::centredLeft, false);
 
@@ -551,18 +641,12 @@ void CuesView::paintListBoxItem(int rowNumber,
              cols.remainX, 0, cols.remainW, height,
              juce::Justification::centredLeft, false);
 
-  // Saída (pill)
-  const auto out = outputLabelFor(cue);
-  auto pill = juce::Rectangle<float>((float) cols.outX,
-                                     (float) height * 0.5f - 9.0f,
-                                     (float) juce::jmin(cols.outW, 66),
-                                     18.0f);
-  const auto accent = colourFromHex(cue.colourHex, tokens::accent);
-  g.setColour(standbyReady ? tokens::background.withAlpha(0.25f) : tokens::background);
-  g.fillRoundedRectangle(pill, 4.0f);
-  g.setColour(standbyReady ? tokens::background : accent);
-  g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-  g.drawText(out, pill.toNearestInt(), juce::Justification::centred, true);
+  if (cols.outW > 0)
+  {
+    g.setColour(secondary);
+    g.setFont(juce::FontOptions(11.0f));
+    g.drawText(outputLabelFor(cue), cols.outX, 0, cols.outW, height, juce::Justification::centredLeft, true);
+  }
 
   // Transição
   g.setColour(secondary);
@@ -575,7 +659,7 @@ void CuesView::paintListBoxItem(int rowNumber,
 void CuesView::listBoxItemClicked(int /*row*/, const juce::MouseEvent&)
 {
   // O clique na linha só selecciona (selectedRowsChanged). Não dispara áudio.
-  // A célula Nº é tratada por NumberArmTarget e não chega aqui.
+
 }
 
 void CuesView::selectedRowsChanged(int lastRowSelected)
@@ -586,6 +670,7 @@ void CuesView::selectedRowsChanged(int lastRowSelected)
   if (cueIndex < 0 || selectedIndex == cueIndex)
     return;
   selectedIndex = cueIndex;
+  updateActionState();
   if (onCueSelected)
     onCueSelected(cueIndex);
 }
@@ -631,8 +716,14 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     }
     return true;
   }
-  if (selectedIndex < 0 || selectedIndex >= (int) cues.size())
-    return false;
+  if (key == juce::KeyPress('n', juce::ModifierKeys::ctrlModifier, 0) && onInsertBlankCue)
+  {
+    onInsertBlankCue();
+    return true;
+  }
+  if (selectedIndex < 0 || selectedIndex >= (int) cues.size()) return false;
+  if (key == juce::KeyPress::F2Key && onRenameCue) { onRenameCue(selectedIndex); return true; }
+  if (key == juce::KeyPress::returnKey) { prepareCue(selectedIndex); return true; }
   if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && onDeleteCue)
   {
     onDeleteCue(selectedIndex);
@@ -764,7 +855,8 @@ double CuesView::remainingSeconds(const cuedeck::persistence::CueDefinition& cue
                                   bool playing)
 {
   const double duration = juce::jmax(0.0, cue.durationSec);
-  if (! playing || voice == nullptr)
+  juce::ignoreUnused(playing);
+  if (voice == nullptr)
     return duration;
 
   const double length = voice->lengthSec > 0.0 ? voice->lengthSec : duration;
@@ -786,6 +878,8 @@ juce::String CuesView::transitionLabelFor(const cuedeck::persistence::CueDefinit
 
 juce::String CuesView::fileWarningFor(const cuedeck::persistence::CueDefinition& cue)
 {
+  if (cue.type.equalsIgnoreCase("Timecode")) return "Desativada";
+  if (omitsEmptyMediaWarning(cue)) return {};
   if (cue.mediaPath.isEmpty())
   {
     if (omitsEmptyMediaWarning(cue))
@@ -812,11 +906,11 @@ juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& c
   if (key.equalsIgnoreCase("Fade"))
     return "Fade";
   if (key.equalsIgnoreCase("Stop"))
-    return "StopAll";
+    return "Parar";
   if (key.equalsIgnoreCase("Pause"))
-    return "PauseAll";
+    return "Pausar";
   if (key.equalsIgnoreCase("Resume"))
-    return "ResumeAll";
+    return "Retomar";
   if (key.equalsIgnoreCase("Playlist"))
     return "Lista";
   if (key.equalsIgnoreCase("Marker") || key.equalsIgnoreCase("Note") || key.equalsIgnoreCase("Memo"))
@@ -836,11 +930,17 @@ juce::String CuesView::typeLabelFor(const cuedeck::persistence::CueDefinition& c
 juce::String CuesView::outputLabelFor(const cuedeck::persistence::CueDefinition& cue)
 {
   if (cue.busSends.empty())
+  {
+    for (const auto& bus : outputBuses) if (bus.id == "bus.pa") return bus.name;
     return "PA";
+  }
 
   juce::StringArray parts;
   for (const auto& s : cue.busSends)
   {
+    for (const auto& bus : outputBuses)
+      if (bus.id == s.busId) { parts.addIfNotAlreadyThere(bus.name); break; }
+    if (std::any_of(outputBuses.begin(), outputBuses.end(), [&](const auto& bus) { return bus.id == s.busId; })) continue;
     auto id = s.busId.fromLastOccurrenceOf(".", false, false).toUpperCase();
     if (id.isEmpty())
       id = s.busId.toUpperCase();
@@ -856,13 +956,9 @@ juce::String CuesView::outputLabelFor(const cuedeck::persistence::CueDefinition&
 
 const cuedeck::audio::VoiceSnapshot* CuesView::findVoiceForCue(const juce::String& cueName) const
 {
-  // O motor usa labels cuedeck::u8s(u8"NN — Nome"); aceitar match exacto ou por sufixo/contém.
   auto matches = [&](const cuedeck::audio::VoiceSnapshot& v)
   {
-    return v.label.equalsIgnoreCase(cueName)
-           || v.label.endsWithIgnoreCase(cueName)
-           || v.label.containsIgnoreCase(cuedeck::u8s(u8" — ") + cueName)
-           || v.label.containsIgnoreCase(" - " + cueName);
+    return v.cueId == cueName;
   };
 
   for (const auto& v : voices)
@@ -874,7 +970,7 @@ const cuedeck::audio::VoiceSnapshot* CuesView::findVoiceForCue(const juce::Strin
   return nullptr;
 }
 
-void CuesView::armStandbyFromNumber(int cueIndex)
+void CuesView::prepareCue(int cueIndex)
 {
   if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
     return;
@@ -885,53 +981,4 @@ void CuesView::armStandbyFromNumber(int cueIndex)
     onArmStandby(cueIndex);
 }
 
-CuesView::NumberArmTarget::NumberArmTarget(CuesView& ownerIn)
-  : owner(ownerIn)
-{
-  setInterceptsMouseClicks(true, false);
-  setRepaintsOnMouseActivity(false);
-  setWantsKeyboardFocus(false);
-  setMouseClickGrabsKeyboardFocus(false);
-  setMouseCursor(juce::MouseCursor::PointingHandCursor);
-}
-
-void CuesView::NumberArmTarget::setRow(int nextRow)
-{
-  row = nextRow;
-}
-
-bool CuesView::NumberArmTarget::hitTest(int x, int y)
-{
-  if (y < 0 || y >= getHeight())
-    return false;
-
-  const auto cols = owner.layoutColumns(getWidth());
-  return x >= cols.numX && x < cols.numX + cols.numW;
-}
-
-void CuesView::NumberArmTarget::mouseUp(const juce::MouseEvent& event)
-{
-  if (! event.mouseWasClicked() || event.mods.isPopupMenu())
-    return;
-  owner.armStandbyFromNumber(owner.cueIndexForRow(row));
-}
-
-juce::Component* CuesView::refreshComponentForRow(int rowNumber, bool, juce::Component* existing)
-{
-  if (! juce::isPositiveAndBelow(cueIndexForRow(rowNumber), (int) cues.size()))
-  {
-    delete existing;
-    return nullptr;
-  }
-
-  auto* target = dynamic_cast<NumberArmTarget*>(existing);
-  if (target == nullptr)
-  {
-    delete existing;
-    target = new NumberArmTarget(*this);
-  }
-
-  target->setRow(rowNumber);
-  return target;
-}
 }

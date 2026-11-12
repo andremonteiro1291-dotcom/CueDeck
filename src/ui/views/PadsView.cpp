@@ -155,9 +155,6 @@ void PadsView::NowPlayingPanel::paint(juce::Graphics& g)
 
   for (const auto& v : voices)
   {
-    if (! v.playing && v.progress <= 0.0)
-      continue;
-
     auto card = area.removeFromTop(88).toFloat();
     area.removeFromTop(8);
     g.setColour(tokens::surface);
@@ -173,15 +170,22 @@ void PadsView::NowPlayingPanel::paint(juce::Graphics& g)
                juce::Justification::centredLeft,
                true);
 
-    g.setColour(tokens::playing);
+    g.setColour(v.playing ? tokens::playing : tokens::warning);
     const float cy = inner.getY() + 8.0f;
     juce::Path tri;
     tri.addTriangle(inner.getX(), cy - 5.0f, inner.getX(), cy + 5.0f, inner.getX() + 9.0f, cy);
-    g.fillPath(tri);
+    if (v.playing) g.fillPath(tri);
+    else
+    {
+      g.fillRect(inner.getX(), cy - 5.0f, 3.0f, 10.0f);
+      g.fillRect(inner.getX() + 6.0f, cy - 5.0f, 3.0f, 10.0f);
+    }
 
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(11.0f));
-    const auto timeText = formatTime(v.positionSec) + " / " + formatTime(v.lengthSec);
+    const auto timeText = (v.playing ? juce::String() : cuedeck::u8s(u8"Em pausa · "))
+                          + formatTime(v.positionSec) + " / " + formatTime(v.lengthSec)
+                          + (v.loop ? cuedeck::u8s(u8" · Repetição") : cuedeck::u8s(u8" · Restante ") + formatTime(v.lengthSec - v.positionSec));
     g.drawText(timeText,
                (int) inner.getX() + 14, (int) inner.getY(), (int) inner.getWidth() - 14, 16,
                juce::Justification::centredLeft, true);
@@ -198,7 +202,7 @@ void PadsView::NowPlayingPanel::paint(juce::Graphics& g)
     inner.removeFromTop(8.0f);
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(11.0f));
-    g.drawText(v.busId.fromLastOccurrenceOf(".", false, false).toUpperCase(),
+    g.drawText(v.outputLabel.isNotEmpty() ? v.outputLabel : v.busId,
                inner.toNearestInt(),
                juce::Justification::centredLeft,
                true);
@@ -318,7 +322,7 @@ void PadsView::refresh(const std::vector<cuedeck::cues::PadDefinition>& nextPads
     if (i < (int) pagePads.size())
     {
       const auto& p = pagePads[(size_t) i];
-      const auto* voice = findVoiceForPad(p.name);
+      const auto* voice = findVoiceForPad("pad:" + juce::String(p.number));
       const bool playing = voice != nullptr && voice->playing;
       const float progress = voice != nullptr ? (float) voice->progress : 0.0f;
       pads[i].setPad(p, playing, progress, p.number == highlightedPad);
@@ -401,10 +405,10 @@ void PadsView::layoutPadGrid(juce::Rectangle<int> area)
 const cuedeck::audio::VoiceSnapshot* PadsView::findVoiceForPad(const juce::String& name) const
 {
   for (const auto& v : voices)
-    if (v.playing && v.label.equalsIgnoreCase(name))
+    if (v.playing && v.cueId == name)
       return &v;
   for (const auto& v : voices)
-    if (v.label.equalsIgnoreCase(name))
+    if (v.cueId == name)
       return &v;
   return nullptr;
 }

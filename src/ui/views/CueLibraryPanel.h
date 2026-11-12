@@ -15,6 +15,7 @@ namespace cuedeck::ui
  * à cue seleccionada. O clique na lista só selecciona — não reproduz áudio.
  */
 class CueLibraryPanel final : public juce::Component,
+                              public juce::FileDragAndDropTarget,
                               private juce::ListBoxModel
 {
 public:
@@ -23,6 +24,11 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  bool isInterestedInFileDrag(const juce::StringArray& files) override;
+  void filesDropped(const juce::StringArray& files, int, int) override;
+  std::function<void()> onImport;
+  std::function<void(const juce::StringArray&)> onImportFiles;
+  std::function<void(const juce::String&)> onCreateCue;
 
   /** Substitui a biblioteca visível e reaplica o filtro. Não dispara áudio. */
   void setEntries(const std::vector<cuedeck::media::MediaEntry>& entries);
@@ -52,6 +58,8 @@ private:
   juce::Label titleLabel;
   juce::TextEditor searchBox;
   juce::TextButton assignButton;
+  juce::TextButton importButton { "Importar audio..." };
+  juce::TextButton createButton { "Criar cue" };
   juce::Label emptyLabel;
 
   std::vector<cuedeck::media::MediaEntry> entries;

@@ -12,7 +12,7 @@ namespace cuedeck::ui
 {
 /**
  * Lista tabular de cues.
- * O clique na linha só selecciona. O clique na célula do número arma a standby.
+ * O clique em qualquer coluna seleciona; Preparar GO define a próxima cue.
  * Não dispara áudio.
  */
 class CuesView final : public juce::Component,
@@ -33,16 +33,22 @@ public:
 
   /** Linha em standby, distinta da selecção do inspector. -1 se não houver. */
   void setStandbyIndex(int index);
+  void setOutputBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses) { outputBuses = buses; }
   /** Em Espetáculo: título lembra operação de show (edição limitada). */
   void setShowLiveHint(bool liveShow);
 
   std::function<void(int)> onCueSelected;
-  /** Clique na célula Nº. Não selecciona a linha. */
+  /** Preparar GO não altera a seleção nem reproduz áudio. */
   std::function<void(int)> onArmStandby;
   /** Delete/Backspace na lista: apaga a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDeleteCue;
   /** Ctrl+D: duplica a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDuplicateCue;
+  std::function<void(int)> onRenameCue;
+  std::function<void(int)> onPlayCue;
+  std::function<void(int)> onPauseCue;
+  std::function<void(int)> onStopCue;
+  std::function<void(int)> onToggleLoop;
   /** Ctrl+N: nova cue Áudio vazia. */
   std::function<void()> onInsertBlankCue;
   /** Ctrl+W: nova Wait 1 s. */
@@ -81,6 +87,10 @@ public:
   std::function<void()> onRemoveCandidateChild;
 
 private:
+  friend struct CueInteractionTestAccess;
+  void showCueMenu();
+  void updateActionState();
+  juce::String listSignature;
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
   bool keyStateChanged(bool, juce::Component*) override { return false; }
   int getNumRows() override;
@@ -92,26 +102,7 @@ private:
   juce::String getTooltipForRow(int row) override;
   void listBoxItemClicked(int row, const juce::MouseEvent&) override;
   void selectedRowsChanged(int lastRowSelected) override;
-  juce::Component* refreshComponentForRow(int rowNumber,
-                                          bool isRowSelected,
-                                          juce::Component* existingComponentToUpdate) override;
-
-  /** Só a coluna Nº recebe o clique; o resto da linha passa para a selecção. */
-  class NumberArmTarget final : public juce::Component
-  {
-  public:
-    explicit NumberArmTarget(CuesView& ownerIn);
-    void setRow(int nextRow);
-
-    bool hitTest(int x, int y) override;
-    void mouseUp(const juce::MouseEvent& event) override;
-
-  private:
-    CuesView& owner;
-    int row = -1;
-  };
-
-  void armStandbyFromNumber(int cueIndex);
+  void prepareCue(int cueIndex);
   void rebuildVisibleRows();
   int cueIndexForRow(int visibleRow) const;
   int rowForCueIndex(int cueIndex) const;
@@ -135,17 +126,22 @@ private:
                                  const cuedeck::audio::VoiceSnapshot* voice,
                                  bool playing);
   static juce::String transitionLabelFor(const cuedeck::persistence::CueDefinition& cue);
-  static juce::String outputLabelFor(const cuedeck::persistence::CueDefinition& cue);
+  juce::String outputLabelFor(const cuedeck::persistence::CueDefinition& cue);
   static juce::String typeLabelFor(const cuedeck::persistence::CueDefinition& cue);
   static juce::String fileWarningFor(const cuedeck::persistence::CueDefinition& cue);
   const cuedeck::audio::VoiceSnapshot* findVoiceForCue(const juce::String& cueName) const;
 
-  juce::Label titleLabel;
+  juce::Label titleLabel, selectionLabel;
+  juce::TextButton moreButton { "Editar..." }, prepareButton { "Preparar GO" };
+  juce::TextButton newButton { "Nova cue" }, renameButton { "Renomear" }, duplicateButton { "Duplicar" };
+  juce::TextButton playButton { "Reproduzir" }, pauseButton { "Pausar / Retomar" }, stopButton { "Parar" };
+  juce::TextButton loopButton { "Repetir" };
   juce::TextEditor filterEditor;
   juce::ListBox list { "CuesView", this };
 
   std::vector<cuedeck::persistence::CueDefinition> cues;
   std::vector<int> visibleRows;
+  std::vector<cuedeck::persistence::BusDefinition> outputBuses;
   std::vector<cuedeck::audio::VoiceSnapshot> voices;
   int selectedIndex = -1;
   int standbyIndex = -1;

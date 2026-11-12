@@ -63,6 +63,7 @@ private:
     bool hasPad = false;
   };
 
+public:
   class NowPlayingPanel final : public juce::Component
   {
   public:
@@ -74,6 +75,7 @@ private:
     static juce::String formatTime(double sec);
   };
 
+private:
   void rebuildPageTabs(int pageCount, int currentPage);
   void layoutPadGrid(juce::Rectangle<int> area);
   const cuedeck::audio::VoiceSnapshot* findVoiceForPad(const juce::String& name) const;
