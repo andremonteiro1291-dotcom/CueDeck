@@ -277,7 +277,7 @@ void CueLibraryPanel::setShowLockedHint(bool locked)
                        : "Biblioteca",
                      juce::dontSendNotification);
   assignButton.setTooltip(locked
-                            ? cuedeck::u8s(u8"Bloqueado em Espetáculo")
+                            ? cuedeck::u8s(u8"Bloqueado em Espetáculo — atribuir só em Preparação/Ensaio")
                             : cuedeck::u8s(u8"Atribui o ficheiro seleccionado à cue activa"));
   updateAssignEnabled();
 }
