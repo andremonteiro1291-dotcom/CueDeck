@@ -9,6 +9,8 @@ int main()
   store.getProjectMutable().editor.setEditMode("ripple");
   store.getProjectMutable().midiInputDeviceId = "midi.test.device";
   store.getProjectMutable().midiInputDeviceName = "Teclado de teste";
+  store.getProjectMutable().midiOutputDeviceId = "midi.out.test";
+  store.getProjectMutable().midiOutputDeviceName = "Feedback de teste";
   store.getProjectMutable().midiBindings.push_back({ "note", 72, 0, "Panic" });
   store.getProjectMutable().midiBindings.push_back({ "cc", 20, 1, "Go" });
 
@@ -51,7 +53,9 @@ int main()
   }
 
   if (b.midiInputDeviceId != "midi.test.device"
-      || b.midiInputDeviceName != "Teclado de teste")
+      || b.midiInputDeviceName != "Teclado de teste"
+      || b.midiOutputDeviceId != "midi.out.test"
+      || b.midiOutputDeviceName != "Feedback de teste")
   {
     std::cerr << "A preferência MIDI não sobreviveu ao save/load\n";
     return 1;

@@ -79,6 +79,9 @@ struct Project
   juce::String midiInputDeviceId;
   /** Nome legível da entrada MIDI preferida (só para UI e diagnósticos). */
   juce::String midiInputDeviceName;
+  /** Preferência de perfil: saída MIDI para feedback. Vazio = sem preferência. */
+  juce::String midiOutputDeviceId;
+  juce::String midiOutputDeviceName;
   /** Bindings MIDI do perfil. Vazio no JSON = usar defaults de fábrica. */
   std::vector<MidiBinding> midiBindings;
   std::vector<CueDefinition> cues;

@@ -35,7 +35,7 @@ void AppSession::initialise()
     midiRouter.applyBindings(project.midiBindings);
   }
   openMidiInputFromPreference();
-  openDefaultMidiOutput();
+  openMidiOutputFromPreference();
   tcClock.setRunning(true);
   statusMessage = "Projecto demo carregado com biblioteca de media.";
 }
@@ -185,31 +185,128 @@ void AppSession::closeMidiInput()
   openMidiDeviceId = {};
 }
 
-void AppSession::openDefaultMidiOutput()
+juce::StringArray AppSession::availableMidiOutputNames() const
+{
+  juce::StringArray names;
+  for (const auto& d : juce::MidiOutput::getAvailableDevices())
+    names.add(d.name);
+  return names;
+}
+
+juce::StringArray AppSession::availableMidiOutputIds() const
+{
+  juce::StringArray ids;
+  for (const auto& d : juce::MidiOutput::getAvailableDevices())
+    ids.add(d.identifier);
+  return ids;
+}
+
+void AppSession::openMidiOutputFromPreference()
+{
+  juce::String error;
+  const auto& project = projectStore.getProject();
+  const bool hasPreference = project.midiOutputDeviceId.isNotEmpty();
+  openMidiOutputById(project.midiOutputDeviceId, project.midiOutputDeviceName,
+                     ! hasPreference, error);
+}
+
+bool AppSession::openMidiOutputById(const juce::String& deviceId,
+                                    const juce::String& deviceNameHint,
+                                    bool allowFirstAvailableFallback,
+                                    juce::String& error)
 {
   closeMidiOutput();
+  openMidiOutputDeviceId = {};
+
   const auto devices = juce::MidiOutput::getAvailableDevices();
   if (devices.isEmpty())
   {
-    midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: nenhum dispositivo (feedback desligado).");
-    return;
+    error = cuedeck::u8s(u8"MIDI OUT: nenhum dispositivo (feedback desligado).");
+    midiOutputStatus = error;
+    return false;
   }
 
-  midiOutput = juce::MidiOutput::openDevice(devices[0].identifier);
+  juce::MidiDeviceInfo chosen;
+  bool found = false;
+  if (deviceId.isNotEmpty())
+  {
+    for (const auto& d : devices)
+    {
+      if (d.identifier == deviceId)
+      {
+        chosen = d;
+        found = true;
+        break;
+      }
+    }
+    if (! found)
+    {
+      const auto label = deviceNameHint.isNotEmpty() ? deviceNameHint : deviceId;
+      error = cuedeck::u8s(u8"MIDI OUT: o dispositivo preferido «") + label
+              + cuedeck::u8s(u8"» não está disponível. Não foi aberto outro.");
+      midiOutputStatus = error;
+      return false;
+    }
+  }
+  else if (allowFirstAvailableFallback)
+  {
+    chosen = devices[0];
+    found = true;
+  }
+  else
+  {
+    error = cuedeck::u8s(u8"MIDI OUT: nenhuma saída seleccionada.");
+    midiOutputStatus = error;
+    return false;
+  }
+
+  midiOutput = juce::MidiOutput::openDevice(chosen.identifier);
   if (midiOutput == nullptr)
   {
-    midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: não foi possível abrir «") + devices[0].name
-                       + cuedeck::u8s(u8"».");
-    return;
+    error = cuedeck::u8s(u8"MIDI OUT: não foi possível abrir «") + chosen.name + cuedeck::u8s(u8"».");
+    midiOutputStatus = error;
+    return false;
   }
 
-  midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: «") + devices[0].name
+  openMidiOutputDeviceId = chosen.identifier;
+  midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: «") + chosen.name
                      + cuedeck::u8s(u8"» (feedback GO; Thru desligado).");
+  error.clear();
+  return true;
+}
+
+bool AppSession::applyMidiOutputDevice(const juce::String& deviceId,
+                                       const juce::String& deviceName,
+                                       juce::String& error)
+{
+  auto& project = projectStore.getProjectMutable();
+  project.midiOutputDeviceId = deviceId;
+  project.midiOutputDeviceName = deviceName;
+  projectStore.markDirty();
+
+  if (deviceId.isEmpty())
+  {
+    closeMidiOutput();
+    midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: nenhuma saída seleccionada.");
+    statusMessage = midiOutputStatus;
+    error.clear();
+    return true;
+  }
+
+  if (! openMidiOutputById(deviceId, deviceName, false, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+
+  statusMessage = midiOutputStatus;
+  return true;
 }
 
 void AppSession::closeMidiOutput()
 {
   midiOutput.reset();
+  openMidiOutputDeviceId = {};
   midiOutputStatus = cuedeck::u8s(u8"MIDI OUT: fechado.");
 }
 
@@ -278,6 +375,7 @@ bool AppSession::loadProject(juce::String& error)
   editDocument = projectStore.getProject().editor;
   midiRouter.applyBindings(projectStore.getProject().midiBindings);
   openMidiInputFromPreference();
+  openMidiOutputFromPreference();
   statusMessage = "Projecto reaberto (sem autoplay).";
   return true;
 }

@@ -79,6 +79,14 @@ SettingsView::SettingsView()
   midiInputBox.setTextWhenNothingSelected(cuedeck::u8s(u8"Nenhuma entrada"));
   addAndMakeVisible(midiInputBox);
 
+  midiOutputCaption.setText(cuedeck::u8s(u8"Saída MIDI (feedback)"), juce::dontSendNotification);
+  midiOutputCaption.setFont(segoe(12.0f));
+  midiOutputCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(midiOutputCaption);
+
+  midiOutputBox.setTextWhenNothingSelected(cuedeck::u8s(u8"Nenhuma saída"));
+  addAndMakeVisible(midiOutputBox);
+
   midiInputStatusLabel.setFont(segoe(12.0f));
   midiInputStatusLabel.setColour(juce::Label::textColourId, text);
   midiInputStatusLabel.setJustificationType(juce::Justification::centredLeft);
@@ -356,6 +364,9 @@ void SettingsView::resized()
     midiInputCaption.setBounds(content.removeFromTop(18));
     midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
     content.removeFromTop(4);
+    midiOutputCaption.setBounds(content.removeFromTop(18));
+    midiOutputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
+    content.removeFromTop(4);
     midiInputStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
     midiLearnCaption.setBounds(content.removeFromTop(18));
@@ -482,6 +493,28 @@ void SettingsView::setMidiInputDevices(const juce::StringArray& names,
   midiInputBox.setSelectedId(selectedItemId, juce::dontSendNotification);
 }
 
+void SettingsView::setMidiOutputDevices(const juce::StringArray& names,
+                                        const juce::StringArray& ids,
+                                        const juce::String& selectedId)
+{
+  midiOutputNames = names;
+  midiOutputIds = ids;
+  midiOutputBox.clear(juce::dontSendNotification);
+  midiOutputBox.addItem(cuedeck::u8s(u8"(nenhuma saída)"), 1);
+
+  const int count = juce::jmin(names.size(), ids.size());
+  int selectedItemId = 1;
+  for (int i = 0; i < count; ++i)
+  {
+    const int itemId = i + 2;
+    midiOutputBox.addItem(names[i], itemId);
+    if (selectedId.isNotEmpty() && ids[i] == selectedId)
+      selectedItemId = itemId;
+  }
+
+  midiOutputBox.setSelectedId(selectedItemId, juce::dontSendNotification);
+}
+
 void SettingsView::setMidiInputStatus(const juce::String& status)
 {
   midiInputStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"MIDI: sem estado."),
@@ -579,6 +612,28 @@ juce::String SettingsView::getSelectedMidiInputName() const
   return {};
 }
 
+juce::String SettingsView::getSelectedMidiOutputId() const
+{
+  const int itemId = midiOutputBox.getSelectedId();
+  if (itemId <= 1)
+    return {};
+  const int index = itemId - 2;
+  if (juce::isPositiveAndBelow(index, midiOutputIds.size()))
+    return midiOutputIds[index];
+  return {};
+}
+
+juce::String SettingsView::getSelectedMidiOutputName() const
+{
+  const int itemId = midiOutputBox.getSelectedId();
+  if (itemId <= 1)
+    return {};
+  const int index = itemId - 2;
+  if (juce::isPositiveAndBelow(index, midiOutputNames.size()))
+    return midiOutputNames[index];
+  return {};
+}
+
 void SettingsView::selectSection(Section next)
 {
   section = next;
@@ -603,6 +658,8 @@ void SettingsView::updateSectionVisibility()
   midiMapNote.setVisible(audio);
   midiInputCaption.setVisible(audio);
   midiInputBox.setVisible(audio);
+  midiOutputCaption.setVisible(audio);
+  midiOutputBox.setVisible(audio);
   midiInputStatusLabel.setVisible(audio);
   midiLearnCaption.setVisible(audio);
   midiLearnCommandBox.setVisible(audio);

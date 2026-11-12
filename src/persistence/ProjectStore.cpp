@@ -185,6 +185,8 @@ juce::var ProjectStore::toVar() const
   root->setProperty("bufferSize", project.bufferSize);
   root->setProperty("midiInputDeviceId", project.midiInputDeviceId);
   root->setProperty("midiInputDeviceName", project.midiInputDeviceName);
+  root->setProperty("midiOutputDeviceId", project.midiOutputDeviceId);
+  root->setProperty("midiOutputDeviceName", project.midiOutputDeviceName);
   {
     juce::Array<juce::var> midi;
     for (const auto& b : project.midiBindings)
@@ -292,6 +294,8 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
   next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
   next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
+  next.midiOutputDeviceId = root.getProperty("midiOutputDeviceId", {}).toString();
+  next.midiOutputDeviceName = root.getProperty("midiOutputDeviceName", {}).toString();
   if (auto* midi = root["midiBindings"].getArray())
   {
     for (const auto& item : *midi)

@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `b927e1c` — Feedback MIDI do GO com guarda anti-loop e Thru desligado.
+**HEAD:** a actualizar após picker MIDI OUT.
 
 Build Release + **21/21** CTest OK. Sem certificação de hardware.
 
@@ -22,6 +22,7 @@ Build Release + **21/21** CTest OK. Sem certificação de hardware.
 | MIDI Clock IN | ticks/BPM/SPP; não comanda áudio |
 | MTC QF IN | sintético → TimecodeClock |
 | Feedback GO | OUT + `MidiLoopGuard`; Thru off |
+| Picker MIDI OUT | `midiOutputDeviceId` sem fallback |
 
 ### Ainda por fazer
 
@@ -29,7 +30,7 @@ Build Release + **21/21** CTest OK. Sem certificação de hardware.
 - VST fora de processo
 - LTC/MTC físico (não só fixtures)
 - Cursor Stems real (hoje: recusa honesta)
-- Picker MIDI OUT + Full Frame MTC SysEx
+- Full Frame MTC SysEx
 - 128 vozes medidas no PC de referência
 - MSI/assinatura; ensaio de carga 4 h
 
@@ -46,4 +47,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Picker de saída MIDI (como a entrada) + persistência `midiOutputDeviceId`; depois Full Frame MTC SysEx sintético.
+Full Frame MTC SysEx IN sintético; ou ensaio de carga no PC de referência.

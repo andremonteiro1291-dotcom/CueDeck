@@ -352,6 +352,10 @@ void MainComponent::wireCallbacks()
     session.applyMidiInputDevice(settingsView.getSelectedMidiInputId(),
                                  settingsView.getSelectedMidiInputName(),
                                  midiError);
+    juce::String midiOutError;
+    session.applyMidiOutputDevice(settingsView.getSelectedMidiOutputId(),
+                                  settingsView.getSelectedMidiOutputName(),
+                                  midiOutError);
     refreshAll();
   };
 
@@ -629,6 +633,12 @@ void MainComponent::refreshAll()
     settingsView.setMidiInputDevices(session.availableMidiInputNames(),
                                      session.availableMidiInputIds(),
                                      preferredMidiId);
+    const auto preferredMidiOutId = project.midiOutputDeviceId.isNotEmpty()
+                                      ? project.midiOutputDeviceId
+                                      : session.currentMidiOutputDeviceId();
+    settingsView.setMidiOutputDevices(session.availableMidiOutputNames(),
+                                      session.availableMidiOutputIds(),
+                                      preferredMidiOutId);
   }
   settingsView.setSyncLocked(session.timecode().isLocked());
   {

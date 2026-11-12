@@ -31,6 +31,9 @@ public:
   void setMidiInputDevices(const juce::StringArray& names,
                            const juce::StringArray& ids,
                            const juce::String& selectedId);
+  void setMidiOutputDevices(const juce::StringArray& names,
+                            const juce::StringArray& ids,
+                            const juce::String& selectedId);
   void setSyncLocked(bool locked);
   void setSecondaryDeviceStatus(const juce::String& status);
   void setMidiInputStatus(const juce::String& status);
@@ -47,6 +50,8 @@ public:
   juce::String getSelectedDeviceName() const;
   juce::String getSelectedMidiInputId() const;
   juce::String getSelectedMidiInputName() const;
+  juce::String getSelectedMidiOutputId() const;
+  juce::String getSelectedMidiOutputName() const;
 
 private:
   enum class Section
@@ -77,6 +82,10 @@ private:
   juce::StringArray midiInputIds;
   juce::StringArray midiInputNames;
   juce::Label midiInputStatusLabel;
+  juce::Label midiOutputCaption;
+  juce::ComboBox midiOutputBox;
+  juce::StringArray midiOutputIds;
+  juce::StringArray midiOutputNames;
   juce::Label midiLearnCaption;
   juce::ComboBox midiLearnCommandBox;
   juce::TextButton midiLearnStartButton { cuedeck::u8s(u8"Aprender") };

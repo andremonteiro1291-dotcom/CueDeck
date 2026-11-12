@@ -71,6 +71,9 @@ public:
   juce::String currentMidiInputDeviceId() const { return openMidiDeviceId; }
   juce::StringArray availableMidiInputNames() const;
   juce::StringArray availableMidiInputIds() const;
+  juce::StringArray availableMidiOutputNames() const;
+  juce::StringArray availableMidiOutputIds() const;
+  juce::String currentMidiOutputDeviceId() const { return openMidiOutputDeviceId; }
 
   bool saveProject(juce::String& error);
   bool loadProject(juce::String& error);
@@ -89,6 +92,11 @@ public:
   bool applyMidiInputDevice(const juce::String& deviceId,
                             const juce::String& deviceName,
                             juce::String& error);
+
+  /** Abre a saída MIDI pedida para feedback. Sem substituir por outra porta. */
+  bool applyMidiOutputDevice(const juce::String& deviceId,
+                             const juce::String& deviceName,
+                             juce::String& error);
 
   /** Lista bloqueios e avisos. Não abre dispositivos, não mostra diálogo e não toca. */
   PreflightResult runPreflight();
@@ -116,7 +124,11 @@ private:
                          bool allowFirstAvailableFallback,
                          juce::String& error);
   void closeMidiInput();
-  void openDefaultMidiOutput();
+  void openMidiOutputFromPreference();
+  bool openMidiOutputById(const juce::String& deviceId,
+                          const juce::String& deviceNameHint,
+                          bool allowFirstAvailableFallback,
+                          juce::String& error);
   void closeMidiOutput();
   void sendGoFeedback(const juce::MidiMessage& trigger, double hostTimeSec);
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
@@ -140,6 +152,7 @@ private:
   juce::String midiStatus;
   juce::String midiOutputStatus;
   juce::String openMidiDeviceId;
+  juce::String openMidiOutputDeviceId;
   std::atomic<bool> midiDispatchEnabled { false };
   bool midiFeedbackEnabled { true }; // Thru continua desligado; só eco de estado.
 
