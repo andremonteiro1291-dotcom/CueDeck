@@ -29,4 +29,12 @@ bool decodeLtcFrame(const std::vector<std::uint8_t>& bits, TimecodeFrame& out, s
 
 /** Encode → decode e compara (inclui frameRate). */
 bool ltcRoundTripOk(const TimecodeFrame& tc, std::string& error);
+
+/**
+ * Renderiza um frame LTC como áudio biphase-mark (fixture OUT sintético).
+ * Devolve amostras f32 em [-amplitude, +amplitude]. Vazio se taxa/SR inválidos.
+ */
+std::vector<float> renderLtcAudioFrame(const TimecodeFrame& tc,
+                                       int sampleRate,
+                                       float amplitude = 0.5f);
 }

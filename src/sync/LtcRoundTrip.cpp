@@ -1,5 +1,8 @@
 #include "sync/LtcRoundTrip.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace
 {
 std::string utf8(const char8_t* text)
@@ -162,5 +165,45 @@ bool ltcRoundTripOk(const TimecodeFrame& tc, std::string& error)
     return false;
   }
   return true;
+}
+
+std::vector<float> renderLtcAudioFrame(const TimecodeFrame& tc, int sampleRate, float amplitude)
+{
+  std::vector<float> out;
+  if (! isSupportedFrameRate(tc.frameRate) || sampleRate <= 0 || amplitude <= 0.0f)
+    return out;
+
+  const auto bits = encodeLtcFrame(tc);
+  if (bits.size() != 80)
+    return out;
+
+  const double samplesPerBit = (double) sampleRate / ((double) tc.frameRate * 80.0);
+  if (samplesPerBit < 2.0)
+    return out;
+
+  float polarity = 1.0f;
+  out.reserve((size_t) std::lround((double) sampleRate / (double) tc.frameRate) + 16);
+
+  for (const auto bit : bits)
+  {
+    const int n = (std::max)(2, (int) std::lround(samplesPerBit));
+    const int half = n / 2;
+    if (bit != 0)
+    {
+      for (int i = 0; i < half; ++i)
+        out.push_back(polarity * amplitude);
+      polarity = -polarity;
+      for (int i = half; i < n; ++i)
+        out.push_back(polarity * amplitude);
+      polarity = -polarity;
+    }
+    else
+    {
+      for (int i = 0; i < n; ++i)
+        out.push_back(polarity * amplitude);
+      polarity = -polarity;
+    }
+  }
+  return out;
 }
 }

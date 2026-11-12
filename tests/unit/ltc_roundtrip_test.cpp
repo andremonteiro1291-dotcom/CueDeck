@@ -1,5 +1,7 @@
 #include "sync/LtcRoundTrip.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 
@@ -20,6 +22,21 @@ int main()
   if (cuedeck::sync::decodeLtcFrame(bits, decoded, error))
   {
     std::cerr << "LTC deveria rejeitar sync inválido\n";
+    return EXIT_FAILURE;
+  }
+
+  const auto audio = cuedeck::sync::renderLtcAudioFrame(tc, 48000, 0.5f);
+  if (audio.size() < 80 * 2)
+  {
+    std::cerr << "renderLtcAudioFrame demasiado curto\n";
+    return EXIT_FAILURE;
+  }
+  float peak = 0.0f;
+  for (float s : audio)
+    peak = (std::max)(peak, std::abs(s));
+  if (peak < 0.4f || peak > 0.51f)
+  {
+    std::cerr << "amplitude LTC OUT inesperada: " << peak << "\n";
     return EXIT_FAILURE;
   }
 

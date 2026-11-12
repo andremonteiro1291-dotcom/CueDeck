@@ -4,20 +4,18 @@
 
 ## Checkpoint
 
-**HEAD:** (pós-commit) — Fade de bus com rampa + bloqueios Espetáculo completos.
+**HEAD:** (pós-commit) — LTC OUT fixture (`renderLtcAudioFrame`) + Fade/demo/Espetáculo.
 
-Build Release + **31/31** CTest OK. Sem certificação de hardware. Coordenador a solo.
+Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo.
 
 ### Entregue nesta continuação overnight
 
-- Snapshot recall/captura (gains)
-- MSC GO + Q_number
-- Bloqueios Espetáculo (delete/rename/grupos/região/duração/saída/timeline)
-- Cue Fade com `fadeBusGainDb` (rampa linear por bloco)
+- Snapshot recall/captura · MSC Q_number · bloqueios Espetáculo · Fade ramp · demo 09/10
+- `renderLtcAudioFrame` (biphase-mark) + `praticas-ltc-out.md`
 
 ### Ainda por fazer (precisa hardware ou fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico · Stems cursor · 128 vozes + 4 h · MSI VM + assinatura · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico · bus TC no motor · Stems cursor · 128 vozes + 4 h · MSI VM · MSC Q_list · OSC real · plugins em snapshot
 
 ## Build
 

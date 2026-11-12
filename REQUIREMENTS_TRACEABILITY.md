@@ -29,7 +29,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Pacote fonte reprodutível | `Write-ReproSourceManifest.ps1` | manifesto em `dist/` | parcial (manifesto; sem tarball completo) |
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
-| MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
+| MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` + `renderLtcAudioFrame` | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; OUT = fixture áudio; hardware/bus TC pendente) |
 | VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + `packaging/CueDeck.wxs` | `Build-CueDeckMsi.ps1` (exit 2 sem WiX) | parcial (`.wxs` escrito; MSI só com WiX; assinatura pendente) |
