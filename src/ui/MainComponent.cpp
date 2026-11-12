@@ -118,6 +118,8 @@ MainComponent::MainComponent()
   masterSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 56, 20);
   masterSlider.setRange(-60.0, 12.0, 0.1);
   masterSlider.setValue(0.0);
+  masterSlider.setTooltip(cuedeck::u8s(
+      u8"Volume do bus PA (dB). Em Espetáculo altera o motor ao vivo; o JSON sincroniza ao sair do modo."));
   masterSlider.setColour(juce::Slider::thumbColourId, tokens::text);
   masterSlider.setColour(juce::Slider::trackColourId, tokens::accent);
   masterSlider.onValueChange = [this]
