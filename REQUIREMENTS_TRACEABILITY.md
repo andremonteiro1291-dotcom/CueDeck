@@ -9,7 +9,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Group paralelo/sequencial + AutoFollow | `CueScheduler`, `ProjectStore.childCueIds` | `scheduler_group` | feito |
 | Wait + Auto-continua (áudio thread) | `CueScheduler`, `AudioEngine.armWait` | `scheduler_wait` | feito |
 | Playlist sequencial | `CueScheduler`, dispatcher | `scheduler_playlist` | feito |
-| Duas interfaces sem fallback silencioso | `AudioEngine` secondary + routing | `devices_no_silent_fallback` | parcial (secundária + política; ASRC ainda não) |
+| Duas interfaces sem fallback silencioso | `AudioEngine` secondary + routing | `devices_no_silent_fallback` | parcial (secundária + política; ASRC parcial) |
 | ASRC / deriva entre relógios | `AsrcOccupancyController` + `AsrcLinearResampler` | `asrc_occupancy`, `asrc_linear` | parcial (linear ≤2 frames/bloco; sem ensaio de duas placas) |
 | Pool de vozes honesto (16 até perfil) | `AudioEngine` `CUEDECK_MAX_VOICES` | `voice_pool_limit`; script `Run-VoiceLoadProfile.ps1` | parcial (tecto 16; 128 não medido) |
 | 32 masters / medidores | `AudioEngine` meters | UI Mixer; slots 32 | parcial (slots; escala 128×32 não medida) |
@@ -23,6 +23,10 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
 | Path traversal media | `PathSafety` + import/resolve | `path_safety` | feito |
+| Preflight media em falta | `PreflightService` | códigos `media.missing` / `media.unsafe-path` | feito |
+| Religar media | `MediaRelinker` | `media_relinker` | feito (por nome de ficheiro) |
+| Pacote portátil + relatório media | `Package-CueDeckPortable` + `Write-PortableMediaReport` | `media-report.md` no dist | feito |
+| Pacote fonte reprodutível | `Write-ReproSourceManifest.ps1` | manifesto em `dist/` | parcial (manifesto; sem tarball completo) |
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
@@ -42,4 +46,4 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 
 1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
 2. Isolamento VST fora de processo quando o host OOP existir de verdade.
-3. Impedir suspensão em Espetáculo; MSC mínimo se o mapa MIDI o exigir.
+3. MSC com Q_number / cue lists; LTC/MTC físico; Stems cursor.

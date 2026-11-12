@@ -57,5 +57,6 @@ CueDeck — pacote portátil (desenvolvimento)
 "@ | Set-Content -Path $readme -Encoding UTF8
 
 & "$PSScriptRoot\Write-PortableMediaReport.ps1" -PortableDir $OutDir
+& "$PSScriptRoot\Write-ReproSourceManifest.ps1" -OutFile (Join-Path $OutDir "source-manifest.md")
 
 Write-Host "Pacote portátil em: $OutDir"
