@@ -91,6 +91,8 @@ public:
   const cuedeck::persistence::RecentProjectsStore& recentProjects() const noexcept { return recentStore; }
   /** Escreve diagnóstico local (sem telemetria). Devolve o caminho escrito. */
   bool exportDiagnostic(juce::File& outFile, juce::String& error);
+  /** Religar cues Audio em falta pelo nome do ficheiro sob assets/demo. Sem autoplay. */
+  bool relinkMissingMedia(juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

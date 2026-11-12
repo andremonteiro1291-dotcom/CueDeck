@@ -46,6 +46,14 @@ SettingsView::SettingsView()
       onExportDiagnostic();
   };
   addAndMakeVisible(exportDiagButton);
+  relinkMediaButton.setColour(juce::TextButton::buttonColourId, surface);
+  relinkMediaButton.setColour(juce::TextButton::textColourOffId, text);
+  relinkMediaButton.onClick = [this]
+  {
+    if (onRelinkMedia)
+      onRelinkMedia();
+  };
+  addAndMakeVisible(relinkMediaButton);
   geralButton.onClick = [this] { selectSection(Section::Geral); };
   audioButton.onClick = [this] { selectSection(Section::Audio); };
 
@@ -429,6 +437,9 @@ void SettingsView::resized()
     openRecentButton.setBounds(row.removeFromLeft(140));
     row.removeFromLeft(8);
     exportDiagButton.setBounds(row.removeFromLeft(180));
+    content.removeFromTop(8);
+    auto row2 = content.removeFromTop(28);
+    relinkMediaButton.setBounds(row2.removeFromLeft(140));
   }
 
   auto content = contentBounds.reduced(14);
@@ -794,6 +805,7 @@ void SettingsView::updateSectionVisibility()
   recentBox.setVisible(geral);
   openRecentButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
+  relinkMediaButton.setVisible(geral);
   sampleRateCaption.setVisible(audio);
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);

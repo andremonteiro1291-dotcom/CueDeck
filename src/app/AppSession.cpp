@@ -1,6 +1,7 @@
 #include "app/AppSession.h"
 #include "app/Utf8.h"
 #include "control/PrimaryClockLossPolicy.h"
+#include "media/MediaRelinker.h"
 
 namespace cuedeck::app
 {
@@ -475,6 +476,38 @@ bool AppSession::restoreProjectFromBackup(juce::String& error)
   applyLoadedProjectState();
   recentStore.touch(demoProject);
   statusMessage = cuedeck::u8s(u8"Projecto recuperado do backup rotativo (sem autoplay).");
+  return true;
+}
+
+bool AppSession::relinkMissingMedia(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se religam ficheiros de media.");
+    statusMessage = error;
+    return false;
+  }
+
+  std::vector<juce::File> roots;
+  roots.push_back(mediaRoot);
+  roots.push_back(mediaRoot.getChildFile("imported"));
+  const auto result = cuedeck::media::relinkMissingAudioByFileName(
+    projectStore.getProjectMutable(), roots);
+  if (result.relinked > 0)
+  {
+    projectStore.markDirty();
+    scheduler.setCues(projectStore.getProject().cues);
+  }
+
+  statusMessage = cuedeck::u8s(u8"Religar: ")
+                  + juce::String(result.relinked) + cuedeck::u8s(u8" ok, ")
+                  + juce::String(result.stillMissing) + cuedeck::u8s(u8" em falta.");
+  if (result.relinked == 0 && result.stillMissing > 0)
+  {
+    error = statusMessage;
+    return false;
+  }
+  error.clear();
   return true;
 }
 

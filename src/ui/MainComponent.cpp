@@ -440,6 +440,13 @@ void MainComponent::wireCallbacks()
       statusBar.setText(error, juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onRelinkMedia = [this]
+  {
+    juce::String error;
+    session.relinkMissingMedia(error);
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)

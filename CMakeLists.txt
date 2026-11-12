@@ -125,6 +125,8 @@ target_sources(CueDeck PRIVATE
   src/media/MediaImporter.h
   src/media/PathSafety.cpp
   src/media/PathSafety.h
+  src/media/MediaRelinker.cpp
+  src/media/MediaRelinker.h
   src/media/ClipRegion.cpp
   src/media/ClipRegion.h
   src/media/EditDocument.cpp
@@ -487,6 +489,30 @@ if(CUEDECK_BUILD_TESTS)
   target_include_directories(cuedeck_path_safety_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(cuedeck_path_safety_test PRIVATE juce::juce_core)
   add_test(NAME path_safety COMMAND cuedeck_path_safety_test)
+
+  juce_add_console_app(cuedeck_relink_test PRODUCT_NAME "cuedeck_relink_test")
+  target_sources(cuedeck_relink_test PRIVATE
+    tests/unit/media_relinker_test.cpp
+    src/media/MediaRelinker.cpp
+    src/media/PathSafety.cpp
+    src/media/MediaLibrary.cpp
+    src/persistence/ProjectStore.cpp
+    src/media/EditDocument.cpp
+    src/media/ClipRegion.cpp
+  )
+  target_include_directories(cuedeck_relink_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_relink_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
+  )
+  target_link_libraries(cuedeck_relink_test PRIVATE
+    juce::juce_audio_formats
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME media_relinker COMMAND cuedeck_relink_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE
