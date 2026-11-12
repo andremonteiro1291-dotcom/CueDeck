@@ -31,6 +31,25 @@ public:
 
   void systemRequestedQuit() override
   {
+    if (forceQuit)
+    {
+      quit();
+      return;
+    }
+
+    if (mainWindow != nullptr)
+    {
+      if (auto* main = dynamic_cast<cuedeck::ui::MainComponent*>(mainWindow->getContentComponent()))
+      {
+        if (! main->requestQuit([this]
+            {
+              forceQuit = true;
+              systemRequestedQuit();
+            }))
+          return;
+      }
+    }
+
     quit();
   }
 
@@ -71,6 +90,7 @@ public:
 private:
   std::unique_ptr<MainWindow> mainWindow;
   bool smokeOk = false;
+  bool forceQuit = false;
 };
 
 START_JUCE_APPLICATION(CueDeckApplication)

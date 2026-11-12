@@ -1430,6 +1430,36 @@ void MainComponent::onStop()
   refreshAll();
 }
 
+bool MainComponent::requestQuit(std::function<void()> onConfirmed)
+{
+  if (! session.store().isDirty())
+    return true;
+
+  if (quitDialogOpen)
+    return false;
+
+  quitDialogOpen = true;
+  auto options = juce::MessageBoxOptions()
+                   .withIconType(juce::MessageBoxIconType::WarningIcon)
+                   .withTitle(cuedeck::u8s(u8"Alterações por guardar"))
+                   .withMessage(cuedeck::u8s(
+                     u8"Há alterações não guardadas. Sair sem guardar?"))
+                   .withButton(cuedeck::u8s(u8"Sair"), 1)
+                   .withButton(juce::MessageBoxButtonOptions {
+                                 cuedeck::u8s(u8"Cancelar"), 0 }
+                                 .withRole(juce::MessageBoxButtonRole::cancel));
+
+  juce::Component::SafePointer<MainComponent> safe(this);
+  juce::AlertWindow::showAsync(options, [safe, onConfirmed](int result)
+  {
+    if (safe != nullptr)
+      safe->quitDialogOpen = false;
+    if (result == 1 && onConfirmed)
+      onConfirmed();
+  });
+  return false;
+}
+
 void MainComponent::onPanic()
 {
   session.dispatcher().dispatch(cuedeck::control::Command::Panic);

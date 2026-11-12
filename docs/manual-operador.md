@@ -101,6 +101,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 ## Ficheiro
 
+- **Fechar a aplicação**: se o projecto estiver por guardar, aparece um diálogo «Sair» / «Cancelar» (não modal sobre o GO em Espetáculo — só ao pedir saída). Em Espetáculo, preferir Guardar antes.
 - **Guardar**: escreve o projecto actual (atómico + backups). Atalho Ctrl+S (sem Shift — Ctrl+Shift+S é Snapshot).
 - **Guardar como…**: escolhe um `.json` novo; passa a ser o projecto actual (bloqueado em Espetáculo).
 - **Reabrir**: escolhe um `.json` existente (Ctrl+O; bloqueado em Espetáculo). Recentes em Configurações.

@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
+
 #include "app/AppSession.h"
 #include "ui/SideNav.h"
 #include "ui/TopBar.h"
@@ -26,6 +28,9 @@ public:
   void paint(juce::Graphics& g) override;
   void resized() override;
   bool keyPressed(const juce::KeyPress& key) override;
+
+  /** true = pode sair já; false = diálogo assíncrono em curso (callback chama quit). */
+  bool requestQuit(std::function<void()> onConfirmed);
 
 private:
   void timerCallback() override;
@@ -79,6 +84,7 @@ private:
   double timelineClockSec { 0.0 };
   double autosaveAccumSec { 0.0 };
   int lastHighlightedPad { -1 };
+  bool quitDialogOpen { false };
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };
