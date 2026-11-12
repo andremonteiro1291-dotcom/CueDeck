@@ -164,6 +164,9 @@ public:
    */
   juce::String captureBusGainsSnapshot(const juce::String& id, const juce::String& name);
 
+  /** Remove a cue e limpa referências em childCueIds. Devolve false se id em falta. */
+  bool removeCue(const juce::String& cueId);
+
 private:
   Project project;
   bool dirty = false;

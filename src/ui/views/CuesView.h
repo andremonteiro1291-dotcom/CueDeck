@@ -16,11 +16,12 @@ namespace cuedeck::ui
  * Não dispara áudio.
  */
 class CuesView final : public juce::Component,
-                       private juce::ListBoxModel
+                       private juce::ListBoxModel,
+                       private juce::KeyListener
 {
 public:
   CuesView();
-  ~CuesView() override = default;
+  ~CuesView() override;
 
   void paint(juce::Graphics& g) override;
   void resized() override;
@@ -36,8 +37,12 @@ public:
   std::function<void(int)> onCueSelected;
   /** Clique na célula Nº. Não selecciona a linha. */
   std::function<void(int)> onArmStandby;
+  /** Delete/Backspace na lista: apaga a cue seleccionada (AppSession decide o bloqueio). */
+  std::function<void(int)> onDeleteCue;
 
 private:
+  bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
+  bool keyStateChanged(bool, juce::Component*) override { return false; }
   int getNumRows() override;
   void paintListBoxItem(int rowNumber,
                         juce::Graphics& g,

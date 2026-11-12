@@ -191,6 +191,12 @@ void MainComponent::wireCallbacks()
   cueInspector.onGroupChildrenChanged = [this](const juce::String& groupId,
                                                const std::vector<juce::String>& childIds)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se editam grupos."),
+                        juce::dontSendNotification);
+      return;
+    }
     if (! session.store().updateCueChildren(groupId, childIds))
       return;
     session.cues().setCues(session.store().getProject().cues);
@@ -199,6 +205,12 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onGroupModeChanged = [this](const juce::String& cueId, const juce::String& mode)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se editam grupos."),
+                        juce::dontSendNotification);
+      return;
+    }
     juce::String stored("Parallel");
     if (mode.equalsIgnoreCase("Sequential") || mode.equalsIgnoreCase("Sequencial"))
       stored = "Sequential";
@@ -241,9 +253,30 @@ void MainComponent::wireCallbacks()
     session.cues().armStandby(row);
     refreshAll();
   };
+  cuesView.onDeleteCue = [this](int row)
+  {
+    if (row < 0 || row >= (int) session.store().getProject().cues.size())
+      return;
+    const auto cueId = session.store().getProject().cues[(size_t) row].id;
+    juce::String error;
+    if (! session.removeCue(cueId, error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 
   cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se renomeiam cues."),
+                        juce::dontSendNotification);
+      return;
+    }
     if (! session.store().renameCue(cueId, newName))
       return;
     session.cues().setCues(session.store().getProject().cues);

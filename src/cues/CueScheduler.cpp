@@ -93,6 +93,21 @@ const cuedeck::persistence::CueDefinition* CueScheduler::standbyCue() const
   return &cues[(size_t) standby];
 }
 
+bool CueScheduler::armStandbyByNumber(const juce::String& cueNumber)
+{
+  if (cueNumber.isEmpty())
+    return false;
+  for (int i = 0; i < (int) cues.size(); ++i)
+  {
+    if (cues[(size_t) i].number == cueNumber)
+    {
+      standby = i;
+      return true;
+    }
+  }
+  return false;
+}
+
 void CueScheduler::armStandby(int index)
 {
   if (index < 0 || index >= (int) cues.size())

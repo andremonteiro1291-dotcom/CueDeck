@@ -99,6 +99,18 @@ int main()
     return 1;
   }
 
+  {
+    cuedeck::persistence::ProjectStore mut;
+    mut.setProject(b);
+    const auto id = mut.getProject().cues.front().id;
+    const auto before = mut.getProject().cues.size();
+    if (! mut.removeCue(id) || mut.getProject().cues.size() != before - 1)
+    {
+      std::cerr << "removeCue falhou\n";
+      return 1;
+    }
+  }
+
   // Segundo save: deve criar .bak1 com o conteúdo anterior.
   const auto nameBeforeSecondSave = store.getProject().name;
   store.getProjectMutable().name = "Depois do backup";

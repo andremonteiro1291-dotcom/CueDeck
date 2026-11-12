@@ -545,6 +545,26 @@ bool AppSession::restoreProjectFromBackup(juce::String& error)
   return true;
 }
 
+bool AppSession::removeCue(const juce::String& cueId, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se apagam cues.");
+    statusMessage = error;
+    return false;
+  }
+  if (! projectStore.removeCue(cueId))
+  {
+    error = cuedeck::u8s(u8"Cue não encontrada para apagar.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  statusMessage = cuedeck::u8s(u8"Cue apagada.");
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)
@@ -983,27 +1003,11 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     switch (msc->command)
     {
       case cuedeck::control::MscCommand::Go:
-        if (msc->cueNumber.isNotEmpty())
+        if (msc->cueNumber.isNotEmpty() && ! scheduler.armStandbyByNumber(msc->cueNumber))
         {
-          const int previous = scheduler.standbyIndex();
-          bool armed = false;
-          for (int i = 0; i < scheduler.cueCount(); ++i)
-          {
-            scheduler.armStandby(i);
-            const auto* cue = scheduler.standbyCue();
-            if (cue != nullptr && cue->number == msc->cueNumber)
-            {
-              armed = true;
-              break;
-            }
-          }
-          if (! armed)
-          {
-            scheduler.armStandby(previous);
-            statusMessage = cuedeck::u8s(u8"MSC GO: cue «") + msc->cueNumber
-                            + cuedeck::u8s(u8"» não encontrada.");
-            return;
-          }
+          statusMessage = cuedeck::u8s(u8"MSC GO: cue «") + msc->cueNumber
+                          + cuedeck::u8s(u8"» não encontrada.");
+          return;
         }
         commands.dispatch(cuedeck::control::Command::Go);
         break;

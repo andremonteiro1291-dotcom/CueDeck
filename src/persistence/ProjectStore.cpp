@@ -1,6 +1,8 @@
 #include "persistence/ProjectStore.h"
 #include "app/Utf8.h"
 
+#include <algorithm>
+
 namespace cuedeck::persistence
 {
 namespace
@@ -183,6 +185,27 @@ juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const
   project.snapshots.push_back(std::move(snap));
   dirty = true;
   return project.snapshots.back().id;
+}
+
+bool ProjectStore::removeCue(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  const auto before = project.cues.size();
+  project.cues.erase(std::remove_if(project.cues.begin(), project.cues.end(),
+                                    [&](const CueDefinition& c) { return c.id == cueId; }),
+                     project.cues.end());
+  if (project.cues.size() == before)
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    c.childCueIds.erase(std::remove(c.childCueIds.begin(), c.childCueIds.end(), cueId),
+                        c.childCueIds.end());
+  }
+  dirty = true;
+  return true;
 }
 
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)

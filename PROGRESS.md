@@ -4,16 +4,15 @@
 
 ## Checkpoint
 
-**HEAD:** (pós-commit) — Snapshot capture + MSC Q_number.
+**HEAD:** (pós-commit) — removeCue + bloqueios Espetáculo + armStandbyByNumber.
 
-Build Release + **31** CTest OK. Sem certificação de hardware. Coordenador a solo.
+Build Release + **31/31** CTest OK. Sem certificação de hardware. Coordenador a solo.
 
 ### Entregue nesta continuação overnight
 
-- Snapshot recall (só gains de bus) + persistência + cue demo 09
-- Captura de snapshot (Definições → Geral) a partir dos faders vivos
-- MSC Sound GO com `Q_number` → arma `cue.number` e dispara
-- Docs/manual/rastreio alinhados
+- Snapshot recall + captura (gains)
+- MSC GO com Q_number + `armStandbyByNumber`
+- Apagar cue (Delete) bloqueado em Espetáculo; rename/grupos também
 
 ### Ainda por fazer (precisa hardware ou fase maior)
 

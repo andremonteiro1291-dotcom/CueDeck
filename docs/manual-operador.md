@@ -44,6 +44,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - **MSC Sound**: SysEx GO/STOP/RESUME; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara (sintético; sem certificação de hardware).
+- Em **Espetáculo**: Delete na lista de cues é recusado; não se renomeia, não se capturam snapshots, não se alteram dispositivos/media.
 - Cue **MidiSend**: tipo `MidiSend` com `mediaPath` `note/N/ch/vel` ou `cc/N/ch/val` na saída MIDI escolhida.
 
 ## Sincronização

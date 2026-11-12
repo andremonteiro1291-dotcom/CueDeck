@@ -39,6 +39,8 @@ public:
 
   /** Move a standby sem tocar e sem alterar a selecção. Índice inválido é ignorado. */
   void armStandby(int index);
+  /** Arma a primeira cue cujo `number` coincide exactamente. Devolve false se não existir. */
+  bool armStandbyByNumber(const juce::String& cueNumber);
 
   /** GO: dispara a cue em standby. Não altera a selecção.
       Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.

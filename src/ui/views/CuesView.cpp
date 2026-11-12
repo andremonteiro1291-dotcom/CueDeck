@@ -82,7 +82,13 @@ CuesView::CuesView()
   list.setColour(juce::ListBox::outlineColourId, border);
   list.setRowHeight(48);
   list.setOutlineThickness(0);
+  list.addKeyListener(this);
   addAndMakeVisible(list);
+}
+
+CuesView::~CuesView()
+{
+  list.removeKeyListener(this);
 }
 
 void CuesView::paint(juce::Graphics& g)
@@ -411,6 +417,18 @@ void CuesView::selectedRowsChanged(int lastRowSelected)
   selectedIndex = lastRowSelected;
   if (onCueSelected)
     onCueSelected(lastRowSelected);
+}
+
+bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
+{
+  if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
+      && selectedIndex >= 0 && selectedIndex < (int) cues.size()
+      && onDeleteCue)
+  {
+    onDeleteCue(selectedIndex);
+    return true;
+  }
+  return false;
 }
 
 juce::String CuesView::formatDuration(double sec)
