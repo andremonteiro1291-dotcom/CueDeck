@@ -167,6 +167,7 @@ CueInspector::~CueInspector()
   outputCombo.onChange = nullptr;
   transitionCombo.onChange = nullptr;
   addMemberButton.onClick = nullptr;
+  groupModeCombo.onChange = nullptr;
   for (auto* row : memberRows)
     row->removeButton.onClick = nullptr;
 }
@@ -793,6 +794,30 @@ CueInspector::CueInspector()
   sendsLabel.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(sendsLabel);
 
+  groupModeLabel.setText(cuedeck::u8s(u8"Modo do grupo"), juce::dontSendNotification);
+  groupModeLabel.setFont(juce::FontOptions(12.0f));
+  groupModeLabel.setColour(juce::Label::textColourId, textSecondary);
+  addChildComponent(groupModeLabel);
+
+  groupModeCombo.addItem(cuedeck::u8s(u8"Paralelo"), 1);
+  groupModeCombo.addItem(cuedeck::u8s(u8"Sequencial"), 2);
+  groupModeCombo.setSelectedId(1, juce::dontSendNotification);
+  groupModeCombo.setColour(juce::ComboBox::backgroundColourId, surface);
+  groupModeCombo.setColour(juce::ComboBox::textColourId, text);
+  groupModeCombo.setColour(juce::ComboBox::outlineColourId, border);
+  groupModeCombo.setColour(juce::ComboBox::arrowColourId, textSecondary);
+  groupModeCombo.onChange = [this]
+  {
+    if (suppressNotify || ! current.has_value() || ! onGroupModeChanged)
+      return;
+    const auto mode = groupModeCombo.getSelectedId() == 2 ? juce::String("Sequential")
+                                                          : juce::String("Parallel");
+    if (current->groupMode.equalsIgnoreCase(mode))
+      return;
+    onGroupModeChanged(current->id, mode);
+  };
+  addChildComponent(groupModeCombo);
+
   membersLabel.setText(cuedeck::u8s(u8"Membros"), juce::dontSendNotification);
   membersLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
   membersLabel.setColour(juce::Label::textColourId, text);
@@ -947,6 +972,8 @@ void CueInspector::resized()
 
   sendsLabel.setBounds(area.removeFromTop(kSendsH));
 
+  groupModeLabel.setVisible(showGroupMode);
+  groupModeCombo.setVisible(showGroupMode);
   membersLabel.setVisible(showGroup);
   emptyMembersLabel.setVisible(showGroup && memberRows.isEmpty());
   candidateLabel.setVisible(showGroup);
@@ -958,6 +985,12 @@ void CueInspector::resized()
     return;
 
   area.removeFromTop(kGapM);
+  if (showGroupMode)
+  {
+    groupModeLabel.setBounds(area.removeFromTop(kLabelH));
+    groupModeCombo.setBounds(area.removeFromTop(kComboH));
+    area.removeFromTop(kGapM);
+  }
   membersLabel.setBounds(area.removeFromTop(kLabelH));
   area.removeFromTop(4);
   if (memberRows.isEmpty())
@@ -1003,6 +1036,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && current->loop == cue->loop
                        && current->transition == cue->transition
                        && current->childCueIds == cue->childCueIds
+                       && current->groupMode == cue->groupMode
                        && sameSends(current->busSends, cue->busSends);
     const bool nameStable = nameEditor.hasKeyboardFocus(true)
                          || nameEditor.getText() == cue->name;
@@ -1109,6 +1143,8 @@ int CueInspector::groupBlockHeight() const
     return 0;
 
   int height = kGapM + kLabelH + 4;
+  if (showGroupMode)
+    height += kLabelH + kComboH + kGapM;
   if (memberRows.isEmpty())
     height += kLabelH + 4;
   else
@@ -1131,10 +1167,19 @@ void CueInspector::rebuildGroupMembers()
   memberRows.clear();
 
   showGroup = current.has_value() && isChildListType(current->type);
+  showGroupMode = showGroup && current->type.trim().equalsIgnoreCase("Group");
   if (! showGroup)
   {
     addMemberButton.setEnabled(false);
     return;
+  }
+
+  if (showGroupMode)
+  {
+    const auto stored = current->groupMode.trim();
+    const int modeId = stored.equalsIgnoreCase("Sequential") || stored.equalsIgnoreCase("Sequencial")
+                         ? 2 : 1;
+    groupModeCombo.setSelectedId(modeId, juce::dontSendNotification);
   }
 
   const bool playlist = current->type.trim().equalsIgnoreCase("Playlist");

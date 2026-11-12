@@ -216,6 +216,7 @@ juce::var ProjectStore::toVar() const
     for (const auto& childId : c.childCueIds)
       childIds.add(childId);
     o->setProperty("childCueIds", juce::var(childIds));
+    o->setProperty("groupMode", c.groupMode.isNotEmpty() ? c.groupMode : juce::String("Parallel"));
     cues.add(juce::var(o));
   }
   root->setProperty("cues", juce::var(cues));
@@ -310,6 +311,12 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
           if (text.isNotEmpty())
             c.childCueIds.push_back(text);
         }
+      if (item.hasProperty("groupMode"))
+      {
+        const auto mode = item["groupMode"].toString();
+        if (mode.isNotEmpty())
+          c.groupMode = mode;
+      }
       next.cues.push_back(std::move(c));
     }
   }

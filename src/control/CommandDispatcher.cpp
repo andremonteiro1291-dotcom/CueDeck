@@ -176,6 +176,7 @@ void CommandDispatcher::dispatch(Command command)
     {
       followArms.clear();
       playlistChain.reset();
+      groupSequentialChain.reset();
       engine->cancelAllWaits();
       const int fadeMs = lastStopFadeSec > 0.0
                            ? juce::jmax(1, (int) std::lround(lastStopFadeSec * 1000.0))
@@ -186,6 +187,7 @@ void CommandDispatcher::dispatch(Command command)
     case Command::Panic:
       followArms.clear();
       playlistChain.reset();
+      groupSequentialChain.reset();
       scheduler->invalidateGenerations();
       engine->cancelAllWaits();
       engine->panic();
@@ -223,6 +225,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   bool regionLoop = standby->loop;
   juce::String cueType = standby->type;
   std::vector<juce::String> childCueIds = standby->childCueIds;
+  juce::String groupMode = standby->groupMode.isNotEmpty() ? standby->groupMode : juce::String("Parallel");
   double durationSec = standby->durationSec;
 
   // A definição guardada no projecto é a fonte do ficheiro. O scheduler
@@ -244,6 +247,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       playedTransition = canonicalTransition(cue.transition);
       cueType = cue.type;
       childCueIds = cue.childCueIds;
+      if (cue.groupMode.isNotEmpty())
+        groupMode = cue.groupMode;
       durationSec = cue.durationSec;
       hasBusTarget = ! cue.busSends.empty();
       if (hasBusTarget)
@@ -339,7 +344,10 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 
   if (cueType.equalsIgnoreCase("Group"))
   {
-    fireParallelGroup(childCueIds, scheduler->standbyIndex(), cueId, playedTransition);
+    if (groupMode.equalsIgnoreCase("Sequential"))
+      fireSequentialGroup(childCueIds, scheduler->standbyIndex());
+    else
+      fireParallelGroup(childCueIds, scheduler->standbyIndex(), cueId, playedTransition);
     return;
   }
 
@@ -700,6 +708,132 @@ bool CommandDispatcher::continuePlaylist(const juce::String& endedCueId)
   return true;
 }
 
+bool CommandDispatcher::fireSequentialGroup(const std::vector<juce::String>& childCueIds, int indexBefore)
+{
+  groupSequentialChain.reset();
+
+  if (scheduler == nullptr || engine == nullptr)
+    return true;
+
+  if (engine->isPanicked())
+  {
+    lastError = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
+    return true;
+  }
+
+  if (childCueIds.empty())
+  {
+    lastError = cuedeck::u8s(u8"O grupo não tem membros.");
+    return true;
+  }
+
+  const auto generation = scheduler->currentGeneration();
+  const auto prefix = cuedeck::u8s(u8"O grupo não arranca: ");
+  std::vector<ChildLaunch> audioItems;
+
+  for (const auto& childId : childCueIds)
+  {
+    const auto* child = findProjectCue(store, childId);
+    if (child == nullptr)
+    {
+      lastError = cuedeck::u8s(u8"O grupo não arranca: membro em falta.");
+      return true;
+    }
+
+    const bool playsFile = child->type.isEmpty() || child->type.equalsIgnoreCase("Audio");
+    if (! playsFile)
+      continue;
+
+    ChildLaunch launch;
+    if (! prepareAudioChild(*child, launch, lastError, prefix))
+      return true;
+    audioItems.push_back(std::move(launch));
+  }
+
+  if (audioItems.empty())
+  {
+    lastError = cuedeck::u8s(u8"O grupo sequencial não tem áudio.");
+    return true;
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  juce::String error;
+  const auto& first = audioItems.front();
+  const auto& label = first.label.isNotEmpty() ? first.label : first.cueId;
+  if (! engine->playFile(first.path, first.busId, label, first.gainDb, first.cueId, first.region, error))
+  {
+    lastError = error.isNotEmpty() ? error : prefix + label + ".";
+    return true;
+  }
+
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return true;
+
+  GroupSequentialChain chain;
+  chain.currentChildId = first.cueId;
+  chain.generation = generation;
+  for (size_t i = 1; i < audioItems.size(); ++i)
+    chain.pendingChildIds.push_back(audioItems[i].cueId);
+  groupSequentialChain = std::move(chain);
+
+  scheduler->armStandby(indexBefore + 1);
+  lastGeneration = generation;
+  lastError.clear();
+  return true;
+}
+
+bool CommandDispatcher::continueSequentialGroup(const juce::String& endedCueId)
+{
+  if (! groupSequentialChain.has_value() || groupSequentialChain->currentChildId != endedCueId)
+    return false;
+
+  if (engine == nullptr || scheduler == nullptr || engine->isPanicked()
+      || scheduler->currentGeneration() != groupSequentialChain->generation)
+  {
+    groupSequentialChain.reset();
+    return true;
+  }
+
+  if (groupSequentialChain->pendingChildIds.empty())
+  {
+    groupSequentialChain.reset();
+    return true;
+  }
+
+  const auto nextId = groupSequentialChain->pendingChildIds.front();
+  const auto* child = findProjectCue(store, nextId);
+  const auto prefix = cuedeck::u8s(u8"O grupo sequencial parou: ");
+  if (child == nullptr)
+  {
+    groupSequentialChain.reset();
+    lastError = cuedeck::u8s(u8"O grupo sequencial parou: membro em falta.");
+    return true;
+  }
+
+  ChildLaunch launch;
+  if (! prepareAudioChild(*child, launch, lastError, prefix))
+  {
+    groupSequentialChain.reset();
+    return true;
+  }
+
+  juce::String error;
+  const auto& label = launch.label.isNotEmpty() ? launch.label : launch.cueId;
+  if (! engine->playFile(launch.path, launch.busId, label, launch.gainDb, launch.cueId, launch.region, error))
+  {
+    groupSequentialChain.reset();
+    lastError = error.isNotEmpty() ? error : prefix + label + ".";
+    return true;
+  }
+
+  groupSequentialChain->pendingChildIds.erase(groupSequentialChain->pendingChildIds.begin());
+  groupSequentialChain->currentChildId = launch.cueId;
+  lastError.clear();
+  return true;
+}
+
 void CommandDispatcher::rememberFollow(const juce::String& cueId,
                                        const juce::String& transition,
                                        bool loop,
@@ -719,6 +853,8 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
   if (engine->isPanicked())
     return;
   if (continuePlaylist(cueId))
+    return;
+  if (continueSequentialGroup(cueId))
     return;
 
   const auto generation = scheduler->currentGeneration();

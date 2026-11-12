@@ -53,6 +53,9 @@ public:
   /** Grupo: lista completa de ids dos filhos, por esta ordem. */
   std::function<void(const juce::String& groupId, const std::vector<juce::String>& childIds)> onGroupChildrenChanged;
 
+  /** Modo do grupo: "Parallel" (omissão) ou "Sequential". */
+  std::function<void(const juce::String& cueId, const juce::String& mode)> onGroupModeChanged;
+
   /** Duração da acção de uma cue Wait, em segundos. */
   std::function<void(const juce::String& cueId, double durationSec)> onDurationChanged;
 
@@ -170,6 +173,8 @@ private:
   juce::Label outputLabel;
   juce::ComboBox outputCombo;
   juce::Label sendsLabel;
+  juce::Label groupModeLabel;
+  juce::ComboBox groupModeCombo;
   juce::Label membersLabel;
   juce::Label emptyMembersLabel;
   juce::Label candidateLabel;
@@ -180,6 +185,7 @@ private:
   juce::String candidateId;
   juce::String candidateText;
   bool showGroup = false;
+  bool showGroupMode = false;
   bool showWait = false;
 
   std::optional<cuedeck::persistence::CueDefinition> current;

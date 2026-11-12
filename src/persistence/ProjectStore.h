@@ -35,6 +35,8 @@ struct CueDefinition
   std::vector<BusSend> busSends;
   /** Filhos de um Group, na ordem do grupo. Ausente no JSON = vazio. */
   std::vector<juce::String> childCueIds;
+  /** Parallel dispara os filhos juntos. Sequential dispara o primeiro e encadeia o resto. Ausente no JSON = Parallel. */
+  juce::String groupMode { "Parallel" };
 };
 
 struct BusDefinition

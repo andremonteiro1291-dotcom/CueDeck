@@ -197,6 +197,23 @@ void MainComponent::wireCallbacks()
     session.cues().selectById(groupId);
     refreshAll();
   };
+  cueInspector.onGroupModeChanged = [this](const juce::String& cueId, const juce::String& mode)
+  {
+    const auto stored = mode.equalsIgnoreCase("Sequential") || mode.equalsIgnoreCase("Sequencial")
+                          ? juce::String("Sequential")
+                          : juce::String("Parallel");
+    for (auto& cue : session.store().getProjectMutable().cues)
+    {
+      if (cue.id != cueId)
+        continue;
+      cue.groupMode = stored;
+      session.store().markDirty();
+      session.cues().setCues(session.store().getProject().cues);
+      session.cues().selectById(cueId);
+      refreshAll();
+      return;
+    }
+  };
   cueInspector.onDurationChanged = [this](const juce::String& cueId, double durationSec)
   {
     if (! session.store().updateCueDuration(cueId, durationSec))

@@ -50,6 +50,9 @@ private:
   /** Playlist: primeiro filho agora; os seguintes quando o anterior acaba sozinho. */
   bool firePlaylist(const std::vector<juce::String>& childCueIds, int indexBefore);
   bool continuePlaylist(const juce::String& endedCueId);
+  /** Grupo Sequential: só o primeiro filho de áudio no GO; os seguintes quando o anterior acaba. */
+  bool fireSequentialGroup(const std::vector<juce::String>& childCueIds, int indexBefore);
+  bool continueSequentialGroup(const juce::String& endedCueId);
   void onVoiceEndedNaturally(const juce::String& cueId);
   void rememberFollow(const juce::String& cueId, const juce::String& transition, bool loop, std::uint64_t generation);
 
@@ -68,6 +71,13 @@ private:
     std::uint64_t generation = 0;
   };
 
+  struct GroupSequentialChain
+  {
+    juce::String currentChildId;
+    std::vector<juce::String> pendingChildIds;
+    std::uint64_t generation = 0;
+  };
+
   cuedeck::cues::CueScheduler* scheduler = nullptr;
   cuedeck::audio::AudioEngine* engine = nullptr;
   cuedeck::persistence::ProjectStore* store = nullptr;
@@ -76,5 +86,6 @@ private:
   juce::String lastError;
   std::vector<FollowArm> followArms;
   std::optional<PlaylistChain> playlistChain;
+  std::optional<GroupSequentialChain> groupSequentialChain;
 };
 }
