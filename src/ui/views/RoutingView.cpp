@@ -36,6 +36,7 @@ RoutingView::RoutingView()
   lockedNote.setColour(juce::Label::textColourId, accent);
   lockedNote.setJustificationType(juce::Justification::centredLeft);
   lockedNote.setMinimumHorizontalScale(0.7f);
+  lockedNote.setTooltip(cuedeck::u8s(u8"Em Espetáculo o routing não muda — volte a Preparação para dispositivos."));
   lockedNote.setVisible(false);
   addChildComponent(lockedNote);
 }

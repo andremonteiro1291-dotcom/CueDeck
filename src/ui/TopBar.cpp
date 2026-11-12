@@ -21,6 +21,7 @@ TopBar::TopBar()
   using namespace tokens;
 
   brandLabel.setText("CueDeck", juce::dontSendNotification);
+  brandLabel.setTooltip(cuedeck::u8s(u8"CueDeck — software de ensaio; sem certificação de hardware neste marco"));
   brandLabel.setFont(segoe(18.0f, juce::Font::bold));
   brandLabel.setColour(juce::Label::textColourId, text);
   brandLabel.setJustificationType(juce::Justification::centredLeft);
