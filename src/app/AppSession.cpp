@@ -54,6 +54,7 @@ void AppSession::initialise()
 void AppSession::shutdown()
 {
   midiDispatchEnabled.store(false, std::memory_order_release);
+  sleepGuard.setShowActive(false);
   closeMidiInput();
   closeMidiOutput();
   audioEngine.shutdown();
@@ -365,6 +366,8 @@ void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMes
 void AppSession::setMode(SessionMode next) noexcept
 {
   sessionMode = next;
+  // Só Espetáculo impede suspensão; Preparação/Ensaio libertam o SO.
+  sleepGuard.setShowActive(next == SessionMode::Espetaculo);
 }
 
 void AppSession::tick(double deltaSec)
@@ -806,6 +809,23 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     lastExternalTcHostSec = hostSec;
     externalTcLocked = true;
     clockLossStatus.clear();
+    return;
+  }
+
+  if (auto msc = mscDecoder.handleMessage(message))
+  {
+    switch (*msc)
+    {
+      case cuedeck::control::MscCommand::Go:
+        commands.dispatch(cuedeck::control::Command::Go);
+        break;
+      case cuedeck::control::MscCommand::Stop:
+        commands.dispatch(cuedeck::control::Command::StopAll);
+        break;
+      case cuedeck::control::MscCommand::Resume:
+        audioEngine.resumeAll();
+        break;
+    }
     return;
   }
 

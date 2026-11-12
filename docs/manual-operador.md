@@ -16,6 +16,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## Modo Espetáculo
 
 - Em **Espetáculo** não se substituem ficheiros de media nem se alteram dispositivos de áudio/MIDI ou o buffer.
+- Em **Espetáculo** o Windows evita suspensão/ecrã off (`SetThreadExecutionState`); ao sair do modo liberta-se.
 - Faders e transporte (GO / Stop / Pause / Panic) continuam disponíveis.
 
 ## Transporte
@@ -31,6 +32,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Clock IN** mostra BPM estimado; **não comanda o áudio**.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
+- **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético. Não cobre Lighting nem cues numeradas.
 
 ## Sincronização
 

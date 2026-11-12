@@ -4,32 +4,27 @@
 
 ## Checkpoint
 
-**HEAD:** $h — autosave + clock loss.
+**HEAD:** a actualizar no push (base: `a966810`).
 
-Build Release + **23/23** CTest OK. Sem certificação de hardware.
+Build Release + **24/24** CTest OK. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
 | Fatia | Notas |
 | --- | --- |
-| MIDI Clock OUT persistido | enabled/BPM no JSON |
-| Guardar atómico + `.bak1`–`.bak3` | Reabrir tenta backup |
+| Guardar atómico + backups | `.bak1`–`.bak3`; Reabrir recupera |
 | Espetáculo bloqueia devices | áudio/MIDI/buffer |
-| WiX `.wxs` + script | exit 2 sem WiX; MSI só com toolset |
-| Perfil de carga `-RunPoolTest` | anexa `voice_pool_limit` |
+| WiX `.wxs` + script honesto | exit 2 sem WiX |
 | Autosave ~30 s | só se dirty |
-| Política perda do relógio | ContinueInternal (omissão) / StopAll; timeout 1 s |
+| Política perda do relógio | ContinueInternal / StopAll |
+| Sem suspensão em Espetáculo | `SetThreadExecutionState` |
+| MSC Sound mínimo | GO / STOP / RESUME SysEx |
 
 ### Ainda por fazer
 
-- ASRC medido com duas placas
-- VST fora de processo
-- LTC/MTC físico
-- Cursor Stems real
-- 128 vozes + ensaio 4 h no PC de referência
-- MSI em VM limpa + assinatura
-
-Coordenador a solo (limite de uso nos chats fixos).
+- ASRC medido com duas placas; VST OOP; LTC/MTC físico; Stems cursor
+- 128 vozes + 4 h no PC de referência; MSI em VM + assinatura
+- MSC com cues numeradas / Lighting
 
 ## Build
 
@@ -37,10 +32,8 @@ Coordenador a solo (limite de uso nos chats fixos).
 cmake --build --preset windows-msvc-release --config Release
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
-.\scripts\Build-CueDeckMsi.ps1
-.\scripts\Run-VoiceLoadProfile.ps1 -RunPoolTest
 ```
 
 ## Próxima tarefa exacta
 
-Impedir suspensão do Windows em modo Espetáculo; ou MSC mínimo; ou lista de projectos recentes.
+Lista de projectos recentes; ou export de diagnóstico; ou recusar apagar cues em Espetáculo quando existir UI de apagar.

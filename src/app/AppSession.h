@@ -8,6 +8,7 @@
 #include "control/MidiClockTransmitter.h"
 #include "control/MidiCommandRouter.h"
 #include "control/MidiLoopGuard.h"
+#include "control/MscCommandDecoder.h"
 #include "control/MtcQuarterFrameDecoder.h"
 #include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
@@ -16,6 +17,7 @@
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "persistence/ProjectStore.h"
+#include "platform/WindowsSleepGuard.h"
 #include "plugins/PluginHostController.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -58,6 +60,7 @@ public:
   juce::String midiClockStatus() const;
   cuedeck::control::MidiClockTransmitter& midiClockOut() noexcept { return midiClockTx; }
   juce::String mtcStatus() const { return mtcDecoder.statusText(); }
+  juce::String mscStatus() const { return mscDecoder.statusText(); }
   juce::String midiOutputFeedbackStatus() const { return midiOutputStatus; }
 
   AppView currentView() const noexcept { return view; }
@@ -158,7 +161,9 @@ private:
   cuedeck::control::MidiClockReceiver midiClockIn;
   cuedeck::control::MidiClockTransmitter midiClockTx;
   cuedeck::control::MtcQuarterFrameDecoder mtcDecoder;
+  cuedeck::control::MscCommandDecoder mscDecoder;
   cuedeck::control::MidiLoopGuard midiLoopGuard;
+  cuedeck::platform::WindowsSleepGuard sleepGuard;
   std::unique_ptr<juce::MidiInput> midiInput;
   std::unique_ptr<juce::MidiOutput> midiOutput;
   juce::String midiStatus;

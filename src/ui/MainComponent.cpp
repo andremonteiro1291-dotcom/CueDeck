@@ -725,7 +725,8 @@ void MainComponent::refreshAll()
   settingsView.setMidiClockStatus(session.midiClockStatus());
   settingsView.setMidiClockOutEnabled(session.midiClockOut().isEnabled(),
                                       session.midiClockOut().isRunning());
-  settingsView.setMtcStatus(session.mtcStatus() + " · " + session.midiOutputFeedbackStatus());
+  settingsView.setMtcStatus(session.mtcStatus() + " · " + session.mscStatus()
+                            + " · " + session.midiOutputFeedbackStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {
     const auto preflight = session.runPreflight();

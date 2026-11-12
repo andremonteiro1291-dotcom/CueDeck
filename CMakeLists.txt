@@ -108,8 +108,13 @@ target_sources(CueDeck PRIVATE
   src/control/MidiClockTransmitter.h
   src/control/MtcQuarterFrameDecoder.cpp
   src/control/MtcQuarterFrameDecoder.h
+  src/control/MscCommandDecoder.cpp
+  src/control/MscCommandDecoder.h
   src/control/MidiLoopGuard.cpp
   src/control/MidiLoopGuard.h
+  src/platform/WindowsSleepGuard.cpp
+  src/platform/WindowsSleepGuard.h
+  src/control/PrimaryClockLossPolicy.h
   src/media/MediaLibrary.cpp
   src/media/MediaLibrary.h
   src/media/MediaImporter.cpp
@@ -420,6 +425,22 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_core
   )
   add_test(NAME primary_clock_loss COMMAND cuedeck_clock_loss_test)
+
+  juce_add_console_app(cuedeck_msc_test PRODUCT_NAME "cuedeck_msc_test")
+  target_sources(cuedeck_msc_test PRIVATE
+    tests/unit/msc_decoder_test.cpp
+    src/control/MscCommandDecoder.cpp
+  )
+  target_include_directories(cuedeck_msc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_msc_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_msc_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_core
+  )
+  add_test(NAME msc_decoder COMMAND cuedeck_msc_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE
