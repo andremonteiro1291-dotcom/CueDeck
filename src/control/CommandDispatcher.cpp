@@ -40,6 +40,33 @@ bool cueRunsWithoutMedia(const juce::String& type)
       || type.equalsIgnoreCase("Note")
       || type.equalsIgnoreCase("Marker/Note");
 }
+
+enum class TransportCue
+{
+  None,
+  Stop,
+  Pause,
+  Resume,
+  Fade
+};
+
+TransportCue transportCue(const juce::String& type)
+{
+  if (type.equalsIgnoreCase("Stop"))
+    return TransportCue::Stop;
+  if (type.equalsIgnoreCase("Pause"))
+    return TransportCue::Pause;
+  if (type.equalsIgnoreCase("Resume"))
+    return TransportCue::Resume;
+  if (type.equalsIgnoreCase("Fade"))
+    return TransportCue::Fade;
+  return TransportCue::None;
+}
+
+bool cueDoesNotPlayFile(const juce::String& type)
+{
+  return cueRunsWithoutMedia(type) || transportCue(type) != TransportCue::None;
+}
 }
 
 namespace cuedeck::control
@@ -126,6 +153,7 @@ void CommandDispatcher::fireStandbyCue()
 
   juce::String mediaPath = schedulerPath;
   juce::String busId = standby->busSends.empty() ? "bus.pa" : standby->busSends.front().busId;
+  bool hasBusTarget = ! standby->busSends.empty();
   double gainDb = standby->gainDb;
   double fadeSec = standby->fadeSec;
   double startSec = standby->startSec;
@@ -153,31 +181,52 @@ void CommandDispatcher::fireStandbyCue()
       regionLoop = cue.loop;
       playedTransition = canonicalTransition(cue.transition);
       cueType = cue.type;
-      if (! cue.busSends.empty())
+      hasBusTarget = ! cue.busSends.empty();
+      if (hasBusTarget)
         busId = cue.busSends.front().busId;
       break;
     }
   }
 
-  // Marker, Note e Wait não tocam. A standby avança já; o tempo do Wait fica para depois.
-  if (cueRunsWithoutMedia(cueType))
+  // Marker, Note, Wait, Fade, Stop, Pause e Resume não abrem ficheiro.
+  if (cueDoesNotPlayFile(cueType))
   {
     const int indexBefore = scheduler->standbyIndex();
     auto req = scheduler->go();
-    if (! req.has_value())
-    {
-      if (indexBefore + 1 < scheduler->cueCount())
-        scheduler->armStandby(indexBefore + 1);
-    }
-    else if (req->generation != scheduler->currentGeneration())
+    if (req.has_value() && req->generation != scheduler->currentGeneration())
     {
       scheduler->armStandby(indexBefore);
       return;
     }
-    else
+    if (scheduler->standbyIndex() == indexBefore && indexBefore + 1 < scheduler->cueCount())
+      scheduler->armStandby(indexBefore + 1);
+
+    const auto action = transportCue(cueType);
+    if (action == TransportCue::Stop)
     {
-      lastGeneration = req->generation;
+      followArms.clear();
+      const double fade = fadeOutSec > 0.0 ? fadeOutSec : fadeSec;
+      const int fadeMs = fade > 0.0 ? juce::jmax(1, (int) std::lround(fade * 1000.0)) : 1;
+      if (fade > 0.0)
+        lastStopFadeSec = fade;
+      engine->stopAllWithFade(fadeMs);
     }
+    else if (action == TransportCue::Pause)
+    {
+      engine->pauseAll();
+    }
+    else if (action == TransportCue::Resume)
+    {
+      engine->resumeAll();
+    }
+    else if (action == TransportCue::Fade && hasBusTarget && busId.isNotEmpty())
+    {
+      // Ganho ao vivo do bus. A definição gravada da cue não muda.
+      engine->setBusGainDb(busId, gainDb);
+    }
+
+    if (req.has_value())
+      lastGeneration = req->generation;
     lastError.clear();
     return;
   }
@@ -315,7 +364,7 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
   if (isDeferredCueType(next.type) || isDeferredCueType(ended.type))
     return;
 
-  const bool nextWithoutMedia = cueRunsWithoutMedia(next.type);
+  const bool nextWithoutMedia = cueDoesNotPlayFile(next.type);
   if (! nextWithoutMedia)
   {
     juce::String mediaPath = next.mediaPath;
