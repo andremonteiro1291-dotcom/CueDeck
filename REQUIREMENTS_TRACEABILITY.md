@@ -45,6 +45,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Fade Stop All configurável | `Project.stopAllFadeSec` | `project_roundtrip` + Definições | feito |
 | Reabertura após falha parada | `SessionLock` | aviso status; sem autoplay | feito |
 | Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
+| MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
 
 ## Próxima fatia exacta
 
