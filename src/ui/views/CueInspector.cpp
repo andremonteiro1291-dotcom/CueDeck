@@ -923,6 +923,7 @@ CueInspector::CueInspector()
   gainSlider.setRange(-60.0, 12.0, 0.1);
   styleSlider(gainSlider);
   bindDrag(gainSlider);
+  gainSlider.setTooltip(cuedeck::u8s(u8"Ganho da cue (dB) — aplicado no disparo"));
   gainSlider.onValueChange = [this]
   {
     gainValueLabel.setText(juce::String(gainSlider.getValue(), 1) + " dB",
@@ -935,6 +936,7 @@ CueInspector::CueInspector()
   styleSlider(fadeInSlider);
   bindDrag(fadeInSlider);
   fadeInSlider.setDoubleClickReturnValue(true, 0.0);
+  fadeInSlider.setTooltip(cuedeck::u8s(u8"Fade-in (s) — duplo clique = 0"));
   fadeInSlider.onValueChange = [this]
   {
     fadeInValueLabel.setText(juce::String(fadeInSlider.getValue(), 1) + " s",
@@ -947,6 +949,7 @@ CueInspector::CueInspector()
   styleSlider(fadeSlider);
   bindDrag(fadeSlider);
   fadeSlider.setDoubleClickReturnValue(true, 0.0);
+  fadeSlider.setTooltip(cuedeck::u8s(u8"Fade-out (s) — duplo clique = 0"));
   fadeSlider.onValueChange = [this]
   {
     fadeValueLabel.setText(juce::String(fadeSlider.getValue(), 1) + " s",
@@ -964,12 +967,14 @@ CueInspector::CueInspector()
   loopToggle.setColour(juce::ToggleButton::textColourId, text);
   loopToggle.setColour(juce::ToggleButton::tickColourId, accent);
   loopToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
+  loopToggle.setTooltip(cuedeck::u8s(u8"Repetir a região Start–End até Stop/PANIC"));
   loopToggle.onClick = [this] { emitRegion(); };
   addAndMakeVisible(loopToggle);
 
   styleCombo(outputCombo);
   styleCombo(transitionCombo);
   setOutputOptions({});
+  outputCombo.setTooltip(cuedeck::u8s(u8"Bus de saída principal desta cue"));
   outputCombo.onChange = [this]
   {
     if (suppressNotify || ! current.has_value() || ! onOutputChanged)
@@ -989,6 +994,8 @@ CueInspector::CueInspector()
   transitionCombo.addItem("Auto-continua", 2);
   transitionCombo.addItem("Auto-segue", 3);
   transitionCombo.setSelectedId(1, juce::dontSendNotification);
+  transitionCombo.setTooltip(cuedeck::u8s(
+      u8"Manual = espera GO; Auto-continua = GO seguinte; Auto-segue = sem GO após o fim"));
   transitionCombo.onChange = [this]
   {
     if (suppressNotify)
@@ -1012,6 +1019,8 @@ CueInspector::CueInspector()
   groupModeCombo.addItem(cuedeck::u8s(u8"Sequencial"), 2);
   groupModeCombo.addItem(cuedeck::u8s(u8"Stems"), 3);
   groupModeCombo.setSelectedId(1, juce::dontSendNotification);
+  groupModeCombo.setTooltip(cuedeck::u8s(
+      u8"Paralelo = todos juntos; Sequencial = um a um; Stems = canais separados (aviso se incompleto)"));
   groupModeCombo.setColour(juce::ComboBox::backgroundColourId, surface);
   groupModeCombo.setColour(juce::ComboBox::textColourId, text);
   groupModeCombo.setColour(juce::ComboBox::outlineColourId, border);
@@ -1059,6 +1068,8 @@ CueInspector::CueInspector()
   addChildComponent(candidateLabel);
 
   addMemberButton.setButtonText(cuedeck::u8s(u8"Adicionar cue seleccionada ao grupo"));
+  addMemberButton.setTooltip(cuedeck::u8s(
+      u8"Adiciona a cue seleccionada na lista como membro deste grupo (bloqueado em Espetáculo)"));
   addMemberButton.setWantsKeyboardFocus(false);
   addMemberButton.setMouseClickGrabsKeyboardFocus(false);
   addMemberButton.setColour(juce::TextButton::buttonColourId, accent);
