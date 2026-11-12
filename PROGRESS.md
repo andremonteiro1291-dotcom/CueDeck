@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (em push) — TopBar cues/vozes · MMC LOCATE recusado · preflight relógios independentes.
+**HEAD:** `5d10105` — TopBar cues/vozes · MMC LOCATE recusado · preflight relógios independentes.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
