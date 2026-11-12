@@ -176,6 +176,14 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"A saída secundária está aberta e o click não pede um dispositivo diferente do PA."));
   }
 
+  if (secondaryOpen)
+  {
+    // Aviso permanente: duas placas sem word clock comum não estão alinhadas à amostra.
+    addItem(items, PreflightSeverity::Warn, "secondary.clocks-independent",
+            cuedeck::u8s(u8"Relógios independentes; fase entre PA e secundária não garantida. "
+                         u8"LTC/MTC não sincronizam osciladores."));
+  }
+
   if (secondaryOpen
       && (engine.secondaryOverflowFrames() > 0 || engine.secondaryUnderflowBlocks() > 0))
   {
@@ -184,7 +192,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + juce::String((juce::int64) engine.secondaryOverflowFrames())
               + cuedeck::u8s(u8" e underflowblocos=")
               + juce::String((juce::int64) engine.secondaryUnderflowBlocks())
-              + cuedeck::u8s(u8". Relógios independentes; ASRC linear ainda limitado."));
+              + cuedeck::u8s(u8". ASRC linear ainda limitado."));
   }
 
   const auto recordings = recordingsDirectory();

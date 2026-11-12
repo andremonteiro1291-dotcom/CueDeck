@@ -33,6 +33,19 @@ int main()
     return 1;
   }
 
+  auto locate = dec.handleMessage(makeMmc(0x7F, 0x44));
+  if (! locate || locate->command != cuedeck::control::MmcCommand::LocateRefused)
+  {
+    std::cerr << "MMC LOCATE deve ser reconhecido e recusado\n";
+    return 1;
+  }
+  if (! dec.statusText().containsIgnoreCase("recusado")
+      && ! dec.statusText().containsIgnoreCase("não implementado"))
+  {
+    std::cerr << "MMC LOCATE sem mensagem honesta\n";
+    return 1;
+  }
+
   // MSC Sound não é MMC.
   uint8_t msc[] = { 0x7F, 0x7F, 0x02, 0x10, 0x01 };
   if (dec.handleMessage(juce::MidiMessage::createSysExMessage(msc, 5)))

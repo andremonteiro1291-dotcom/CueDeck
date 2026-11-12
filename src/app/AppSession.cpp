@@ -1556,6 +1556,7 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     {
       case cuedeck::control::MmcCommand::Stop:
         commands.dispatch(cuedeck::control::Command::StopAll);
+        statusMessage = mmcDecoder.statusText();
         break;
       case cuedeck::control::MmcCommand::Play:
         // Honesto: não dispara GO de cue; só retoma vozes em pausa.
@@ -1564,6 +1565,11 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
         break;
       case cuedeck::control::MmcCommand::Pause:
         commands.dispatch(cuedeck::control::Command::PauseAll);
+        statusMessage = mmcDecoder.statusText();
+        break;
+      case cuedeck::control::MmcCommand::LocateRefused:
+        // Sem locate/shuttle: só estado honesto, sem transporte.
+        statusMessage = mmcDecoder.statusText();
         break;
     }
     return;

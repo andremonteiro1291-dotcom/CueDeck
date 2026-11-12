@@ -34,6 +34,10 @@ std::optional<MmcDecoded> MmcCommandDecoder::handleMessage(const juce::MidiMessa
       decoded.command = MmcCommand::Pause;
       lastStatus = cuedeck::u8s(u8"MMC PAUSE recebido (sintético).");
       return decoded;
+    case 0x44: // Locate (e variantes com payload)
+      decoded.command = MmcCommand::LocateRefused;
+      lastStatus = cuedeck::u8s(u8"MMC LOCATE reconhecido e recusado (não implementado).");
+      return decoded;
     default:
       lastStatus = cuedeck::u8s(u8"MMC: comando não mapeado 0x")
                    + juce::String::toHexString((int) cmd);

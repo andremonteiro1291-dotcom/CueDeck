@@ -19,4 +19,5 @@ Consulta mínima para MMC Stop/Play/Pause. Base: MMA MIDI Machine Control. Não 
 ### Rejeitar
 
 - PLAY como GO de cue (perigo em show).
-- Locate, shuttle, record, deferred commands.
+- Locate (`44`): reconhecido e **recusado** com estado honesto; sem transporte nem GO.
+- Shuttle, record, deferred commands.
