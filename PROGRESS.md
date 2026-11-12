@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `69c1882`+ — atalhos preparação + Snapshot/Fade/MSC/LTC OUT fixture.
+**HEAD:** `a1c66f2` — sync gains ao sair de Espetáculo + atalhos + Snapshot/Fade/MSC.
 
 Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · atalhos Delete/Ctrl+D/N/W/M/T/R · Alt+↑↓ · demo 09–12 · preflight snapshot · `Check-WindowsToolchain.ps1`
+Snapshot recall/captura · MSC Q_number · Fade ramp · LTC OUT fixture · Espetáculo/Ensaio · atalhos lista · sync gains ao sair de Espetáculo · `Check-WindowsToolchain.ps1` · demo 09–12
 
 ### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente no PATH) · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente) · MSC Q_list · OSC real · plugins em snapshot
 
 ## Build
 

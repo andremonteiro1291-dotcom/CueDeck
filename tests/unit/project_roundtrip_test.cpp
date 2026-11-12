@@ -110,6 +110,23 @@ int main()
       std::cerr << "duplicateCue falhou\n";
       return 1;
     }
+    if (! mut.moveCue(dupId, -1))
+    {
+      std::cerr << "moveCue falhou\n";
+      return 1;
+    }
+    mut.renumberCuesSequential();
+    if (mut.getProject().cues.front().number != "01")
+    {
+      std::cerr << "renumberCuesSequential falhou\n";
+      return 1;
+    }
+    if (! mut.cycleCueTransition(mut.getProject().cues.front().id)
+        || mut.getProject().cues.front().transition != "AutoContinue")
+    {
+      std::cerr << "cycleCueTransition falhou\n";
+      return 1;
+    }
     if (! mut.removeCue(id) || mut.getProject().cues.size() != before)
     {
       std::cerr << "removeCue falhou\n";
