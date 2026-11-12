@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `e60aaf7` — Ctrl+Shift+D diagnóstico · Ctrl+1…6 · restaurar .bak · Ctrl+E · MMC/MSC · filtro · preflight.
+**HEAD:** `2b3c428` — Mixer Espetáculo · Ctrl+1…6/E/Shift+D · restaurar .bak · filtro · MMC/MSC · preflight · diagnóstico.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. MSI: WiX ausente → exit 2 (verificado). Sem certificação de hardware.
+Build Release + **32/32** CTest. Pacote portátil regenerado. MSI: WiX ausente → exit 2. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro/Enter/Esc/Ctrl+J · restaurar .bak · copiar caminho · MMC/MSC recusas · preflight alargado · Espetáculo status · diagnóstico com snapshots · Check-WindowsToolchain · transporte Nº·tipo—nome
+Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro/Enter/Esc/Ctrl+J · restaurar .bak · copiar caminho · MMC/MSC recusas · preflight alargado · Mixer aviso Espetáculo · diagnóstico · Check-WindowsToolchain · transporte Nº·tipo—nome
 
 ### Ainda por fazer (hardware / fase maior)
 
