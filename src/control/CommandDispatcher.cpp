@@ -344,6 +344,11 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 
   if (cueType.equalsIgnoreCase("Group"))
   {
+    if (groupMode.equalsIgnoreCase("Stems"))
+    {
+      lastError = cuedeck::u8s(u8"Stems ainda não têm cursor único no motor. O GO não toca.");
+      return;
+    }
     if (groupMode.equalsIgnoreCase("Sequential"))
       fireSequentialGroup(childCueIds, scheduler->standbyIndex());
     else
