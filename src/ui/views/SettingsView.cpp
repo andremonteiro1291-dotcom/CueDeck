@@ -50,7 +50,7 @@ void SettingsView::setShowLockedHint(bool locked)
   lockCtrl(midiLearnCommandBox);
   lockCtrl(midiLearnStartButton);
   lockCtrl(midiClockOutToggle);
-  lockCtrl(clockLossPolicyBox);
+  clockLossPolicyBox.setEnabled(false);
   lockCtrl(applyButton);
 }
 
@@ -367,6 +367,8 @@ SettingsView::SettingsView()
   midiClockOutToggle.setClickingTogglesState(true);
   midiClockOutToggle.setToggleState(false, juce::dontSendNotification);
   midiClockOutToggle.setColour(juce::ToggleButton::textColourId, textSecondary);
+  midiClockOutToggle.setTooltip(cuedeck::u8s(
+      u8"Activa MIDI Clock OUT sintético — não sincroniza o áudio (bloqueado em Espetáculo)"));
   midiClockOutToggle.onClick = [this]
   {
     if (onMidiClockOutToggle)
@@ -529,7 +531,7 @@ SettingsView::SettingsView()
   frameRateBox.setEnabled(false);
   addAndMakeVisible(frameRateBox);
 
-  syncCosmeticNote.setText(cuedeck::u8s(u8"Fonte/fps: só leitura neste marco (sem LTC/MTC físico nem bus TC)."),
+  syncCosmeticNote.setText(cuedeck::u8s(u8"LTC / MTC desativados a pedido do operador."),
                            juce::dontSendNotification);
   syncCosmeticNote.setFont(segoe(11.0f));
   syncCosmeticNote.setColour(juce::Label::textColourId, warning);
@@ -969,19 +971,11 @@ void SettingsView::setMasterRecordingStatus(const juce::String& status, bool rec
 
 void SettingsView::setSyncLocked(bool locked)
 {
-  using namespace tokens;
-  syncLocked = locked;
-  lockStatusLabel.setText(locked
-                            ? cuedeck::u8s(u8"LOCK (frame LTC fixture — sem HW)")
-                            : cuedeck::u8s(u8"sem lock HW (TC interno)"),
-                          juce::dontSendNotification);
-  lockStatusLabel.setTooltip(locked
-                               ? cuedeck::u8s(u8"LOCK = frame LTC aplicado (fixture/software). Não certifica LTC/MTC físico.")
-                               : cuedeck::u8s(u8"TC interno; o tick não inventa LOCK. Sem certificação de hardware."));
-  lockStatusLabel.setColour(juce::Label::textColourId, locked ? playing : warning);
-  lockStatusLabel.setColour(juce::Label::backgroundColourId,
-                            locked ? playing.withAlpha(0.18f) : warning.withAlpha(0.18f));
-  repaint();
+  juce::ignoreUnused(locked);
+  syncLocked = false;
+  lockStatusLabel.setText("LTC / MTC desativados", juce::dontSendNotification);
+  lockStatusLabel.setColour(juce::Label::textColourId, tokens::textSecondary);
+  clockLossPolicyBox.setEnabled(false);
 }
 
 void SettingsView::setPrimaryClockLossPolicy(const juce::String& policyId)
