@@ -266,9 +266,20 @@ void CueLibraryPanel::updateEmptyState()
                        juce::dontSendNotification);
 }
 
+void CueLibraryPanel::setShowLockedHint(bool locked)
+{
+  showLocked = locked;
+  titleLabel.setText(locked
+                       ? cuedeck::u8s(u8"Biblioteca (Espetáculo — só leitura)")
+                       : "Biblioteca",
+                     juce::dontSendNotification);
+  assignButton.setTooltip(locked ? cuedeck::u8s(u8"Bloqueado em Espetáculo") : juce::String());
+  updateAssignEnabled();
+}
+
 void CueLibraryPanel::updateAssignEnabled()
 {
-  assignButton.setEnabled(selectedPath.isNotEmpty());
+  assignButton.setEnabled(! showLocked && selectedPath.isNotEmpty());
 }
 
 bool CueLibraryPanel::matchesFileName(const cuedeck::media::MediaEntry& entry, const juce::String& query)

@@ -26,6 +26,8 @@ public:
 
   /** Substitui a biblioteca visível e reaplica o filtro. Não dispara áudio. */
   void setEntries(const std::vector<cuedeck::media::MediaEntry>& entries);
+  /** Em Espetáculo: atribuição de media bloqueada. */
+  void setShowLockedHint(bool locked);
 
   /** Botão «Atribuir à cue»: recebe o relativePath da linha seleccionada. */
   std::function<void(const juce::String& path)> onAssign;
@@ -56,6 +58,7 @@ private:
   std::vector<cuedeck::media::MediaEntry> visible;
   juce::String selectedPath;
   bool suppressSelection = false;
+  bool showLocked = false;
 
   // Declarada por último: o modelo (esta classe) tem de sobreviver à ListBox.
   juce::ListBox list { "CueLibrary", this };

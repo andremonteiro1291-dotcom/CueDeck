@@ -1313,6 +1313,7 @@ void MainComponent::refreshAll()
       groupCandidateId.clear();
   }
   cueInspector.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
+  cueLibrary.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   cueInspector.setCatalogue(project.cues);
   cueInspector.setCandidateMember(groupCandidateId, candidateLabel);
 
