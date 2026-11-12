@@ -2,6 +2,7 @@
 
 #include "app/AppView.h"
 #include "app/PreflightService.h"
+#include "app/SessionLock.h"
 #include "audio/AudioEngine.h"
 #include "control/CommandDispatcher.h"
 #include "control/MidiClockReceiver.h"
@@ -74,6 +75,10 @@ public:
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
   juce::String lastStatus() const { return statusMessage; }
+  bool previousSessionCrashed() const noexcept
+  {
+    return sessionLock != nullptr && sessionLock->previousSessionCrashed();
+  }
   juce::String midiInputStatus() const { return midiStatus; }
   juce::String currentMidiInputDeviceId() const { return openMidiDeviceId; }
   juce::StringArray availableMidiInputNames() const;
@@ -157,6 +162,7 @@ private:
   void applyLoadedProjectState();
   void evaluateExternalClockLock(double hostSec);
 
+  std::unique_ptr<SessionLock> sessionLock;
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::persistence::RecentProjectsStore recentStore;
   cuedeck::audio::AudioEngine audioEngine;

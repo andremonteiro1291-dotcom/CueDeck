@@ -1,4 +1,4 @@
-# Manual do operador — CueDeck (rascunho overnight)
+﻿# Manual do operador — CueDeck (rascunho overnight)
 
 Versão alinhada ao build overnight. Este texto não certifica hardware.
 
@@ -7,6 +7,10 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 1. Compile Release ou use o pacote portátil (`scripts/Package-CueDeckPortable.ps1`).
 2. Abra `CueDeck.exe`. O projecto demo carrega sem autoplay.
 3. Vá a **Configurações → Áudio** e corrija o Preflight (faixa não modal).
+
+## Arranque após falha
+
+- Se a sessão anterior não fechou limpo, aparece um aviso. O projecto **não** retoma som automaticamente.
 
 ## Guardar e recuperar
 
@@ -66,3 +70,4 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## Licença
 
 AGPLv3 — ver `LICENSE` e `docs/licenses.md` no pacote portátil.
+

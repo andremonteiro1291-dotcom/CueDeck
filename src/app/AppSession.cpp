@@ -10,6 +10,12 @@ AppSession::~AppSession() { shutdown(); }
 
 void AppSession::initialise()
 {
+  sessionLock = std::make_unique<SessionLock>();
+  if (sessionLock->previousSessionCrashed())
+  {
+    statusMessage = cuedeck::u8s(
+      u8"A sessão anterior não fechou limpo. Projecto parado (sem autoplay). Ver backups .bak se preciso.");
+  }
   recentStore.load();
   mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
   demoWav = mediaRoot.getChildFile("sine_440.wav");
@@ -60,6 +66,11 @@ void AppSession::shutdown()
   closeMidiInput();
   closeMidiOutput();
   audioEngine.shutdown();
+  if (sessionLock != nullptr)
+  {
+    sessionLock->clearCleanly();
+    sessionLock.reset();
+  }
 }
 
 juce::StringArray AppSession::availableMidiInputNames() const
