@@ -15,7 +15,10 @@ int main()
       || isSafeRelativeMediaPath("/abs/a.wav")
       || isSafeRelativeMediaPath({})
       || isSafeRelativeMediaPath("assets/demo/")
-      || isSafeRelativeMediaPath("assets\\..\\secret.wav"))
+      || isSafeRelativeMediaPath("assets\\..\\secret.wav")
+      || isSafeRelativeMediaPath("   ")
+      || isSafeRelativeMediaPath(" assets/demo/a.wav")
+      || isSafeRelativeMediaPath("assets/demo/a.wav "))
   {
     std::cerr << "isSafeRelativeMediaPath falhou\n";
     return 1;
@@ -26,7 +29,10 @@ int main()
       || isSafeFileName("a/b.wav")
       || isSafeFileName({})
       || isSafeFileName(".")
-      || isSafeFileName(".."))
+      || isSafeFileName("..")
+      || isSafeFileName("   ")
+      || isSafeFileName(" ok.wav")
+      || isSafeFileName("ok.wav "))
   {
     std::cerr << "isSafeFileName falhou\n";
     return 1;
@@ -36,6 +42,15 @@ int main()
   if (cleaned.contains("..") || cleaned.contains("\\") || cleaned.contains("/"))
   {
     std::cerr << "sanitizeFileName ainda tem traversal\n";
+    return 1;
+  }
+  // Vazio / «.» / «..» / só whitespace → placeholder estável (sem resolver pastas reais).
+  if (sanitizeFileName({}) != "media.bin"
+      || sanitizeFileName(".") != "media.bin"
+      || sanitizeFileName("..") != "media.bin"
+      || sanitizeFileName("   ") != "media.bin")
+  {
+    std::cerr << "sanitizeFileName placeholder falhou\n";
     return 1;
   }
 
