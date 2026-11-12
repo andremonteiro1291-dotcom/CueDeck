@@ -4,17 +4,21 @@
 
 ## Checkpoint
 
-**HEAD:** `6309bb5` — cor na lista · título sujo · Ctrl+P preflight · mapa MIDI · confirmar saída · Timeline Espetáculo.
+**HEAD:** `a8dfe28` — Pause/Rearmar · scroll standby · Learn Arm Standby · mapa MIDI · cor · saída suja · Ctrl+P.
 
 Build Release + **32/32** CTest. Pacote portátil regenerável. MSI exit 2 sem WiX. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · Inspector cor RRGGBB · título janela * /Espetáculo · preflight nomes vazios · Ctrl+P Preflight · folha TSV com Cor · confirmar saída suja · export mapa MIDI · avisos Espetáculo · atalhos · .bak · MMC/MSC · diagnóstico
+Timeline Espetáculo · cor RRGGBB · título * · Ctrl+P · TSV Cor · saída suja · mapa MIDI · diagnóstico MIDI/dirty · preflight snapshots órfãos · Ctrl+Space Pause · R Rearmar · autoscroll standby · Learn Arm Standby
 
 ### Ainda por fazer (hardware / fase maior)
 
 ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (precisa WiX) · multi-cue-list MSC · OSC real · plugins em snapshot
+
+### Próximas fatias só-software (fila)
+
+Notas por cue · religar media com pasta · cues Stop All/Pause All na lista · countdown Wait · salto preflight→cue
 
 ## Build
 
@@ -22,6 +26,4 @@ ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 v
 cmake --build --preset windows-msvc-release --config Release -- /m:1
 ctest --preset windows-msvc-release --output-on-failure
 .\scripts\Package-CueDeckPortable.ps1
-.\scripts\Check-WindowsToolchain.ps1
-.\scripts\Build-CueDeckMsi.ps1
 ```
