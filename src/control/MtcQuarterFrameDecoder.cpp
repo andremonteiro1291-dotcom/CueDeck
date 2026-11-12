@@ -17,12 +17,50 @@ void MtcQuarterFrameDecoder::reset() noexcept
   last = {};
 }
 
+namespace
+{
+int frameRateFromMtcHourByte(int hoursByte) noexcept
+{
+  const int rateCode = (hoursByte >> 5) & 0x3;
+  switch (rateCode)
+  {
+    case 0: return 24;
+    case 1: return 25;
+    case 2: return 30;
+    case 3: return 30;
+    default: return 25;
+  }
+}
+}
+
 std::optional<cuedeck::sync::TimecodeFrame> MtcQuarterFrameDecoder::handleMessage(
   const juce::MidiMessage& message)
 {
   const auto* raw = message.getRawData();
   const int size = message.getRawDataSize();
-  if (raw == nullptr || size < 2 || (juce::uint8) raw[0] != 0xF1)
+  if (raw == nullptr || size < 2)
+    return std::nullopt;
+
+  // Full Frame: F0 7F dd 01 01 hr mn sc fr F7
+  if ((juce::uint8) raw[0] == 0xF0 && size >= 10
+      && (juce::uint8) raw[1] == 0x7F
+      && (juce::uint8) raw[3] == 0x01
+      && (juce::uint8) raw[4] == 0x01
+      && (juce::uint8) raw[size - 1] == 0xF7)
+  {
+    cuedeck::sync::TimecodeFrame tc;
+    const int hr = (int) raw[5];
+    tc.hours = hr & 0x1F;
+    tc.minutes = (int) raw[6] & 0x3F;
+    tc.seconds = (int) raw[7] & 0x3F;
+    tc.frames = (int) raw[8] & 0x1F;
+    tc.frameRate = frameRateFromMtcHourByte(hr);
+    last = tc;
+    hasLast = true;
+    return tc;
+  }
+
+  if ((juce::uint8) raw[0] != 0xF1)
     return std::nullopt;
 
   const int data = (int) raw[1] & 0x7F;

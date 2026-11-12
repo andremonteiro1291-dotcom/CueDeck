@@ -47,6 +47,22 @@ int main()
     return EXIT_FAILURE;
   }
 
+  // Full Frame SysEx: 10:11:12:13 @ 25 fps (rate code 1 << 5)
+  const juce::uint8 full[] = {
+    0xF0, 0x7F, 0x7F, 0x01, 0x01,
+    (juce::uint8) (0x20 | 10), 11, 12, 13,
+    0xF7
+  };
+  const auto fullFrame = dec.handleMessage(juce::MidiMessage(full, (int) sizeof(full)));
+  if (! fullFrame.has_value()
+      || fullFrame->hours != 10 || fullFrame->minutes != 11
+      || fullFrame->seconds != 12 || fullFrame->frames != 13
+      || fullFrame->frameRate != 25)
+  {
+    std::cerr << "Full Frame SysEx falhou\n";
+    return EXIT_FAILURE;
+  }
+
   std::cout << "mtc_quarter_frame_ok\n";
   return EXIT_SUCCESS;
 }

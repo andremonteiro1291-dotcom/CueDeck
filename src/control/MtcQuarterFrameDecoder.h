@@ -8,7 +8,7 @@
 
 namespace cuedeck::control
 {
-/** Decodifica MTC Quarter Frame (0xF1). Fixture sintético — sem certificar hardware. */
+/** Decodifica MTC Quarter Frame (0xF1) e Full Frame SysEx. Fixture sintético — sem hardware. */
 class MtcQuarterFrameDecoder
 {
 public:

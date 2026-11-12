@@ -21,7 +21,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | MIDI Learn / feedback / Clock / MSC | Learn + Clock + `MidiLoopGuard` + OUT GO | `midi_router`, `midi_clock`, `midi_loop_guard` | parcial (feedback GO; sem MSC/picker OUT) |
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
-| MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` + LTC sintético | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
+| MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |
 | VST3 probe honesto | `PluginHostController` | `vst3_probe_honest` | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `scripts/Package-CueDeckPortable.ps1` | docs/research/praticas-instalador-windows.md | parcial (folder portátil; MSI/assinatura pendente) |
