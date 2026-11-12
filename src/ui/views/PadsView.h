@@ -41,7 +41,8 @@ public:
   std::function<void(int pageIndex)> onPageChanged;
 
 private:
-  class PadCell final : public juce::Component
+  class PadCell final : public juce::Component,
+                        public juce::TooltipClient
   {
   public:
     void setPad(const cuedeck::cues::PadDefinition& def,
@@ -50,6 +51,7 @@ private:
                 bool highlighted);
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
 
     std::function<void()> onTriggered;
 

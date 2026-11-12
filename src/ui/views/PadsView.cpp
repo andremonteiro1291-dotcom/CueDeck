@@ -120,6 +120,19 @@ void PadsView::PadCell::mouseDown(const juce::MouseEvent&)
     onTriggered();
 }
 
+juce::String PadsView::PadCell::getTooltip()
+{
+  if (! hasPad)
+    return {};
+  juce::String tip = cuedeck::u8s(u8"Disparar «") + pad.name + cuedeck::u8s(u8"» — clique");
+  if (pad.mediaPath.isNotEmpty())
+    tip << cuedeck::u8s(u8" · ") << pad.mediaPath;
+  else
+    tip << cuedeck::u8s(u8" · sem media atribuída");
+  tip << cuedeck::u8s(u8" · saída ") << (pad.outputLabel.isNotEmpty() ? pad.outputLabel : "?");
+  return tip;
+}
+
 //==============================================================================
 void PadsView::NowPlayingPanel::setVoices(const std::vector<cuedeck::audio::VoiceSnapshot>& v)
 {
@@ -219,6 +232,8 @@ PadsView::PadsView()
 
   padsHelpLabel.setText(cuedeck::u8s(u8"Clique = disparo · páginas nos separadores · media via Ficheiro no pad seleccionado"),
                         juce::dontSendNotification);
+  padsHelpLabel.setTooltip(cuedeck::u8s(
+      u8"Em Espetáculo o disparo continua; atribuir/trocar media só em Preparação/Ensaio."));
   padsHelpLabel.setFont(juce::FontOptions(12.0f));
   padsHelpLabel.setColour(juce::Label::textColourId, textSecondary);
   padsHelpLabel.setJustificationType(juce::Justification::centredRight);
@@ -345,6 +360,7 @@ void PadsView::rebuildPageTabs(int pageCount, int page)
     tab->setColour(juce::TextButton::buttonOnColourId, tokens::accent);
     tab->setColour(juce::TextButton::textColourOffId, tokens::textSecondary);
     tab->setColour(juce::TextButton::textColourOnId, tokens::background);
+    tab->setTooltip(cuedeck::u8s(u8"Mudar página de pads"));
     tab->onClick = [this, index]
     {
       if (onPageChanged)
@@ -356,6 +372,8 @@ void PadsView::rebuildPageTabs(int pageCount, int page)
   for (int i = 0; i < pageTabs.size(); ++i)
   {
     pageTabs[i]->setButtonText(cuedeck::u8s(u8"Página ") + juce::String(i + 1));
+    pageTabs[i]->setTooltip(cuedeck::u8s(u8"Página ") + juce::String(i + 1)
+                             + cuedeck::u8s(u8" de pads"));
     pageTabs[i]->setToggleState(i == page, juce::dontSendNotification);
   }
 }
