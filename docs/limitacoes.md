@@ -29,5 +29,5 @@ Data: 2026-11-12 (overnight). Esta lista descreve o que **não** está feito ou 
 
 ## O que os testes cobrem
 
-- **37** CTests (smoke, scheduler, MSC, MMC, snapshots, path safety com rejeição de pasta-only/`..`, ClipRegion, EditDocument, TimecodeClock, diagnóstico LOCK fixture, cue_interaction, output_routing, etc.) em Release MSVC x64.
+- **39** CTests (smoke, scheduler, MSC, MMC, snapshots, path safety com rejeição de pasta-only/`..`, ClipRegion, EditDocument, TimecodeClock, diagnóstico LOCK fixture, cue_interaction, output_routing, main_component_check, pads_inspector, etc.) em Release MSVC x64.
 - Não substituem ensaio com interface de áudio real, consola MSC real, nem carga de 4 h.
