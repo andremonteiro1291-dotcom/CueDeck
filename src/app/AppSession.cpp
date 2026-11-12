@@ -34,6 +34,7 @@ void AppSession::initialise()
 
 void AppSession::shutdown()
 {
+  midiDispatchEnabled.store(false, std::memory_order_release);
   closeMidiInput();
   audioEngine.shutdown();
 }
@@ -41,6 +42,7 @@ void AppSession::shutdown()
 void AppSession::openDefaultMidiInput()
 {
   closeMidiInput();
+  midiDispatchEnabled.store(false, std::memory_order_release);
   const auto devices = juce::MidiInput::getAvailableDevices();
   if (devices.isEmpty())
   {
@@ -56,11 +58,13 @@ void AppSession::openDefaultMidiInput()
   }
 
   midiInput->start();
+  midiDispatchEnabled.store(true, std::memory_order_release);
   midiStatus = cuedeck::u8s(u8"MIDI: a ouvir «") + devices[0].name + cuedeck::u8s(u8"».");
 }
 
 void AppSession::closeMidiInput()
 {
+  midiDispatchEnabled.store(false, std::memory_order_release);
   if (midiInput != nullptr)
   {
     midiInput->stop();
@@ -70,9 +74,13 @@ void AppSession::closeMidiInput()
 
 void AppSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
 {
+  if (! midiDispatchEnabled.load(std::memory_order_acquire))
+    return;
   // O callback MIDI não é a message thread: o despacho do GO fica lá.
   juce::MessageManager::callAsync([this, message]
   {
+    if (! midiDispatchEnabled.load(std::memory_order_acquire))
+      return;
     handleMidiMessage(message);
   });
 }

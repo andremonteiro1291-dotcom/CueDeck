@@ -16,6 +16,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include <atomic>
 #include <memory>
 
 namespace cuedeck::app
@@ -108,6 +109,7 @@ private:
   cuedeck::control::MidiCommandRouter midiRouter;
   std::unique_ptr<juce::MidiInput> midiInput;
   juce::String midiStatus;
+  std::atomic<bool> midiDispatchEnabled { false };
 
   AppView view { AppView::Cues };
   SessionMode sessionMode { SessionMode::Preparacao };
