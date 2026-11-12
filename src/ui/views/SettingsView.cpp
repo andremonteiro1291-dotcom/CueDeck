@@ -235,6 +235,7 @@ SettingsView::SettingsView()
   sampleRateBox.addItem("48 kHz", 48000);
   sampleRateBox.addItem("96 kHz", 96000);
   sampleRateBox.setSelectedId(48000, juce::dontSendNotification);
+  sampleRateBox.setTooltip(cuedeck::u8s(u8"Taxa de amostragem do motor de áudio (não altera ficheiros gravados)"));
   addAndMakeVisible(sampleRateBox);
 
   bufferCaption.setText(cuedeck::u8s(u8"Buffer (latência)"), juce::dontSendNotification);
@@ -248,6 +249,7 @@ SettingsView::SettingsView()
   bufferBox.addItem("512 samples", 512);
   bufferBox.addItem("1024 samples", 1024);
   bufferBox.setSelectedId(256, juce::dontSendNotification);
+  bufferBox.setTooltip(cuedeck::u8s(u8"Tamanho do buffer de áudio (menor = menos latência, mais risco de xruns)"));
   addAndMakeVisible(bufferBox);
 
   stopFadeCaption.setText(cuedeck::u8s(u8"Fade do Stop All"), juce::dontSendNotification);

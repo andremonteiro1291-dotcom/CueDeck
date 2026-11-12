@@ -662,6 +662,7 @@ if(CUEDECK_BUILD_TESTS)
     tests/audio/output_routing_test.cpp
     tests/ui/cue_interaction_test.cpp
     tests/ui/pads_inspector_test.cpp
+    tests/ui/main_component_test.cpp
     src/ui/views/CuesView.cpp
     src/ui/views/CueInspector.cpp
     src/ui/views/PadsView.cpp
@@ -689,6 +690,7 @@ if(CUEDECK_BUILD_TESTS)
   add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
   add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)
   add_test(NAME pads_inspector COMMAND cuedeck_output_routing_test --pads)
+  add_test(NAME main_component_check COMMAND cuedeck_output_routing_test --maincomp)
   if(MSVC)
     target_compile_options(cuedeck_output_routing_test PRIVATE /utf-8)
   endif()
