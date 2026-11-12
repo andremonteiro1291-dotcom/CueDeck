@@ -241,6 +241,32 @@ juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const
   return project.snapshots.back().id;
 }
 
+bool ProjectStore::removeSnapshot(const juce::String& snapshotId)
+{
+  if (snapshotId.isEmpty())
+    return false;
+
+  const auto before = project.snapshots.size();
+  project.snapshots.erase(std::remove_if(project.snapshots.begin(), project.snapshots.end(),
+                                         [&](const SnapshotDefinition& s) { return s.id == snapshotId; }),
+                          project.snapshots.end());
+  if (project.snapshots.size() == before)
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    const auto type = c.type.trim();
+    if (! type.equalsIgnoreCase("Snapshot")
+        && ! type.equalsIgnoreCase("Recall")
+        && ! type.equalsIgnoreCase("SnapshotRecall"))
+      continue;
+    if (c.mediaPath == snapshotId)
+      c.mediaPath.clear();
+  }
+  dirty = true;
+  return true;
+}
+
 bool ProjectStore::removeCue(const juce::String& cueId)
 {
   if (cueId.isEmpty())

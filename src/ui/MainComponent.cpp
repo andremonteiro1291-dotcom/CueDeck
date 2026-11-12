@@ -737,6 +737,18 @@ void MainComponent::wireCallbacks()
                       juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onRemoveLastSnapshot = [this]
+  {
+    juce::String error;
+    if (! session.removeLastSnapshot(error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)

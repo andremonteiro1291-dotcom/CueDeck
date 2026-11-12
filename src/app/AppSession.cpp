@@ -954,6 +954,35 @@ juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
   return id;
 }
 
+bool AppSession::removeLastSnapshot(juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se removem snapshots.");
+    statusMessage = error;
+    return false;
+  }
+  const auto& snaps = projectStore.getProject().snapshots;
+  if (snaps.empty())
+  {
+    error = cuedeck::u8s(u8"Não há snapshots para remover.");
+    statusMessage = error;
+    return false;
+  }
+  const auto id = snaps.back().id;
+  const auto name = snaps.back().name;
+  if (! projectStore.removeSnapshot(id))
+  {
+    error = cuedeck::u8s(u8"Falha ao remover snapshot.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  statusMessage = cuedeck::u8s(u8"Snapshot removido: ") + name + " [" + id + "]";
+  error.clear();
+  return true;
+}
+
 bool AppSession::relinkMissingMedia(juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)

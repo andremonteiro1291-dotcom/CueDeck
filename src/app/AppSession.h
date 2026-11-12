@@ -102,6 +102,8 @@ public:
   bool relinkMissingMedia(juce::String& error);
   /** Captura gains actuais dos buses para um snapshot novo (só gains; sem plugins). */
   juce::String captureBusGainsSnapshot(const juce::String& name);
+  /** Remove o último snapshot do projecto. Bloqueado em Espetáculo. */
+  bool removeLastSnapshot(juce::String& error);
   /** Apaga cue por id. Bloqueado em Espetáculo. Sem autoplay. */
   bool removeCue(const juce::String& cueId, juce::String& error);
   /** Duplica cue. Bloqueado em Espetáculo. Sem autoplay. */

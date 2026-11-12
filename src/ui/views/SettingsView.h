@@ -33,6 +33,7 @@ public:
   std::function<void()> onExportDiagnostic;
   std::function<void()> onRelinkMedia;
   std::function<void()> onCaptureSnapshot;
+  std::function<void()> onRemoveLastSnapshot;
   std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
@@ -88,6 +89,7 @@ private:
   juce::TextButton exportDiagButton { cuedeck::u8s(u8"Exportar diagnóstico") };
   juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media") };
   juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
+  juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };
   juce::StringArray recentPaths;
 
   juce::Label sampleRateCaption;

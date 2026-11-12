@@ -167,6 +167,9 @@ public:
    */
   juce::String captureBusGainsSnapshot(const juce::String& id, const juce::String& name);
 
+  /** Remove snapshot por id. Cue Snapshot que apontava para ele fica com mediaPath vazio. */
+  bool removeSnapshot(const juce::String& snapshotId);
+
   /** Remove a cue e limpa referências em childCueIds. Devolve false se id em falta. */
   bool removeCue(const juce::String& cueId);
 
