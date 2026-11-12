@@ -10,7 +10,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Wait + Auto-continua (áudio thread) | `CueScheduler`, `AudioEngine.armWait` | `scheduler_wait` | feito |
 | Playlist sequencial | `CueScheduler`, dispatcher | `scheduler_playlist` | feito |
 | Duas interfaces sem fallback silencioso | `AudioEngine` secondary + routing | `devices_no_silent_fallback` | parcial (secundária + política; ASRC ainda não) |
-| ASRC / deriva entre relógios | `AsrcOccupancyController` + FIFO secundária | `asrc_occupancy`; contadores overflow/underflow | parcial (salto/repetição ≤2; sem interpolador) |
+| ASRC / deriva entre relógios | `AsrcOccupancyController` + `AsrcLinearResampler` | `asrc_occupancy`, `asrc_linear` | parcial (linear ≤2 frames/bloco; sem ensaio de duas placas) |
 | Pool de vozes honesto (16 até perfil) | `AudioEngine` `CUEDECK_MAX_VOICES` | `voice_pool_limit`; script `Run-VoiceLoadProfile.ps1` | parcial (tecto 16; 128 não medido) |
 | 32 masters / medidores | `AudioEngine` meters | UI Mixer; slots 32 | parcial (slots; escala 128×32 não medida) |
 | Editor não destrutivo no JSON | `EditDocument`, `ProjectStore.editor` | `project_roundtrip` | feito |

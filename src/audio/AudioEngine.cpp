@@ -15,8 +15,10 @@ AudioEngine::AudioEngine()
   secondaryFifoData.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
   clickToSecondary.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
   masterToRecord.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
-  // Correcção bruta por ocupação (máx. 2 frames/bloco). Não é interpolador de qualidade.
+  // Correcção por ocupação (máx. 2 frames/bloco) + resample linear.
   secondaryAsrc.configure(kSecondaryFifoFrames, 2);
+  secondaryAsrcIn.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
+  secondaryAsrcOut.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
   secondaryStatusText = cuedeck::u8s(u8"Saída secundária fechada.");
   for (auto& m : meterPeakL) m.store(0.0f);
   for (auto& m : meterPeakR) m.store(0.0f);
@@ -508,7 +510,7 @@ bool AudioEngine::openSecondaryOutput(const juce::String& deviceName,
 
   const int openedRate = (int) device->getCurrentSampleRate();
   juce::String note = device->getName() + " @ " + juce::String(openedRate)
-                      + cuedeck::u8s(u8" Hz. ASRC mínimo por ocupação (salto/repetição ≤2 frames/bloco); sem sincronismo de amostra com o PA.");
+                      + cuedeck::u8s(u8" Hz. ASRC por ocupação + resample linear (≤2 frames/bloco); sem sincronismo de amostra com o PA.");
   if (openedRate != sampleRate)
   {
     note += cuedeck::u8s(u8" Taxa pedida ") + juce::String(sampleRate)
@@ -574,17 +576,9 @@ void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
   const int ready = secondaryFifo.getNumReady();
   const int correction = secondaryAsrc.recommendCorrection(ready, numSamples);
 
-  // Correcção negativa: descartar frames a mais do FIFO antes de ler o bloco.
-  if (correction < 0)
-  {
-    const int skip = -correction;
-    if (skip > 0 && secondaryFifo.getNumReady() >= skip)
-      secondaryFifo.read(skip);
-  }
-
-  // Correcção positiva: consumir menos do FIFO e repetir o último frame no fim.
-  const int padFrames = correction > 0 ? juce::jmin(correction, juce::jmax(0, numSamples - 1)) : 0;
-  const int framesToRead = numSamples - padFrames;
+  // correction < 0 → consumir mais (drenar). correction > 0 → consumir menos.
+  int framesToRead = numSamples - correction;
+  framesToRead = juce::jlimit(1, juce::jmin(ready, (int) secondaryAsrcIn.size() / 2), framesToRead);
 
   if (secondaryFifo.getNumReady() < framesToRead)
   {
@@ -596,36 +590,37 @@ void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
   }
 
   const auto scope = secondaryFifo.read(framesToRead);
-  auto writeRange = [&](int frameIndex, int frameCount, int destFrame)
+  int filled = 0;
+  auto copyRange = [&](int frameIndex, int frameCount)
   {
     if (frameCount <= 0)
       return;
-    const float* src = secondaryFifoData.data() + (size_t) frameIndex * 2;
-    for (int i = 0; i < frameCount; ++i)
-    {
-      const float left = src[(size_t) i * 2];
-      const float right = src[(size_t) i * 2 + 1];
-      const int outIndex = destFrame + i;
-      if (outputChannelData[0] != nullptr)
-        outputChannelData[0][outIndex] = left;
-      if (numOutputChannels > 1 && outputChannelData[1] != nullptr)
-        outputChannelData[1][outIndex] = right;
-    }
+    std::memcpy(secondaryAsrcIn.data() + (size_t) filled * 2,
+                secondaryFifoData.data() + (size_t) frameIndex * 2,
+                sizeof(float) * (size_t) frameCount * 2);
+    filled += frameCount;
   };
-  writeRange(scope.startIndex1, scope.blockSize1, 0);
-  writeRange(scope.startIndex2, scope.blockSize2, scope.blockSize1);
+  copyRange(scope.startIndex1, scope.blockSize1);
+  copyRange(scope.startIndex2, scope.blockSize2);
 
-  if (padFrames > 0 && framesToRead > 0)
+  if (filled <= 0)
+    return;
+
+  if ((int) secondaryAsrcOut.size() < numSamples * 2)
+    return;
+
+  if (! resampleLinearStereo(secondaryAsrcIn.data(), filled,
+                             secondaryAsrcOut.data(), numSamples))
+    return;
+
+  for (int i = 0; i < numSamples; ++i)
   {
-    const int srcIndex = framesToRead - 1;
-    for (int i = 0; i < padFrames; ++i)
-    {
-      const int dst = framesToRead + i;
-      if (outputChannelData[0] != nullptr)
-        outputChannelData[0][dst] = outputChannelData[0][srcIndex];
-      if (numOutputChannels > 1 && outputChannelData[1] != nullptr)
-        outputChannelData[1][dst] = outputChannelData[1][srcIndex];
-    }
+    const float left = secondaryAsrcOut[(size_t) i * 2];
+    const float right = secondaryAsrcOut[(size_t) i * 2 + 1];
+    if (outputChannelData[0] != nullptr)
+      outputChannelData[0][i] = left;
+    if (numOutputChannels > 1 && outputChannelData[1] != nullptr)
+      outputChannelData[1][i] = right;
   }
 }
 

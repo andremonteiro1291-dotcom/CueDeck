@@ -5,6 +5,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_events/juce_events.h>
 
+#include "audio/AsrcLinearResampler.h"
 #include "audio/AsrcOccupancyController.h"
 #include "audio/MasterRecorder.h"
 #include "persistence/ProjectStore.h"
@@ -254,6 +255,8 @@ private:
   std::vector<float> clickToSecondary;
   std::vector<float> masterToRecord;
   AsrcOccupancyController secondaryAsrc;
+  std::vector<float> secondaryAsrcIn;
+  std::vector<float> secondaryAsrcOut;
   MasterRecorder masterRecorder;
   std::atomic<bool> secondaryOpen { false };
   std::atomic<bool> secondaryFeed { false };

@@ -84,6 +84,8 @@ target_sources(CueDeck PRIVATE
   src/audio/AudioEngine.h
   src/audio/AsrcOccupancyController.cpp
   src/audio/AsrcOccupancyController.h
+  src/audio/AsrcLinearResampler.cpp
+  src/audio/AsrcLinearResampler.h
   src/audio/MasterRecorder.cpp
   src/audio/MasterRecorder.h
   src/audio/OfflineRenderer.cpp
@@ -326,6 +328,13 @@ if(CUEDECK_BUILD_TESTS)
   )
   target_include_directories(cuedeck_asrc_occupancy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME asrc_occupancy COMMAND cuedeck_asrc_occupancy_test)
+
+  add_executable(cuedeck_asrc_linear_test
+    tests/unit/asrc_linear_test.cpp
+    src/audio/AsrcLinearResampler.cpp
+  )
+  target_include_directories(cuedeck_asrc_linear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME asrc_linear COMMAND cuedeck_asrc_linear_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE

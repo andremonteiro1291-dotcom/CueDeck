@@ -15,11 +15,11 @@ HEAD a actualizar após MIDI Learn persistido (Go/Stop/Panic/Pause). Build Relea
 - Scripts `Run-VoiceLoadProfile.ps1` e `Package-CueDeckPortable.ps1`.
 - Pesquisa ASRC em `docs/research/praticas-asrc.md`.
 - Contadores atómicos de overflow/underflow na FIFO secundária.
-- ASRC mínimo por ocupação (`AsrcOccupancyController`: salto/repetição ≤2 frames/bloco) — ainda sem interpolador de qualidade.
+- ASRC por ocupação + resample linear (`AsrcLinearResampler`, ≤2 frames/bloco).
 - PA: `audioDeviceStopped` marca dispositivo perdido, libera vozes, pára gravação, sem fallback; preflight bloqueia; `playFile` recusa.
 - MIDI Learn para GO/Stop/Panic/Pause; bindings em `midiBindings` no JSON; a pressão que ensina não dispara.
 
-**Ainda por fazer:** interpolador ASRC de qualidade + laço medido; VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
+**Ainda por fazer:** laço ASRC medido com duas placas (qualidade > linear); VST fora de processo; LTC/MTC físico; cursor Stems; feedback MIDI; 128 vozes medidas; MSI/assinatura; ensaio de carga 4 h. Não certificar hardware.
 
 Os chats fixos esgotaram o limite de uso; o coordenador continua sozinho com a mesma identidade nos commits.
 
@@ -35,4 +35,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Interpolador ASRC limitado no caminho secundário (substituir salto/repetição); depois feedback MIDI e Stems.
+Medir ASRC com duas placas reais; feedback MIDI LED/estado; cursor Stems honesto ou continuar a recusar.
