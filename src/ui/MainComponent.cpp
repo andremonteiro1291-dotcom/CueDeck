@@ -675,6 +675,12 @@ void MainComponent::wireCallbacks()
 
   settingsView.onApply = [this](int sr, int buf)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se aplicam dispositivos nem o buffer."),
+                        juce::dontSendNotification);
+      return;
+    }
     session.store().getProjectMutable().stopAllFadeSec = settingsView.getDraftStopAllFadeSec();
     session.store().markDirty();
     juce::String error;
@@ -687,6 +693,14 @@ void MainComponent::wireCallbacks()
     session.applyMidiOutputDevice(settingsView.getSelectedMidiOutputId(),
                                   settingsView.getSelectedMidiOutputName(),
                                   midiOutError);
+    if (error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else if (midiError.isNotEmpty())
+      statusBar.setText(midiError, juce::dontSendNotification);
+    else if (midiOutError.isNotEmpty())
+      statusBar.setText(midiOutError, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
 
