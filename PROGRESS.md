@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `95ba59d` — Learn lock Espetáculo · EditDocument CTest · **34/34**.
+**HEAD:** `f7b8885` — polish pt-PT UI · **34/34** CTest · keep-shipping.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
