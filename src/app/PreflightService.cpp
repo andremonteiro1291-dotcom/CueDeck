@@ -1,5 +1,6 @@
 #include "app/PreflightService.h"
 #include "app/Utf8.h"
+#include "control/MidiSendParser.h"
 #include "media/MediaLibrary.h"
 #include "media/PathSafety.h"
 
@@ -347,6 +348,39 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     addItem(items, PreflightSeverity::Warn, "group.orphan-child",
             cuedeck::u8s(u8"Há ") + juce::String(orphanChildren)
               + cuedeck::u8s(u8" referência(s) a filhos em falta em Group/Playlist."));
+  }
+
+  int badMidiSend = 0;
+  int badTimecode = 0;
+  for (const auto& cue : project.cues)
+  {
+    const auto type = cue.type.trim();
+    if (type.equalsIgnoreCase("MidiSend"))
+    {
+      if (cue.mediaPath.isEmpty()
+          || ! cuedeck::control::parseMidiSendPath(cue.mediaPath).has_value())
+        ++badMidiSend;
+    }
+    else if (type.equalsIgnoreCase("Timecode"))
+    {
+      // Formato mínimo HH:MM:SS:FF (4 campos numéricos).
+      auto parts = juce::StringArray::fromTokens(cue.mediaPath, ":", "");
+      parts.removeEmptyStrings();
+      if (parts.size() < 4)
+        ++badTimecode;
+    }
+  }
+  if (badMidiSend > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "midisend.invalid",
+            cuedeck::u8s(u8"Há ") + juce::String(badMidiSend)
+              + cuedeck::u8s(u8" cue(s) MidiSend com mediaPath inválido."));
+  }
+  if (badTimecode > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "timecode.invalid",
+            cuedeck::u8s(u8"Há ") + juce::String(badTimecode)
+              + cuedeck::u8s(u8" cue(s) Timecode com mediaPath inválido (use HH:MM:SS:FF)."));
   }
 
   return items;
