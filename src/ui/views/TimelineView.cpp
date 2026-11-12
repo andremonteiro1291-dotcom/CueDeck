@@ -1,4 +1,4 @@
-#include "ui/views/TimelineView.h"
+﻿#include "ui/views/TimelineView.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -96,6 +96,13 @@ juce::String TimelineView::getTooltip()
       return cuedeck::u8s(u8"Dividir bloqueado em Espetáculo");
     return cuedeck::u8s(
         u8"Dividir no playhead — corte não destrutivo (S). Cortar/Silêncio/Normalizar/Exportar ainda não neste marco.");
+  }
+  if (toolsBounds.contains(pos))
+  {
+    if (lockedHint)
+      return cuedeck::u8s(u8"Timeline em Espetáculo — edição/corte bloqueados");
+    return cuedeck::u8s(
+        u8"Ferramentas: só ✂ Dividir no playhead está activo neste marco (S). As outras são só UI.");
   }
   return {};
 }
