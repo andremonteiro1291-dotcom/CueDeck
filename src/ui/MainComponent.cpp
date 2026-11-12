@@ -90,6 +90,8 @@ MainComponent::MainComponent()
   pluginButton.setTooltip(cuedeck::u8s(u8"Editor VST demo / primeiro VST3 (em processo — sem isolamento OOP; crash do plugin pode derrubar a app)"));
   pluginHostNote.setText(cuedeck::u8s(u8"Sem plugins por bus; host VST sem isolamento OOP neste marco."),
                          juce::dontSendNotification);
+  pluginHostNote.setTooltip(cuedeck::u8s(
+      u8"Stub — sem plugins por bus; host VST em processo, sem isolamento OOP neste marco."));
   pluginHostNote.setFont(juce::FontOptions(11.0f));
   pluginHostNote.setColour(juce::Label::textColourId, tokens::warning);
   pluginHostNote.setJustificationType(juce::Justification::centredLeft);

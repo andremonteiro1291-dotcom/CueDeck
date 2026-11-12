@@ -1,4 +1,4 @@
-#include "ui/views/CueLibraryPanel.h"
+﻿#include "ui/views/CueLibraryPanel.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -51,7 +51,7 @@ CueLibraryPanel::CueLibraryPanel()
   addAndMakeVisible(list);
 
   assignButton.setButtonText(cuedeck::u8s(u8"Atribuir à cue"));
-  assignButton.setTooltip(cuedeck::u8s(u8"Atribui o ficheiro seleccionado à cue activa"));
+  assignButton.setTooltip(cuedeck::u8s(u8"Atribuir o ficheiro seleccionado à cue activa"));
   assignButton.setColour(juce::TextButton::buttonColourId, accent);
   assignButton.setColour(juce::TextButton::buttonOnColourId, accent);
   assignButton.setColour(juce::TextButton::textColourOffId, background);
