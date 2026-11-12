@@ -276,9 +276,9 @@ void CueLibraryPanel::updateEmptyState()
 
   emptyLabel.setVisible(true);
   if (entries.empty())
-    emptyLabel.setText("Sem ficheiros na biblioteca", juce::dontSendNotification);
+    emptyLabel.setText("Sem ficheiros na biblioteca — use Importar áudio... para adicionar", juce::dontSendNotification);
   else
-    emptyLabel.setText(cuedeck::u8s(u8"Nenhum ficheiro corresponde à pesquisa"),
+    emptyLabel.setText(cuedeck::u8s(u8"Nenhum ficheiro corresponde à pesquisa (Esc limpa)"),
                        juce::dontSendNotification);
 }
 
