@@ -1151,6 +1151,7 @@ void MainComponent::refreshAll()
     if (! candidateExists)
       groupCandidateId.clear();
   }
+  cueInspector.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   cueInspector.setCatalogue(project.cues);
   cueInspector.setCandidateMember(groupCandidateId, candidateLabel);
 

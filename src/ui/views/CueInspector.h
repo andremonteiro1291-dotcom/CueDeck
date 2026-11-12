@@ -25,6 +25,8 @@ public:
 
   /** Actualiza o inspector; nullptr limpa o painel. */
   void setCue(const cuedeck::persistence::CueDefinition* cue);
+  /** Em Espetáculo: cabeçalho lembra edição limitada (bloqueios no AppSession). */
+  void setShowLockedHint(bool locked);
 
   /** Opções do combo de saída (ex.: PA, PALCO). Se vazio, usa predefinições. */
   void setOutputOptions(const juce::StringArray& options);

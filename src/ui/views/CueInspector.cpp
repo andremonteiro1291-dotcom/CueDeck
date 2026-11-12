@@ -614,6 +614,14 @@ void CueInspector::WaveformPanel::paint(juce::Graphics& g)
              juce::Justification::centredRight, false);
 }
 
+void CueInspector::setShowLockedHint(bool locked)
+{
+  headerLabel.setText(locked
+                        ? cuedeck::u8s(u8"Inspector do Cue (Espetáculo — edição limitada)")
+                        : juce::String("Inspector do Cue"),
+                      juce::dontSendNotification);
+}
+
 CueInspector::CueInspector()
 {
   using namespace tokens;
