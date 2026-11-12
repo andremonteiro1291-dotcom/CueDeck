@@ -28,6 +28,21 @@ RoutingView::RoutingView()
   noteLabel.setJustificationType(juce::Justification::centredLeft);
   noteLabel.setMinimumHorizontalScale(0.8f);
   addAndMakeVisible(noteLabel);
+
+  lockedNote.setText(cuedeck::u8s(u8"Espetáculo: routing bloqueado. Corrija dispositivos em Preparação."),
+                     juce::dontSendNotification);
+  lockedNote.setFont(segoe(11.0f));
+  lockedNote.setColour(juce::Label::textColourId, accent);
+  lockedNote.setJustificationType(juce::Justification::centredLeft);
+  lockedNote.setMinimumHorizontalScale(0.7f);
+  lockedNote.setVisible(false);
+  addChildComponent(lockedNote);
+}
+
+void RoutingView::setShowLockedHint(bool locked)
+{
+  lockedNote.setVisible(locked);
+  resized();
 }
 
 void RoutingView::paint(juce::Graphics& g)
@@ -115,6 +130,11 @@ void RoutingView::resized()
   titleLabel.setBounds(area.removeFromTop(26));
   area.removeFromTop(6);
   noteLabel.setBounds(area.removeFromTop(36));
+  if (lockedNote.isVisible())
+  {
+    area.removeFromTop(4);
+    lockedNote.setBounds(area.removeFromTop(18));
+  }
   area.removeFromTop(10);
   tableBounds = area;
 

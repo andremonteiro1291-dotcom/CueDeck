@@ -20,6 +20,8 @@ public:
 
   void refresh(const std::vector<cuedeck::persistence::BusDefinition>& buses,
                const std::vector<cuedeck::persistence::RoutingEntry>& routing);
+  /** Em Espetáculo: routing só de leitura (alterações em Configurações bloqueadas). */
+  void setShowLockedHint(bool locked);
 
 private:
   struct Row
@@ -34,6 +36,7 @@ private:
 
   juce::Label titleLabel;
   juce::Label noteLabel;
+  juce::Label lockedNote;
   std::vector<Row> rows;
   juce::Rectangle<int> tableBounds;
 

@@ -1163,6 +1163,7 @@ void MainComponent::refreshAll()
   timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
   mixerView.setLiveShowHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   mixerView.refresh(project.buses, meters);
+  routingView.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
