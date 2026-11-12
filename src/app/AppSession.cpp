@@ -1210,7 +1210,7 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
   juce::String text;
   text << cuedeck::u8s(u8"# Folha de cues — ") << project.name << "\n";
   text << cuedeck::u8s(u8"# Gerado pelo CueDeck (TSV). Não é o projecto .json.\n");
-  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tTransição\tDuração_s\tMedia\n");
+  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tCor\tTransição\tDuração_s\tMedia\n");
   for (const auto& cue : project.cues)
   {
     auto cell = [](juce::String s)
@@ -1220,6 +1220,7 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
     text << cell(cue.number) << "\t"
          << cell(cue.type) << "\t"
          << cell(cue.name) << "\t"
+         << cell(cue.colourHex) << "\t"
          << cell(cue.transition.isNotEmpty() ? cue.transition : "Manual") << "\t"
          << juce::String(cue.durationSec, 3) << "\t"
          << cell(cue.mediaPath) << "\n";

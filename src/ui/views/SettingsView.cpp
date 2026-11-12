@@ -737,6 +737,13 @@ void SettingsView::setPreflightLines(const juce::StringArray& lines)
     resized();
 }
 
+void SettingsView::openPreflightPanel()
+{
+  preflightOpen = true;
+  preflightToggle.setToggleState(true, juce::dontSendNotification);
+  selectSection(Section::Audio);
+}
+
 void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
 {
   const auto value = status.isNotEmpty() ? status : cuedeck::u8s(u8"sem estado.");

@@ -70,6 +70,8 @@ public:
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
+  /** Abre a secção Áudio com o painel Preflight expandido (atalho Ctrl+P). */
+  void openPreflightPanel();
   void setMasterRecordingStatus(const juce::String& status, bool recording);
 
   int getDraftSampleRate() const;

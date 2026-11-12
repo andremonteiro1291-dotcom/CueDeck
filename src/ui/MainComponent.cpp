@@ -1359,6 +1359,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     return true;
   }
+  if (key == juce::KeyPress('p', juce::ModifierKeys::ctrlModifier, 0)
+      && ! key.getModifiers().isShiftDown())
+  {
+    // showView já faz refreshAll (preflight + barra de estado).
+    showView(cuedeck::app::AppView::Settings);
+    settingsView.openPreflightPanel();
+    return true;
+  }
   // Ctrl+1…6: vistas (Cues → Pads → Timeline → Mixer → Routing → Configurações).
   // Comparar KeyPress completo: com Ctrl, getTextCharacter() pode ser 0 no Windows.
   {

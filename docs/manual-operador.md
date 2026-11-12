@@ -105,8 +105,9 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Guardar como…**: escolhe um `.json` novo; passa a ser o projecto actual (bloqueado em Espetáculo).
 - **Reabrir**: escolhe um `.json` existente (Ctrl+O; bloqueado em Espetáculo). Recentes em Configurações.
 - **Carregar demo** / **Projecto vazio**: Configurações → Geral (sem autoplay; use Guardar como…). Vazio = só buses/routing.
-- **Exportar folha de cues**: Configurações → Geral ou Ctrl+E — TSV em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
+- **Exportar folha de cues**: Configurações → Geral ou Ctrl+E — TSV (Nº, Tipo, Nome, Cor, Transição, Duração, Media) em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
 - **Exportar diagnóstico**: Configurações → Geral ou Ctrl+Shift+D — Markdown local em Documentos/CueDeck (sem telemetria).
+- **Preflight**: Ctrl+P abre Configurações → Áudio com o painel Preflight expandido e actualiza o resumo na barra de estado.
 - **Copiar caminho do projecto**: Configurações → Geral — caminho absoluto do `.json` actual para a área de transferência.
 - **Restaurar backup .bak**: Configurações → Geral — carrega `.bak1`–`.bak3` mais recente junto do projecto (sem autoplay; bloqueado em Espetáculo).
 
