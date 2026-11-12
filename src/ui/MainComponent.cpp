@@ -1,7 +1,51 @@
 #include "MainComponent.h"
+#include "app/Utf8.h"
 
 #include "control/CommandDispatcher.h"
+#include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
+
+namespace
+{
+constexpr int kCueLibraryWidth = 240;
+constexpr int kCueInspectorWidth = 320;
+constexpr int kMixerToggleHeight = 28;
+constexpr int kMixerDockHeight = 236;
+
+juce::TextButton* rearmButton(juce::Component& parent)
+{
+  return dynamic_cast<juce::TextButton*>(parent.findChildWithID("rearm"));
+}
+
+/** Uma descida de Space ou Escape. A repetição com a tecla ainda em baixo não conta. */
+struct TransportKeyLatch final : public juce::KeyListener
+{
+  bool spaceHeld = false;
+  bool escapeHeld = false;
+
+  bool keyPressed(const juce::KeyPress&, juce::Component*) override
+  {
+    return false;
+  }
+
+  bool keyStateChanged(bool, juce::Component*) override
+  {
+    if (! juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::spaceKey))
+      spaceHeld = false;
+    if (! juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::escapeKey))
+      escapeHeld = false;
+    return false;
+  }
+};
+
+TransportKeyLatch transportKeyLatch;
+
+bool textEditorHasKeyboardFocus()
+{
+  const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+  return dynamic_cast<const juce::TextEditor*>(focused) != nullptr;
+}
+}
 
 namespace cuedeck::ui
 {
@@ -13,7 +57,14 @@ MainComponent::MainComponent()
   addAndMakeVisible(sideNav);
   addAndMakeVisible(transportBar);
   addAndMakeVisible(cuesView);
-  addAndMakeVisible(cueInspector);
+  addAndMakeVisible(cueLibrary);
+  addAndMakeVisible(cueInspectorViewport);
+  cueInspectorViewport.setViewedComponent(&cueInspector, false);
+  cueInspectorViewport.setScrollBarsShown(true, false);
+  cueInspectorViewport.setScrollBarThickness(10);
+  cueInspectorViewport.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::never);
+  cueInspectorViewport.getVerticalScrollBar().setColour(juce::ScrollBar::backgroundColourId, tokens::panel);
+  cueInspectorViewport.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, tokens::textSecondary);
   addChildComponent(padsView);
   addChildComponent(timelineView);
   addChildComponent(mixerView);
@@ -29,6 +80,9 @@ MainComponent::MainComponent()
   style(loadButton);
   style(importButton);
   style(pluginButton);
+  mixerToggle.setWantsKeyboardFocus(false);
+  mixerToggle.setMouseClickGrabsKeyboardFocus(false);
+  styleMixerToggle();
   importButton.setColour(juce::TextButton::buttonColourId, tokens::accent);
   importButton.setColour(juce::TextButton::textColourOffId, tokens::background);
 
@@ -39,6 +93,7 @@ MainComponent::MainComponent()
   addAndMakeVisible(loadButton);
   addAndMakeVisible(importButton);
   addAndMakeVisible(pluginButton);
+  addAndMakeVisible(mixerToggle);
   addAndMakeVisible(statusBar);
 
   masterLabel.setText("Volume PA", juce::dontSendNotification);
@@ -59,7 +114,22 @@ MainComponent::MainComponent()
   };
   addAndMakeVisible(masterLabel);
   addAndMakeVisible(masterSlider);
+
+  auto* rearm = new juce::TextButton(cuedeck::u8s(u8"Rearmar"));
+  rearm->setComponentID("rearm");
+  rearm->setWantsKeyboardFocus(false);
+  rearm->setMouseClickGrabsKeyboardFocus(false);
+  rearm->setColour(juce::TextButton::buttonColourId, tokens::warning);
+  rearm->setColour(juce::TextButton::textColourOffId, tokens::background);
+  rearm->onClick = [this]
+  {
+    session.engine().clearPanic();
+    refreshAll();
+  };
+  addChildComponent(rearm);
+
   setWantsKeyboardFocus(true);
+  addKeyListener(&transportKeyLatch);
 
   wireCallbacks();
   showView(cuedeck::app::AppView::Cues);
@@ -71,6 +141,9 @@ MainComponent::MainComponent()
 MainComponent::~MainComponent()
 {
   stopTimer();
+  removeKeyListener(&transportKeyLatch);
+  delete rearmButton(*this);
+  cueInspectorViewport.setViewedComponent(nullptr, false);
   session.shutdown();
 }
 
@@ -91,6 +164,11 @@ void MainComponent::wireCallbacks()
   cuesView.onCueSelected = [this](int row)
   {
     session.cues().selectByIndex(row);
+    refreshAll();
+  };
+  cuesView.onArmStandby = [this](int row)
+  {
+    session.cues().armStandby(row);
     refreshAll();
   };
 
@@ -120,6 +198,42 @@ void MainComponent::wireCallbacks()
     session.store().updateCueOutput(cueId, busId);
     session.cues().setCues(session.store().getProject().cues);
     session.cues().selectById(cueId);
+  };
+  cueInspector.onRegionChanged = [this](const juce::String& cueId,
+                                        double startSec,
+                                        double endSec,
+                                        double fadeInSec,
+                                        double fadeOutSec,
+                                        bool loop,
+                                        const juce::String& transition)
+  {
+    if (! session.store().updateCueRegion(cueId, startSec, endSec,
+                                          fadeInSec, fadeOutSec, loop, transition))
+      return;
+
+    // setCues repõe a selecção na primeira linha; volta ao cue editado.
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
+
+  cueLibrary.onAssign = [this](const juce::String& path)
+  {
+    const juce::File file = juce::File::isAbsolutePath(path)
+                              ? juce::File(path)
+                              : cuedeck::media::MediaLibrary::resolvePath(path);
+    juce::String error;
+    session.assignFileToSelectedCue(file, error);
+    refreshAll();
+    if (error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+  };
+
+  mixerToggle.onClick = [this]
+  {
+    cuesMixerOpen = ! cuesMixerOpen;
+    styleMixerToggle();
+    resized();
   };
 
   padsView.onPadTriggered = [this](const cuedeck::cues::PadDefinition& pad)
@@ -179,6 +293,13 @@ void MainComponent::resized()
 {
   auto area = getLocalBounds();
   topBar.setBounds(area.removeFromTop(56));
+  if (auto* rearm = rearmButton(*this))
+  {
+    constexpr int rearmW = 96;
+    constexpr int rearmH = 26;
+    rearm->setBounds((getWidth() - rearmW) / 2, (56 - rearmH) / 2, rearmW, rearmH);
+    rearm->toFront(false);
+  }
   transportBar.setBounds(area.removeFromBottom(88));
 
   auto utility = area.removeFromBottom(40).reduced(12, 4);
@@ -199,15 +320,71 @@ void MainComponent::resized()
 
   if (session.currentView() == cuedeck::app::AppView::Cues)
   {
-    cueInspector.setVisible(true);
-    cueInspector.setBounds(area.removeFromRight(300));
-    cuesView.setBounds(area);
+    layoutCuesWorkspace(area);
+    return;
   }
-  else if (activeCentre != nullptr)
-  {
-    cueInspector.setVisible(false);
+
+  cueLibrary.setVisible(false);
+  cueInspector.setVisible(false);
+  cueInspectorViewport.setVisible(false);
+  mixerToggle.setVisible(false);
+
+  if (activeCentre != nullptr)
     activeCentre->setBounds(area);
+}
+
+void MainComponent::layoutCuesWorkspace(juce::Rectangle<int> area)
+{
+  cueLibrary.setVisible(true);
+  cueInspector.setVisible(true);
+  cueInspectorViewport.setVisible(true);
+  mixerToggle.setVisible(true);
+  cuesView.setVisible(true);
+
+  if (cuesMixerOpen)
+  {
+    constexpr int minColumns = 220;
+    int dock = kMixerDockHeight;
+    if (area.getHeight() - dock - kMixerToggleHeight < minColumns)
+      dock = juce::jmax(150, area.getHeight() - kMixerToggleHeight - minColumns);
+    dock = juce::jlimit(0, juce::jmax(0, area.getHeight() - kMixerToggleHeight), dock);
+    mixerView.setVisible(true);
+    mixerView.setBounds(area.removeFromBottom(dock).reduced(8, 4));
   }
+  else
+  {
+    mixerView.setVisible(false);
+  }
+
+  auto toggleRow = area.removeFromBottom(kMixerToggleHeight);
+  mixerToggle.setBounds(toggleRow.reduced(8, 2).removeFromLeft(108));
+
+  const int libraryW = juce::jmin(kCueLibraryWidth, juce::jmax(0, area.getWidth() - 280));
+  cueLibrary.setBounds(area.removeFromLeft(libraryW));
+
+  const int inspectorW = juce::jmin(kCueInspectorWidth, juce::jmax(0, area.getWidth() - 200));
+  const auto inspectorBounds = area.removeFromRight(inspectorW);
+  cueInspectorViewport.setBounds(inspectorBounds);
+
+  const int contentH = cueInspector.preferredContentHeight();
+  const int viewH = juce::jmax(1, cueInspectorViewport.getHeight());
+  const bool needsScroll = contentH > viewH;
+  const int scrollW = needsScroll ? cueInspectorViewport.getScrollBarThickness() : 0;
+  const int innerW = juce::jmax(1, inspectorBounds.getWidth() - scrollW);
+  const int innerH = juce::jmax(viewH, contentH);
+  if (cueInspector.getWidth() != innerW || cueInspector.getHeight() != innerH)
+    cueInspector.setSize(innerW, innerH);
+
+  cuesView.setBounds(area);
+}
+
+void MainComponent::styleMixerToggle()
+{
+  mixerToggle.setColour(juce::TextButton::buttonColourId,
+                        cuesMixerOpen ? tokens::accent : tokens::surface);
+  mixerToggle.setColour(juce::TextButton::textColourOffId,
+                        cuesMixerOpen ? tokens::background : tokens::text);
+  mixerToggle.setColour(juce::TextButton::textColourOnId, tokens::background);
 }
 
 void MainComponent::showView(cuedeck::app::AppView view)
@@ -215,8 +392,12 @@ void MainComponent::showView(cuedeck::app::AppView view)
   session.setView(view);
   sideNav.setCurrentView(view);
 
-  cuesView.setVisible(view == cuedeck::app::AppView::Cues);
-  cueInspector.setVisible(view == cuedeck::app::AppView::Cues);
+  const bool cues = view == cuedeck::app::AppView::Cues;
+  cuesView.setVisible(cues);
+  cueLibrary.setVisible(cues);
+  cueInspector.setVisible(cues);
+  cueInspectorViewport.setVisible(cues);
+  mixerToggle.setVisible(cues);
   padsView.setVisible(view == cuedeck::app::AppView::Pads);
   timelineView.setVisible(view == cuedeck::app::AppView::Timeline);
   mixerView.setVisible(view == cuedeck::app::AppView::Mixer);
@@ -253,17 +434,40 @@ void MainComponent::refreshAll()
 
   topBar.setProjectName(project.name);
   topBar.setSaved(! session.store().isDirty());
-  topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + " Hz · "
-                       + juce::String(session.engine().bufferSize()) + " · "
+  topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + cuedeck::u8s(u8" Hz · ")
+                       + juce::String(session.engine().bufferSize()) + cuedeck::u8s(u8" · ")
                        + session.engine().deviceStatus());
   topBar.setTimecode(juce::String(session.timecode().getDisplayString()));
 
-  if (const auto* next = session.cues().selectedCue())
+  if (const auto* next = session.cues().standbyCue())
+  {
     transportBar.setNextCueText(next->name + " (" + next->number + ")");
+    double left = next->durationSec;
+    for (const auto& voice : voices)
+    {
+      if (voice.label.startsWith(next->number))
+      {
+        const double total = voice.lengthSec > 0.0 ? voice.lengthSec : next->durationSec;
+        left = juce::jmax(0.0, total - voice.positionSec);
+        break;
+      }
+    }
+    const int totalTenths = (int) std::llround(left * 10.0);
+    const int mins = totalTenths / 600;
+    const int secs = (totalTenths / 10) % 60;
+    const int tenths = totalTenths % 10;
+    transportBar.setRemainingText(cuedeck::u8s(u8"Restante ")
+                                  + juce::String::formatted("%02d:%02d.%d", mins, secs, tenths));
+  }
   else
-    transportBar.setNextCueText("(nenhuma)");
+  {
+    transportBar.setNextCueText(cuedeck::u8s(u8"(nenhuma)"));
+    transportBar.setRemainingText({});
+  }
 
   cuesView.refresh(project.cues, session.cues().selectedIndex(), voices);
+  cuesView.setStandbyIndex(session.cues().standbyIndex());
+  cueLibrary.setEntries(session.library().getEntries());
 
   if (const auto* sel = session.cues().selectedCue())
     cueInspector.setCue(sel);
@@ -282,18 +486,42 @@ void MainComponent::refreshAll()
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
   settingsView.setSyncLocked(session.timecode().isLocked());
-  statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+  if (auto* rearm = rearmButton(*this))
+  {
+    const bool panicked = session.engine().isPanicked();
+    rearm->setVisible(panicked);
+    if (panicked)
+      rearm->toFront(false);
+  }
+  if (session.engine().isPanicked())
+    statusBar.setText(cuedeck::u8s(u8"PANIC activo. Prima Rearmar antes do GO."),
+                      juce::dontSendNotification);
+  else
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
+  // Atalho antes do comando: não depende de o campo consumir a tecla.
+  // O rato continua a chamar onGo e onPanic directamente.
+  if (textEditorHasKeyboardFocus())
+    return false;
+
   if (key == juce::KeyPress::spaceKey)
   {
+    if (transportKeyLatch.spaceHeld)
+      return true;
+
+    transportKeyLatch.spaceHeld = true;
     onGo();
     return true;
   }
   if (key == juce::KeyPress::escapeKey)
   {
+    if (transportKeyLatch.escapeHeld)
+      return true;
+
+    transportKeyLatch.escapeHeld = true;
     onPanic();
     return true;
   }
@@ -303,7 +531,10 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 void MainComponent::onGo()
 {
   if (session.engine().isPanicked())
-    session.engine().clearPanic();
+  {
+    refreshAll();
+    return;
+  }
   session.dispatcher().dispatch(cuedeck::control::Command::Go);
   const auto err = session.dispatcher().getLastError();
   if (err.isNotEmpty())

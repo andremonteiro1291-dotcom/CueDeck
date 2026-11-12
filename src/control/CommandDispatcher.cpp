@@ -1,18 +1,62 @@
 #include "control/CommandDispatcher.h"
 
+#include "app/Utf8.h"
 #include "media/MediaLibrary.h"
 
+#include <algorithm>
 #include <cmath>
+
+namespace
+{
+bool isAutoFollowTransition(const juce::String& key)
+{
+  return key.equalsIgnoreCase("AutoFollow")
+      || key.equalsIgnoreCase("Auto-Follow")
+      || key.equalsIgnoreCase("Auto-segue")
+      || key.equalsIgnoreCase("Follow");
+}
+
+juce::String canonicalTransition(const juce::String& key)
+{
+  if (key.equalsIgnoreCase("AutoContinue")
+      || key.equalsIgnoreCase("Auto-Continue")
+      || key.equalsIgnoreCase("Auto-continua"))
+    return "AutoContinue";
+  if (isAutoFollowTransition(key))
+    return "AutoFollow";
+  return "Manual";
+}
+
+bool isDeferredCueType(const juce::String& type)
+{
+  return type.equalsIgnoreCase("Group")
+      || type.equalsIgnoreCase("Wait")
+      || type.equalsIgnoreCase("Playlist");
+}
+}
 
 namespace cuedeck::control
 {
+CommandDispatcher::~CommandDispatcher()
+{
+  if (engine != nullptr)
+    engine->setNaturalEndHandler(nullptr);
+}
+
 void CommandDispatcher::bind(cuedeck::cues::CueScheduler& s,
                              cuedeck::audio::AudioEngine& e,
                              cuedeck::persistence::ProjectStore& st)
 {
+  if (engine != nullptr && engine != &e)
+    engine->setNaturalEndHandler(nullptr);
+
   scheduler = &s;
   engine = &e;
   store = &st;
+  engine->setNaturalEndHandler([this](const juce::String& cueId)
+  {
+    onVoiceEndedNaturally(cueId);
+  });
 }
 
 void CommandDispatcher::selectCue(const juce::String& cueId)
@@ -31,56 +75,16 @@ void CommandDispatcher::dispatch(Command command)
   switch (command)
   {
     case Command::Go:
-    {
-      if (auto req = scheduler->go())
-      {
-        if (req->generation != scheduler->currentGeneration())
-          break;
-
-        lastGeneration = req->generation;
-        lastStopFadeSec = req->fadeSec;
-
-        // A definição guardada no projecto é a fonte do ficheiro. O scheduler
-        // pode estar uma cópia atrás depois de importar.
-        if (store != nullptr)
-        {
-          for (const auto& cue : store->getProject().cues)
-          {
-            if (cue.id == req->cueId)
-            {
-              req->mediaPath = cue.mediaPath;
-              req->gainDb = cue.gainDb;
-              req->fadeSec = cue.fadeSec;
-              if (! cue.busSends.empty())
-                req->busId = cue.busSends.front().busId;
-              break;
-            }
-          }
-        }
-
-        auto path = juce::File(req->mediaPath);
-        if (! path.existsAsFile())
-          path = cuedeck::media::MediaLibrary::resolvePath(req->mediaPath);
-        if (! path.existsAsFile())
-        {
-          lastError = "Ficheiro em falta: " + req->mediaPath;
-          break;
-        }
-
-        juce::String error;
-        const auto& label = req->label.isNotEmpty() ? req->label : req->cueId;
-        if (! engine->playFile(path, req->busId, label, req->gainDb, req->cueId, error))
-          lastError = error.isNotEmpty() ? error : juce::String("Falha ao reproduzir o ficheiro.");
-        else
-          lastError.clear();
-      }
+      // A standby é a única cue deste GO. AutoFollow não arranca já:
+      // o motor avisa quando a região acaba sozinha e aí parte a seguinte.
+      fireStandbyCue();
       break;
-    }
     case Command::PauseAll:
       engine->pauseAll();
       break;
     case Command::StopAll:
     {
+      followArms.clear();
       const int fadeMs = lastStopFadeSec > 0.0
                            ? juce::jmax(1, (int) std::lround(lastStopFadeSec * 1000.0))
                            : 100;
@@ -88,6 +92,7 @@ void CommandDispatcher::dispatch(Command command)
       break;
     }
     case Command::Panic:
+      followArms.clear();
       scheduler->invalidateGenerations();
       engine->panic();
       break;
@@ -95,6 +100,213 @@ void CommandDispatcher::dispatch(Command command)
       break;
   }
 
-  juce::ignoreUnused(store);
+}
+
+void CommandDispatcher::fireStandbyCue()
+{
+  if (scheduler == nullptr || engine == nullptr)
+    return;
+
+  const auto* standby = scheduler->standbyCue();
+  if (standby == nullptr)
+    return;
+
+  const auto cueId = standby->id;
+  const auto cueLabel = standby->number + cuedeck::u8s(u8" — ") + standby->name;
+  const auto schedulerPath = standby->mediaPath;
+  const auto rawTransition = standby->transition;
+  juce::String playedTransition = canonicalTransition(rawTransition);
+
+  juce::String mediaPath = schedulerPath;
+  juce::String busId = standby->busSends.empty() ? "bus.pa" : standby->busSends.front().busId;
+  double gainDb = standby->gainDb;
+  double fadeSec = standby->fadeSec;
+  double startSec = standby->startSec;
+  double endSec = standby->endSec;
+  double fadeInSec = standby->fadeInSec;
+  double fadeOutSec = standby->fadeOutSec > 0.0 ? standby->fadeOutSec : standby->fadeSec;
+  bool regionLoop = standby->loop;
+
+  // A definição guardada no projecto é a fonte do ficheiro. O scheduler
+  // pode estar uma cópia atrás depois de importar.
+  if (store != nullptr)
+  {
+    for (const auto& cue : store->getProject().cues)
+    {
+      if (cue.id != cueId)
+        continue;
+      mediaPath = cue.mediaPath;
+      gainDb = cue.gainDb;
+      fadeSec = cue.fadeSec;
+      startSec = cue.startSec;
+      endSec = cue.endSec;
+      fadeInSec = cue.fadeInSec;
+      fadeOutSec = cue.fadeOutSec > 0.0 ? cue.fadeOutSec : cue.fadeSec;
+      regionLoop = cue.loop;
+      playedTransition = canonicalTransition(cue.transition);
+      if (! cue.busSends.empty())
+        busId = cue.busSends.front().busId;
+      break;
+    }
+  }
+
+  // Sem ficheiro, ou com o ficheiro em falta, o GO fica mudo e a standby não se mexe.
+  if (mediaPath.isEmpty())
+  {
+    lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
+    return;
+  }
+
+  auto path = juce::File(mediaPath);
+  if (! path.existsAsFile())
+    path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+  if (! path.existsAsFile())
+  {
+    lastError = cuedeck::u8s(u8"Ficheiro em falta: ") + mediaPath;
+    return;
+  }
+
+  const int indexBefore = scheduler->standbyIndex();
+  std::optional<cuedeck::cues::PlayRequest> req;
+
+  if (schedulerPath.isNotEmpty())
+  {
+    req = scheduler->go();
+    if (! req.has_value())
+    {
+      lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
+      return;
+    }
+
+    if (req->generation != scheduler->currentGeneration())
+    {
+      scheduler->armStandby(indexBefore);
+      return;
+    }
+  }
+  else
+  {
+    // A cópia do scheduler não tem caminho; o projecto tem um ficheiro válido.
+    cuedeck::cues::PlayRequest built;
+    built.cueId = cueId;
+    built.label = cueLabel;
+    built.transition = canonicalTransition(rawTransition);
+    built.generation = scheduler->currentGeneration();
+    req = built;
+    if (built.transition != "AutoFollow" && indexBefore + 1 < scheduler->cueCount())
+      scheduler->armStandby(indexBefore + 1);
+  }
+
+  req->mediaPath = mediaPath;
+  req->busId = busId;
+  req->gainDb = gainDb;
+  req->fadeSec = fadeSec;
+  req->startSec = startSec;
+  req->endSec = endSec;
+  req->fadeInSec = fadeInSec;
+  req->loop = regionLoop;
+
+  cuedeck::audio::PlayRegion region;
+  region.startSec = req->startSec;
+  region.endSec = req->endSec;
+  region.fadeInSec = req->fadeInSec;
+  region.fadeOutSec = fadeOutSec;
+  region.loop = req->loop;
+
+  juce::String error;
+  const auto& label = req->label.isNotEmpty() ? req->label : req->cueId;
+  if (! engine->playFile(path, req->busId, label, req->gainDb, req->cueId, region, error))
+  {
+    scheduler->armStandby(indexBefore);
+    lastError = error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível reproduzir o ficheiro.");
+    return;
+  }
+
+  lastGeneration = req->generation;
+  lastStopFadeSec = req->fadeSec;
+  lastError.clear();
+  rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
+}
+
+void CommandDispatcher::rememberFollow(const juce::String& cueId,
+                                       const juce::String& transition,
+                                       bool loop,
+                                       std::uint64_t generation)
+{
+  followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
+                                  [&](const FollowArm& arm) { return arm.cueId == cueId; }),
+                   followArms.end());
+  if (transition == "AutoFollow" && ! loop)
+    followArms.push_back({ cueId, generation });
+}
+
+void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
+{
+  if (scheduler == nullptr || engine == nullptr || store == nullptr || cueId.isEmpty())
+    return;
+  if (engine->isPanicked())
+    return;
+
+  const auto generation = scheduler->currentGeneration();
+  bool matched = false;
+  followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
+                                  [&](const FollowArm& arm)
+                                  {
+                                    if (arm.cueId != cueId)
+                                      return false;
+                                    if (arm.generation == generation)
+                                      matched = true;
+                                    return true;
+                                  }),
+                   followArms.end());
+  if (! matched)
+    return;
+
+  const auto& cues = store->getProject().cues;
+  int index = -1;
+  for (int i = 0; i < (int) cues.size(); ++i)
+  {
+    if (cues[(size_t) i].id == cueId)
+    {
+      index = i;
+      break;
+    }
+  }
+  if (index < 0 || index + 1 >= (int) cues.size())
+    return;
+
+  const auto& ended = cues[(size_t) index];
+  if (ended.loop || canonicalTransition(ended.transition) != "AutoFollow")
+    return;
+
+  const auto& next = cues[(size_t) (index + 1)];
+  if (isDeferredCueType(next.type) || isDeferredCueType(ended.type))
+    return;
+
+  juce::String mediaPath = next.mediaPath;
+  if (mediaPath.isEmpty())
+  {
+    lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
+    return;
+  }
+  auto path = juce::File(mediaPath);
+  if (! path.existsAsFile())
+    path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+  if (! path.existsAsFile())
+  {
+    lastError = cuedeck::u8s(u8"Ficheiro em falta: ") + mediaPath;
+    return;
+  }
+
+  const int previous = scheduler->standbyIndex();
+  scheduler->armStandby(index + 1);
+  const auto* armed = scheduler->standbyCue();
+  if (armed == nullptr || armed->id != next.id || isDeferredCueType(armed->type))
+  {
+    scheduler->armStandby(previous);
+    return;
+  }
+
+  fireStandbyCue();
 }
 }

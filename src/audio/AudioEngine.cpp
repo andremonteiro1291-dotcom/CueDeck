@@ -1,4 +1,5 @@
 #include "audio/AudioEngine.h"
+#include "app/Utf8.h"
 
 #include <cmath>
 
@@ -7,6 +8,7 @@ namespace cuedeck::audio
 AudioEngine::AudioEngine()
 {
   formatManager.registerBasicFormats();
+  pendingNaturalEnds.reserve(8);
   for (auto& m : meterPeakL) m.store(0.0f);
   for (auto& m : meterPeakR) m.store(0.0f);
 }
@@ -35,6 +37,12 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
 
 void AudioEngine::shutdown()
 {
+  cancelPendingUpdate();
+  {
+    const juce::ScopedLock sl(lock);
+    pendingNaturalEnds.clear();
+    naturalEndHandler = nullptr;
+  }
   deviceManager.removeAudioCallback(this);
   stopAllImmediate();
   deviceManager.closeAudioDevice();
@@ -86,15 +94,28 @@ bool AudioEngine::isBusMuted(const juce::String& busId) const
 
 void AudioEngine::freeVoice(Voice& v)
 {
-  v.transport.stop();
+  // setSource(nullptr) corta a voz sem esperar pelo callback.
+  // transport.stop() dorme até o callback marcar `stopped`, mas o callback
+  // precisa de `lock` — e este método já corre com `lock` tomado
+  // (ou dentro do próprio callback).
   v.transport.setSource(nullptr);
   v.source.reset();
   v.inUse = false;
   v.paused = false;
   v.stopping = false;
+  v.loopRegion = false;
   v.voiceGain = 1.0f;
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
+  v.fadeInGain = 1.0f;
+  v.fadeInSec = 0.0;
+  v.fadeOutSec = 0.0;
+  v.blockOriginSec = 0.0;
+  v.renderedInBlock = 0;
+  v.loopRestartSample = -1;
+  v.loopedOnce = false;
+  v.regionStartSec = 0.0;
+  v.regionEndSec = 0.0;
   v.label = {};
   v.cueId = {};
   v.lengthSec = 0.0;
@@ -129,6 +150,36 @@ void AudioEngine::setLiveCueGainDb(const juce::String& cueId, double gainDb)
       v.targetVoiceGain.store(linear);
 }
 
+void AudioEngine::setNaturalEndHandler(std::function<void(const juce::String&)> handler)
+{
+  const juce::ScopedLock sl(lock);
+  naturalEndHandler = std::move(handler);
+}
+
+void AudioEngine::queueNaturalEnd(const juce::String& cueId)
+{
+  if (cueId.isEmpty() || panicked.load())
+    return;
+  pendingNaturalEnds.push_back(cueId);
+  triggerAsyncUpdate();
+}
+
+void AudioEngine::handleAsyncUpdate()
+{
+  std::vector<juce::String> ended;
+  std::function<void(const juce::String&)> handler;
+  {
+    const juce::ScopedLock sl(lock);
+    ended.swap(pendingNaturalEnds);
+    handler = naturalEndHandler;
+  }
+
+  if (handler == nullptr)
+    return;
+  for (const auto& cueId : ended)
+    handler(cueId);
+}
+
 bool AudioEngine::playFile(const juce::File& file,
                            const juce::String& busId,
                            const juce::String& label,
@@ -136,21 +187,46 @@ bool AudioEngine::playFile(const juce::File& file,
                            const juce::String& cueId,
                            juce::String& error)
 {
+  return playFile(file, busId, label, gainDb, cueId, {}, error);
+}
+
+bool AudioEngine::playFile(const juce::File& file,
+                           const juce::String& busId,
+                           const juce::String& label,
+                           double gainDb,
+                           const juce::String& cueId,
+                           const PlayRegion& region,
+                           juce::String& error)
+{
   if (panicked.load())
   {
-    error = "Motor em PANIC; rearme necessário.";
+    error = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
     return false;
   }
 
   std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
   if (reader == nullptr)
   {
-    error = "Não foi possível ler o ficheiro de áudio.";
+    error = cuedeck::u8s(u8"Não foi possível ler o ficheiro de áudio.");
     return false;
   }
 
   const double lengthSec = reader->lengthInSamples / juce::jmax(1.0, reader->sampleRate);
   const float voiceGainLin = (float) std::pow(10.0, gainDb / 20.0);
+
+  double startSec = std::isfinite(region.startSec) ? juce::jmax(0.0, region.startSec) : 0.0;
+  double endSec = std::isfinite(region.endSec) ? juce::jmax(0.0, region.endSec) : 0.0;
+  const double fadeInSec = std::isfinite(region.fadeInSec) ? juce::jmax(0.0, region.fadeInSec) : 0.0;
+  const double fadeOutSec = std::isfinite(region.fadeOutSec) ? juce::jmax(0.0, region.fadeOutSec) : 0.0;
+
+  if (lengthSec > 0.05 && startSec >= lengthSec)
+  {
+    error = cuedeck::u8s(u8"O início da região está para além do fim do ficheiro.");
+    return false;
+  }
+
+  if (lengthSec > 0.0 && endSec > lengthSec)
+    endSec = lengthSec;
 
   const juce::ScopedLock sl(lock);
   const int idx = findFreeVoice();
@@ -164,11 +240,19 @@ bool AudioEngine::playFile(const juce::File& file,
   freeVoice(v);
   v.source = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
   v.transport.setSource(v.source.get(), 0, nullptr, v.source->getAudioFormatReader()->sampleRate);
+  // prepareToPlay debaixo de `lock` não espera pelo callback: só entra no
+  // callbackLock do transport. O callback adquire `lock` antes desse
+  // callbackLock, por isso não há espera cruzada.
   v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
   v.busId = busId;
   v.label = label;
   v.cueId = cueId;
   v.lengthSec = lengthSec;
+  v.regionStartSec = startSec;
+  v.regionEndSec = endSec;
+  v.fadeInSec = fadeInSec;
+  v.fadeOutSec = fadeOutSec;
+  v.loopRegion = region.loop;
   v.inUse = true;
   v.paused = false;
   v.stopping = false;
@@ -176,7 +260,8 @@ bool AudioEngine::playFile(const juce::File& file,
   v.targetVoiceGain.store(voiceGainLin);
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
-  v.transport.setPosition(0.0);
+  v.fadeInGain = fadeInSec > 0.0 ? 0.0f : 1.0f;
+  v.transport.setPosition(startSec);
   v.transport.start();
   return true;
 }
@@ -191,7 +276,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
     const auto names = getAvailableDeviceNames();
     if (! names.contains(preferredDeviceName))
     {
-      error = "Dispositivo de áudio «" + preferredDeviceName + "» não encontrado.";
+      error = cuedeck::u8s(u8"Dispositivo de áudio «") + preferredDeviceName + cuedeck::u8s(u8"» não encontrado.");
       status = "dispositivo em falta";
       return false;
     }
@@ -209,7 +294,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   const juce::String juceError = deviceManager.setAudioDeviceSetup(setup, true);
   if (juceError.isNotEmpty())
   {
-    error = "Falha ao configurar o dispositivo de áudio: " + juceError;
+    error = cuedeck::u8s(u8"Falha ao configurar o dispositivo de áudio: ") + juceError;
     status = "falha device";
     return false;
   }
@@ -250,7 +335,13 @@ void AudioEngine::pauseAll()
 {
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
-    if (v.inUse && v.transport.isPlaying()) { v.transport.stop(); v.paused = true; }
+  {
+    if (! v.inUse || ! v.transport.isPlaying())
+      continue;
+    // A pausa é a flag `paused`: o callback deixa de puxar áudio.
+    // transport.stop() espera pelo callback enquanto temos `lock`.
+    v.paused = true;
+  }
 }
 
 void AudioEngine::resumeAll()
@@ -265,6 +356,11 @@ void AudioEngine::panic()
 {
   panicked.store(true);
   stopAllImmediate();
+  {
+    const juce::ScopedLock sl(lock);
+    pendingNaturalEnds.clear();
+  }
+  cancelPendingUpdate();
   status = "PANIC";
 }
 
@@ -376,6 +472,134 @@ void AudioEngine::decayMeters(int numSamples)
   }
 }
 
+bool AudioEngine::rewindToRegionStart(Voice& v)
+{
+  const double regionEnd = v.regionEndSec > v.regionStartSec ? v.regionEndSec : v.lengthSec;
+  if (! (regionEnd > v.regionStartSec))
+    return false;
+
+  v.transport.setPosition(v.regionStartSec);
+  if (! v.transport.isPlaying())
+    v.transport.start();
+
+  // A volta não leva fade: recomeça no ganho da cue.
+  v.fadeInGain = 1.0f;
+  v.loopedOnce = true;
+
+  const double halfSample = 0.5 / (double) juce::jmax(1, currentSampleRate);
+  return v.transport.getCurrentPosition() + halfSample < regionEnd;
+}
+
+float AudioEngine::regionEnvelope(const Voice& v, double filePos) const noexcept
+{
+  float env = 1.0f;
+  if (v.fadeInSec > 0.0)
+  {
+    const double elapsed = filePos - v.regionStartSec;
+    env *= (float) juce::jlimit(0.0, 1.0, elapsed / v.fadeInSec);
+  }
+
+  // Sem loop, o fade-out chega a zero em endSec e não passa da região.
+  const bool explicitEnd = v.regionEndSec > v.regionStartSec;
+  if (! v.loopRegion && explicitEnd && v.fadeOutSec > 0.0)
+  {
+    const double remaining = v.regionEndSec - filePos;
+    env *= (float) juce::jlimit(0.0, 1.0, remaining / v.fadeOutSec);
+  }
+  return env;
+}
+
+bool AudioEngine::pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int numSamples)
+{
+  // endSec > startSec limita a região; 0 toca até ao fim do ficheiro.
+  // Com loop, a voz volta a startSec em ganho cheio em vez de ser libertada.
+  v.blockOriginSec = v.transport.getCurrentPosition();
+  v.renderedInBlock = 0;
+  v.loopRestartSample = -1;
+
+  const bool explicitEnd = v.regionEndSec > v.regionStartSec;
+  const double regionEnd = explicitEnd ? v.regionEndSec : v.lengthSec;
+  const bool constrain = v.loopRegion || explicitEnd;
+
+  auto atBoundary = [&](int sampleIndex) -> bool
+  {
+    if (v.loopRegion && rewindToRegionStart(v))
+    {
+      if (v.loopRestartSample < 0)
+        v.loopRestartSample = sampleIndex;
+      return false;
+    }
+    v.renderedInBlock = sampleIndex;
+    return true;
+  };
+
+  if (! constrain || numSamples <= 0)
+  {
+    if (numSamples <= 0)
+      return false;
+
+    juce::AudioSourceChannelInfo info(&dest, 0, numSamples);
+    v.transport.getNextAudioBlock(info);
+    v.renderedInBlock = numSamples;
+    return v.lengthSec > 0.05 && v.transport.hasStreamFinished();
+  }
+
+  const double halfSample = 0.5 / (double) juce::jmax(1, currentSampleRate);
+  int rendered = 0;
+  int spins = 0;
+
+  while (rendered < numSamples)
+  {
+    if (++spins > numSamples + 2)
+    {
+      v.renderedInBlock = rendered;
+      return true;
+    }
+
+    const double pos = v.transport.getCurrentPosition();
+    if (pos + halfSample >= regionEnd || v.transport.hasStreamFinished())
+    {
+      if (atBoundary(rendered))
+        return true;
+      continue;
+    }
+
+    const double remainSec = regionEnd - pos;
+    int remainSamples = (int) std::floor(remainSec * (double) juce::jmax(1, currentSampleRate));
+    if (remainSamples < 1)
+    {
+      if (atBoundary(rendered))
+        return true;
+      continue;
+    }
+
+    const int chunk = juce::jmin(numSamples - rendered, remainSamples);
+    const double posBefore = pos;
+
+    juce::AudioSourceChannelInfo info(&dest, rendered, chunk);
+    v.transport.getNextAudioBlock(info);
+    rendered += chunk;
+
+    const double posAfter = v.transport.getCurrentPosition();
+    const bool atEnd = posAfter + halfSample >= regionEnd || v.transport.hasStreamFinished();
+    if (atEnd)
+    {
+      if (atBoundary(rendered))
+        return true;
+      continue;
+    }
+
+    if (posAfter <= posBefore + 1.0e-9)
+    {
+      v.renderedInBlock = rendered;
+      return true;
+    }
+  }
+
+  v.renderedInBlock = rendered;
+  return false;
+}
+
 void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
   currentSampleRate = (int) device->getCurrentSampleRate();
@@ -417,8 +641,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     if (! v.inUse || v.paused) continue;
 
     temp.clear();
-    juce::AudioSourceChannelInfo info(&temp, 0, numSamples);
-    v.transport.getNextAudioBlock(info);
+    const bool alreadyLooped = v.loopedOnce;
+    const bool regionDone = pullRegionAudio(v, temp, numSamples);
+    const double sampleSec = 1.0 / (double) juce::jmax(1, currentSampleRate);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -433,25 +658,28 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
         v.voiceGain = juce::jmin(target, v.voiceGain + step);
       else if (v.voiceGain > target)
         v.voiceGain = juce::jmax(target, v.voiceGain - step);
-      const float g = v.fadeGain * v.voiceGain;
+
+      float env = 1.0f;
+      if (i < v.renderedInBlock)
+      {
+        const bool atFullGain = alreadyLooped
+                                || (v.loopRestartSample >= 0 && i >= v.loopRestartSample);
+        env = atFullGain ? 1.0f : regionEnvelope(v, v.blockOriginSec + (double) i * sampleSec);
+      }
+      const float g = v.fadeGain * v.voiceGain * env;
       for (int ch = 0; ch < temp.getNumChannels(); ++ch)
         temp.getWritePointer(ch)[i] *= g;
     }
 
-    const bool knownLength = v.lengthSec > 0.05;
-    const bool finished = knownLength && v.transport.hasStreamFinished();
+    const bool finished = regionDone;
     if (v.stopping && v.fadeGain <= 0.0f)
     {
       freeVoice(v);
       continue;
     }
-    if (v.busId == "bus.preview")
-    {
-      if (finished)
-        freeVoice(v);
-      continue;
-    }
 
+    // Preview e click não entram na mistura do PA. Os medidores do bus mantêm-se.
+    const bool toPa = v.busId != "bus.preview" && v.busId != "bus.click";
     const float gain = busGainLinear(v.busId);
     const int outCh = juce::jmin(2, numOutputChannels);
 
@@ -468,7 +696,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       for (int i = 0; i < numSamples; ++i)
       {
         const float s = src[i] * gain;
-        dst[i] += s;
+        if (toPa)
+          dst[i] += s;
         if (ch == 0) peakL = juce::jmax(peakL, std::abs(s));
         else peakR = juce::jmax(peakR, std::abs(s));
       }
@@ -481,7 +710,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     }
 
     if (finished)
+    {
+      // Stop marca stopping; Panic liberta a voz sem passar por aqui.
+      // Loop não acaba: a região recomeça e não chega a finished.
+      if (! v.stopping && ! v.loopRegion)
+        queueNaturalEnd(v.cueId);
       freeVoice(v);
+    }
   }
 }
 }

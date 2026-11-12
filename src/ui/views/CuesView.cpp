@@ -1,4 +1,5 @@
 #include "ui/views/CuesView.h"
+#include "app/Utf8.h"
 
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
@@ -26,7 +27,7 @@ CuesView::CuesView()
 {
   using namespace tokens;
 
-  titleLabel.setText("Cues — Operação de espetáculo", juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Cues — Operação de espetáculo"), juce::dontSendNotification);
   titleLabel.setFont(juce::FontOptions(16.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
@@ -79,6 +80,14 @@ void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& n
   repaint();
 }
 
+void CuesView::setStandbyIndex(int index)
+{
+  if (standbyIndex == index)
+    return;
+  standbyIndex = index;
+  list.repaint();
+}
+
 int CuesView::getNumRows()
 {
   return (int) cues.size();
@@ -87,17 +96,32 @@ int CuesView::getNumRows()
 CuesView::ColumnLayout CuesView::layoutColumns(int width) const
 {
   ColumnLayout c;
-  const int pad = 10;
+  const int pad = 8;
+  const int gap = 6;
   c.numX = pad;
-  c.numW = 44;
-  c.outW = 78;
-  c.durW = 72;
-  c.stateW = juce::jlimit(140, 200, width / 4);
-  c.nameX = c.numX + c.numW + 8;
-  c.outX = width - pad - c.outW;
-  c.durX = c.outX - 8 - c.durW;
-  c.stateX = c.durX - 8 - c.stateW;
-  c.nameW = juce::jmax(80, c.stateX - 8 - c.nameX);
+  c.numW = 40;
+  c.transW = 108;
+  c.outW = 68;
+  c.remainW = 70;
+  c.durW = 70;
+  c.stateW = juce::jlimit(148, 176, width / 5);
+
+  const int gaps = gap * 6;
+  const int fixed = c.numW + c.stateW + c.durW + c.remainW + c.outW + c.transW;
+  int nameW = width - pad * 2 - fixed - gaps;
+  if (nameW < 56)
+  {
+    c.stateW = juce::jmax(136, c.stateW - (56 - nameW));
+    nameW = width - pad * 2 - (c.numW + c.stateW + c.durW + c.remainW + c.outW + c.transW) - gaps;
+  }
+
+  c.nameW = juce::jmax(40, nameW);
+  c.nameX = c.numX + c.numW + gap;
+  c.stateX = c.nameX + c.nameW + gap;
+  c.durX = c.stateX + c.stateW + gap;
+  c.remainX = c.durX + c.durW + gap;
+  c.outX = c.remainX + c.remainW + gap;
+  c.transX = c.outX + c.outW + gap;
   return c;
 }
 
@@ -107,17 +131,19 @@ void CuesView::paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const
   g.setColour(tokens::textSecondary);
   g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
 
-  auto draw = [&](int x, int w, const char* t)
+  auto draw = [&](int x, int w, const juce::String& t)
   {
     g.drawText(t, area.getX() + x, area.getY(), w, area.getHeight(),
                juce::Justification::centredLeft, false);
   };
 
-  draw(cols.numX, cols.numW, "Nº");
+  draw(cols.numX, cols.numW, cuedeck::u8s(u8"Nº"));
   draw(cols.nameX, cols.nameW, "Nome");
   draw(cols.stateX, cols.stateW, "Estado");
-  draw(cols.durX, cols.durW, "Duração");
-  draw(cols.outX, cols.outW, "Saída");
+  draw(cols.durX, cols.durW, cuedeck::u8s(u8"Duração"));
+  draw(cols.remainX, cols.remainW, "Restante");
+  draw(cols.outX, cols.outW, cuedeck::u8s(u8"Saída"));
+  draw(cols.transX, cols.transW, cuedeck::u8s(u8"Transição"));
 }
 
 void CuesView::paintListBoxItem(int rowNumber,
@@ -132,11 +158,15 @@ void CuesView::paintListBoxItem(int rowNumber,
   const auto& cue = cues[(size_t) rowNumber];
   const auto* voice = findVoiceForCue(cue.name);
   const bool playing = voice != nullptr && voice->playing;
-  const bool ready = rowNumber == selectedIndex;
+  const bool selected = rowNumber == selectedIndex;
+  const bool standby = rowNumber == standbyIndex;
 
   auto bounds = juce::Rectangle<float>(0.0f, 1.0f, (float) width, (float) height - 2.0f);
+  const auto warning = fileWarningFor(cue);
+  // Ciano = cue que o GO dispara. A selecção do inspector é o contorno, à parte.
+  const bool standbyReady = standby && ! playing && warning.isEmpty();
 
-  if (ready && ! playing)
+  if (standbyReady)
   {
     g.setColour(tokens::accent);
     g.fillRoundedRectangle(bounds.reduced(2.0f), 6.0f);
@@ -147,17 +177,43 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.fillRoundedRectangle(bounds.reduced(2.0f), 6.0f);
   }
 
-  const auto cols = layoutColumns(width);
-  const auto textColour = (ready && ! playing) ? tokens::background : tokens::text;
-  const auto secondary = (ready && ! playing) ? tokens::background.withAlpha(0.75f)
-                                              : tokens::textSecondary;
+  if (standby && ! standbyReady)
+  {
+    g.setColour(tokens::warning);
+    g.drawRoundedRectangle(bounds.reduced(3.0f), 6.0f, 2.0f);
+  }
 
-  // Nº
-  g.setColour(secondary);
+  if (selected)
+  {
+    const float inset = (standby && ! standbyReady) ? 6.0f : 3.0f;
+    g.setColour(standbyReady ? tokens::background : tokens::blue);
+    g.drawRoundedRectangle(bounds.reduced(inset), 6.0f, 2.0f);
+  }
+
+  const auto cols = layoutColumns(width);
+  const auto textColour = standbyReady ? tokens::background : tokens::text;
+  const auto secondary = standbyReady ? tokens::background.withAlpha(0.75f)
+                                      : tokens::textSecondary;
+
+  // Nº é o gesto de armar: contorno sempre, preenchimento quando já é a standby.
+  auto numCell = juce::Rectangle<float>((float) cols.numX,
+                                        (float) height * 0.5f - 11.0f,
+                                        (float) juce::jmax(18, cols.numW - 6),
+                                        22.0f);
+  if (standby)
+  {
+    g.setColour(standbyReady ? tokens::background : tokens::warning);
+    g.fillRoundedRectangle(numCell, 4.0f);
+    g.setColour(standbyReady ? tokens::accent : tokens::background);
+  }
+  else
+  {
+    g.setColour(secondary);
+    g.drawRoundedRectangle(numCell, 4.0f, 1.4f);
+    g.setColour(textColour);
+  }
   g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-  g.drawText(cue.number,
-             cols.numX, 0, cols.numW, height,
-             juce::Justification::centredLeft, false);
+  g.drawText(cue.number, numCell.toNearestInt(), juce::Justification::centred, false);
 
   // Nome
   g.setColour(textColour);
@@ -171,8 +227,16 @@ void CuesView::paintListBoxItem(int rowNumber,
              cols.nameX, height / 2 - 2, cols.nameW, height / 2,
              juce::Justification::centredLeft, true);
 
-  // Estado
-  if (playing)
+  // Sem ficheiro e ficheiro em falta ficam visíveis mesmo na standby ou na selecção.
+  if (warning.isNotEmpty())
+  {
+    g.setColour(tokens::danger);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText(warning,
+               cols.stateX, 0, cols.stateW, height,
+               juce::Justification::centredLeft, true);
+  }
+  else if (playing)
   {
     g.setColour(tokens::playing);
     const float cy = (float) height * 0.5f;
@@ -197,33 +261,20 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.setColour(tokens::playing);
     g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * progress), 2.0f);
   }
-  else if (ready)
+  else if (standby)
   {
-    g.setColour(tokens::background);
-    g.fillEllipse((float) cols.stateX + 2.0f, (float) height * 0.5f - 6.0f, 12.0f, 12.0f);
-    g.setColour(tokens::background.brighter(0.2f));
-    juce::Path tri;
-    const float cx = (float) cols.stateX + 8.0f;
-    const float cy = (float) height * 0.5f;
-    tri.addTriangle(cx - 3.0f, cy - 4.0f, cx - 3.0f, cy + 4.0f, cx + 4.0f, cy);
-    g.fillPath(tri);
-
+    g.setColour(textColour);
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.setColour(tokens::background);
-    g.drawText("PRONTA",
-               cols.stateX + 18, 0, cols.stateW - 18, height,
+    g.drawText(cuedeck::u8s(u8"pronta"),
+               cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
   else
   {
-    const auto resolved = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
-    const bool missing = ! resolved.existsAsFile();
-    g.setColour(missing ? tokens::danger : tokens::textSecondary);
-    g.drawEllipse((float) cols.stateX + 2.0f, (float) height * 0.5f - 6.0f, 12.0f, 12.0f, 1.5f);
-    g.setFont(juce::FontOptions(11.0f, missing ? juce::Font::bold : juce::Font::plain));
-    g.setColour(missing ? tokens::danger : tokens::text);
-    g.drawText(missing ? "FICHEIRO EM FALTA" : "EM ESPERA",
-               cols.stateX + 18, 0, cols.stateW - 18, height,
+    g.setColour(secondary);
+    g.setFont(juce::FontOptions(11.0f));
+    g.drawText("em espera",
+               cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
 
@@ -234,23 +285,38 @@ void CuesView::paintListBoxItem(int rowNumber,
              cols.durX, 0, cols.durW, height,
              juce::Justification::centredLeft, false);
 
+  // Restante: conta atrás só enquanto esta cue está a tocar.
+  g.setColour(playing ? tokens::playing : secondary);
+  g.setFont(juce::FontOptions(12.0f, playing ? juce::Font::bold : juce::Font::plain));
+  g.drawText(formatDuration(remainingSeconds(cue, voice, playing)),
+             cols.remainX, 0, cols.remainW, height,
+             juce::Justification::centredLeft, false);
+
   // Saída (pill)
   const auto out = outputLabelFor(cue);
   auto pill = juce::Rectangle<float>((float) cols.outX,
                                      (float) height * 0.5f - 9.0f,
-                                     (float) juce::jmin(cols.outW, 70),
+                                     (float) juce::jmin(cols.outW, 66),
                                      18.0f);
   const auto accent = colourFromHex(cue.colourHex, tokens::accent);
-  g.setColour((ready && ! playing) ? tokens::background.withAlpha(0.25f) : tokens::background);
+  g.setColour(standbyReady ? tokens::background.withAlpha(0.25f) : tokens::background);
   g.fillRoundedRectangle(pill, 4.0f);
-  g.setColour((ready && ! playing) ? tokens::background : accent);
+  g.setColour(standbyReady ? tokens::background : accent);
   g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
   g.drawText(out, pill.toNearestInt(), juce::Justification::centred, true);
+
+  // Transição
+  g.setColour(secondary);
+  g.setFont(juce::FontOptions(11.0f));
+  g.drawText(transitionLabelFor(cue),
+             cols.transX, 0, cols.transW, height,
+             juce::Justification::centredLeft, true);
 }
 
 void CuesView::listBoxItemClicked(int /*row*/, const juce::MouseEvent&)
 {
-  // Selecção tratada em selectedRowsChanged — sem disparo de áudio.
+  // O clique na linha só selecciona (selectedRowsChanged). Não dispara áudio.
+  // A célula Nº é tratada por NumberArmTarget e não chega aqui.
 }
 
 void CuesView::selectedRowsChanged(int lastRowSelected)
@@ -272,6 +338,43 @@ juce::String CuesView::formatDuration(double sec)
   const int secs = (totalTenths / 10) % 60;
   const int tenths = totalTenths % 10;
   return juce::String::formatted("%02d:%02d.%d", mins, secs, tenths);
+}
+
+double CuesView::remainingSeconds(const cuedeck::persistence::CueDefinition& cue,
+                                  const cuedeck::audio::VoiceSnapshot* voice,
+                                  bool playing)
+{
+  const double duration = juce::jmax(0.0, cue.durationSec);
+  if (! playing || voice == nullptr)
+    return duration;
+
+  const double length = voice->lengthSec > 0.0 ? voice->lengthSec : duration;
+  return juce::jmax(0.0, length - juce::jmax(0.0, voice->positionSec));
+}
+
+juce::String CuesView::transitionLabelFor(const cuedeck::persistence::CueDefinition& cue)
+{
+  const auto& key = cue.transition;
+  if (key.isEmpty() || key.equalsIgnoreCase("Manual"))
+    return "Manual";
+  if (key.equalsIgnoreCase("AutoContinue") || key.equalsIgnoreCase("Auto-Continue"))
+    return cuedeck::u8s(u8"Auto-continua");
+  if (key.equalsIgnoreCase("AutoFollow") || key.equalsIgnoreCase("Auto-Follow")
+      || key.equalsIgnoreCase("Follow"))
+    return cuedeck::u8s(u8"Auto-segue");
+  return key;
+}
+
+juce::String CuesView::fileWarningFor(const cuedeck::persistence::CueDefinition& cue)
+{
+  if (cue.mediaPath.isEmpty())
+    return cuedeck::u8s(u8"sem ficheiro");
+
+  const auto resolved = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
+  if (! resolved.existsAsFile())
+    return cuedeck::u8s(u8"ficheiro em falta");
+
+  return {};
 }
 
 juce::String CuesView::outputLabelFor(const cuedeck::persistence::CueDefinition& cue)
@@ -297,12 +400,12 @@ juce::String CuesView::outputLabelFor(const cuedeck::persistence::CueDefinition&
 
 const cuedeck::audio::VoiceSnapshot* CuesView::findVoiceForCue(const juce::String& cueName) const
 {
-  // O motor usa labels "NN — Nome"; aceitar match exacto ou por sufixo/contém.
+  // O motor usa labels cuedeck::u8s(u8"NN — Nome"); aceitar match exacto ou por sufixo/contém.
   auto matches = [&](const cuedeck::audio::VoiceSnapshot& v)
   {
     return v.label.equalsIgnoreCase(cueName)
            || v.label.endsWithIgnoreCase(cueName)
-           || v.label.containsIgnoreCase(" — " + cueName)
+           || v.label.containsIgnoreCase(cuedeck::u8s(u8" — ") + cueName)
            || v.label.containsIgnoreCase(" - " + cueName);
   };
 
@@ -313,5 +416,66 @@ const cuedeck::audio::VoiceSnapshot* CuesView::findVoiceForCue(const juce::Strin
     if (matches(v))
       return &v;
   return nullptr;
+}
+
+void CuesView::armStandbyFromNumber(int row)
+{
+  if (! juce::isPositiveAndBelow(row, (int) cues.size()))
+    return;
+
+  standbyIndex = row;
+  list.repaint();
+  if (onArmStandby)
+    onArmStandby(row);
+}
+
+CuesView::NumberArmTarget::NumberArmTarget(CuesView& ownerIn)
+  : owner(ownerIn)
+{
+  setInterceptsMouseClicks(true, false);
+  setRepaintsOnMouseActivity(false);
+  setWantsKeyboardFocus(false);
+  setMouseClickGrabsKeyboardFocus(false);
+  setMouseCursor(juce::MouseCursor::PointingHandCursor);
+}
+
+void CuesView::NumberArmTarget::setRow(int nextRow)
+{
+  row = nextRow;
+}
+
+bool CuesView::NumberArmTarget::hitTest(int x, int y)
+{
+  if (y < 0 || y >= getHeight())
+    return false;
+
+  const auto cols = owner.layoutColumns(getWidth());
+  return x >= cols.numX && x < cols.numX + cols.numW;
+}
+
+void CuesView::NumberArmTarget::mouseUp(const juce::MouseEvent& event)
+{
+  if (! event.mouseWasClicked() || event.mods.isPopupMenu())
+    return;
+  owner.armStandbyFromNumber(row);
+}
+
+juce::Component* CuesView::refreshComponentForRow(int rowNumber, bool, juce::Component* existing)
+{
+  if (! juce::isPositiveAndBelow(rowNumber, (int) cues.size()))
+  {
+    delete existing;
+    return nullptr;
+  }
+
+  auto* target = dynamic_cast<NumberArmTarget*>(existing);
+  if (target == nullptr)
+  {
+    delete existing;
+    target = new NumberArmTarget(*this);
+  }
+
+  target->setRow(rowNumber);
+  return target;
 }
 }

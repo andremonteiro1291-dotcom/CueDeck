@@ -10,7 +10,11 @@
 
 namespace cuedeck::ui
 {
-/** Lista tabular de cues — só selecção (sem disparo). */
+/**
+ * Lista tabular de cues.
+ * O clique na linha só selecciona. O clique na célula do número arma a standby.
+ * Não dispara áudio.
+ */
 class CuesView final : public juce::Component,
                        private juce::ListBoxModel
 {
@@ -21,12 +25,17 @@ public:
   void paint(juce::Graphics& g) override;
   void resized() override;
 
-  /** Actualiza cues, índice seleccionado e vozes activas (estado A REPRODUZIR). */
+  /** Actualiza cues, índice seleccionado e vozes (estado e tempo restante). */
   void refresh(const std::vector<cuedeck::persistence::CueDefinition>& cues,
                int selectedIndex,
                const std::vector<cuedeck::audio::VoiceSnapshot>& voices);
 
+  /** Linha em standby, distinta da selecção do inspector. -1 se não houver. */
+  void setStandbyIndex(int index);
+
   std::function<void(int)> onCueSelected;
+  /** Clique na célula Nº. Não selecciona a linha. */
+  std::function<void(int)> onArmStandby;
 
 private:
   int getNumRows() override;
@@ -37,20 +46,47 @@ private:
                         bool rowIsSelected) override;
   void listBoxItemClicked(int row, const juce::MouseEvent&) override;
   void selectedRowsChanged(int lastRowSelected) override;
+  juce::Component* refreshComponentForRow(int rowNumber,
+                                          bool isRowSelected,
+                                          juce::Component* existingComponentToUpdate) override;
+
+  /** Só a coluna Nº recebe o clique; o resto da linha passa para a selecção. */
+  class NumberArmTarget final : public juce::Component
+  {
+  public:
+    explicit NumberArmTarget(CuesView& ownerIn);
+    void setRow(int nextRow);
+
+    bool hitTest(int x, int y) override;
+    void mouseUp(const juce::MouseEvent& event) override;
+
+  private:
+    CuesView& owner;
+    int row = -1;
+  };
+
+  void armStandbyFromNumber(int row);
 
   struct ColumnLayout
   {
-    int numX = 0, numW = 48;
-    int nameX = 0, nameW = 180;
-    int stateX = 0, stateW = 170;
-    int durX = 0, durW = 78;
-    int outX = 0, outW = 72;
+    int numX = 0, numW = 40;
+    int nameX = 0, nameW = 160;
+    int stateX = 0, stateW = 150;
+    int durX = 0, durW = 70;
+    int remainX = 0, remainW = 70;
+    int outX = 0, outW = 68;
+    int transX = 0, transW = 108;
   };
 
   ColumnLayout layoutColumns(int width) const;
   void paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const;
   static juce::String formatDuration(double sec);
+  static double remainingSeconds(const cuedeck::persistence::CueDefinition& cue,
+                                 const cuedeck::audio::VoiceSnapshot* voice,
+                                 bool playing);
+  static juce::String transitionLabelFor(const cuedeck::persistence::CueDefinition& cue);
   static juce::String outputLabelFor(const cuedeck::persistence::CueDefinition& cue);
+  static juce::String fileWarningFor(const cuedeck::persistence::CueDefinition& cue);
   const cuedeck::audio::VoiceSnapshot* findVoiceForCue(const juce::String& cueName) const;
 
   juce::Label titleLabel;
@@ -59,6 +95,7 @@ private:
   std::vector<cuedeck::persistence::CueDefinition> cues;
   std::vector<cuedeck::audio::VoiceSnapshot> voices;
   int selectedIndex = -1;
+  int standbyIndex = -1;
   bool suppressCallback = false;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CuesView)

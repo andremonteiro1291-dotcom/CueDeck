@@ -3,11 +3,13 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_events/juce_events.h>
 
 #include "persistence/ProjectStore.h"
 
 #include <array>
 #include <atomic>
+#include <functional>
 #include <vector>
 
 namespace cuedeck::audio
@@ -29,7 +31,20 @@ struct BusMeter
   float peakR = 0.0f;
 };
 
-class AudioEngine final : private juce::AudioIODeviceCallback
+/** Região de reprodução de uma cue. Valores por omissão tocam o ficheiro inteiro, sem fade.
+    endSec == 0 toca até ao fim do ficheiro. fadeOutSec só desce até ao silêncio no fim
+    quando não há loop e endSec > startSec. */
+struct PlayRegion
+{
+  double startSec = 0.0;
+  double endSec = 0.0;
+  double fadeInSec = 0.0;
+  double fadeOutSec = 0.0;
+  bool loop = false;
+};
+
+class AudioEngine final : private juce::AudioIODeviceCallback,
+                          private juce::AsyncUpdater
 {
 public:
   static constexpr int kMaxVoices = 16;
@@ -61,9 +76,20 @@ public:
                 double gainDb,
                 const juce::String& cueId,
                 juce::String& error);
+  bool playFile(const juce::File& file,
+                const juce::String& busId,
+                const juce::String& label,
+                double gainDb,
+                const juce::String& cueId,
+                const PlayRegion& region,
+                juce::String& error);
 
   /** Altera o ganho de uma cue que já está a tocar, sem a reiniciar. */
   void setLiveCueGainDb(const juce::String& cueId, double gainDb);
+
+  /** Chamado na thread de mensagens quando uma voz chega ao fim da região sozinha.
+      Stop e Panic não disparam. O handler não corre com o lock do callback. */
+  void setNaturalEndHandler(std::function<void(const juce::String& cueId)> handler);
   bool applyDeviceSetup(int sampleRate,
                         int bufferSize,
                         const juce::String& preferredDeviceName,
@@ -97,12 +123,22 @@ private:
     juce::String label;
     juce::String cueId;
     double lengthSec = 0.0;
+    double regionStartSec = 0.0;
+    double regionEndSec = 0.0;
+    double fadeInSec = 0.0;
+    double fadeOutSec = 0.0;
+    double blockOriginSec = 0.0;
+    int renderedInBlock = 0;
+    int loopRestartSample = -1;
+    bool loopedOnce = false;
     bool inUse = false;
     bool paused = false;
+    bool loopRegion = false;
     float voiceGain = 1.0f;
     std::atomic<float> targetVoiceGain { 1.0f };
     float fadeGain = 1.0f;
     float fadeStep = 0.0f;
+    float fadeInGain = 1.0f;
     bool stopping = false;
   };
 
@@ -114,18 +150,26 @@ private:
                                         const juce::AudioIODeviceCallbackContext& context) override;
   void audioDeviceAboutToStart(juce::AudioIODevice* device) override;
   void audioDeviceStopped() override;
+  void handleAsyncUpdate() override;
+
+  void queueNaturalEnd(const juce::String& cueId);
 
   int findFreeVoice() const;
   float busGainLinear(const juce::String& busId) const;
   bool busAudible(const juce::String& busId) const;
   void freeVoice(Voice& v);
   void decayMeters(int numSamples);
+  bool pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int numSamples);
+  bool rewindToRegionStart(Voice& v);
+  float regionEnvelope(const Voice& voice, double filePos) const noexcept;
 
   juce::AudioDeviceManager deviceManager;
   juce::AudioFormatManager formatManager;
   std::array<Voice, kMaxVoices> voices {};
   std::vector<cuedeck::persistence::BusDefinition> buses;
   mutable juce::CriticalSection lock;
+  std::function<void(const juce::String& cueId)> naturalEndHandler;
+  std::vector<juce::String> pendingNaturalEnds;
   std::atomic<bool> panicked { false };
   int currentSampleRate = 48000;
   int currentBlockSize = 256;

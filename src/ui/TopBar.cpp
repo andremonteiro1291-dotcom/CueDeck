@@ -1,4 +1,5 @@
 #include "TopBar.h"
+#include "app/Utf8.h"
 
 #include "BrandData.h"
 #include "ui/LookAndFeelTokens.h"
@@ -39,11 +40,7 @@ TopBar::TopBar()
   engineLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(engineLabel);
 
-  conceptPill.setText("CONCEITO VISUAL", juce::dontSendNotification);
-  conceptPill.setFont(segoe(11.0f, juce::Font::bold));
-  conceptPill.setColour(juce::Label::textColourId, textSecondary);
-  conceptPill.setJustificationType(juce::Justification::centred);
-  addAndMakeVisible(conceptPill);
+  conceptPill.setVisible(false);
 
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
   timecodeLabel.setColour(juce::Label::textColourId, text);
@@ -53,10 +50,10 @@ TopBar::TopBar()
   timecodeMetaLabel.setFont(segoe(11.0f));
   timecodeMetaLabel.setColour(juce::Label::textColourId, textSecondary);
   timecodeMetaLabel.setJustificationType(juce::Justification::centredRight);
-  timecodeMetaLabel.setText("LTC · 25 fps · LOCK", juce::dontSendNotification);
+  timecodeMetaLabel.setText(cuedeck::u8s(u8"LTC · 25 fps · LOCK"), juce::dontSendNotification);
   addAndMakeVisible(timecodeMetaLabel);
 
-  setProjectName("Espetáculo 01");
+  setProjectName(cuedeck::u8s(u8"Espetáculo 01"));
   setSaved(true);
   setEngineInfo("48 kHz");
   setTimecode("00:00:00:00");
@@ -104,15 +101,6 @@ void TopBar::paint(juce::Graphics& g)
     g.fillEllipse(meta.getRight() + 4.0f, meta.getCentreY() - 3.0f, 6.0f, 6.0f);
   }
 
-  // Pílula central (fundo arredondado).
-  {
-    auto pill = conceptPill.getBounds().toFloat();
-    g.setColour(surface);
-    g.fillRoundedRectangle(pill, 13.0f);
-    g.setColour(border);
-    g.drawRoundedRectangle(pill.reduced(0.5f), 13.0f, 1.0f);
-  }
-
   g.setColour(border);
   g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
 }
@@ -138,11 +126,6 @@ void TopBar::resized()
   auto right = area.removeFromRight(180);
   timecodeLabel.setBounds(right.removeFromTop(right.getHeight() / 2 + 4));
   timecodeMetaLabel.setBounds(right.withTrimmedRight(12));
-
-  // Pílula central.
-  const int pillW = 140;
-  const int pillH = 26;
-  conceptPill.setBounds((getWidth() - pillW) / 2, (getHeight() - pillH) / 2, pillW, pillH);
 }
 
 void TopBar::setProjectName(const juce::String& name)

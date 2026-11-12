@@ -1,11 +1,50 @@
 #include "cues/CueScheduler.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::cues
 {
+namespace
+{
+juce::String canonicalTransition(const juce::String& key)
+{
+  if (key.equalsIgnoreCase("AutoContinue")
+      || key.equalsIgnoreCase("Auto-Continue")
+      || key.equalsIgnoreCase("Auto-continua"))
+    return "AutoContinue";
+
+  if (key.equalsIgnoreCase("AutoFollow")
+      || key.equalsIgnoreCase("Auto-Follow")
+      || key.equalsIgnoreCase("Auto-segue")
+      || key.equalsIgnoreCase("Follow"))
+    return "AutoFollow";
+
+  return "Manual";
+}
+}
+
 void CueScheduler::setCues(std::vector<cuedeck::persistence::CueDefinition> next)
 {
+  juce::String keepStandbyId;
+  if (standby >= 0 && standby < (int) cues.size())
+    keepStandbyId = cues[(size_t) standby].id;
+
   cues = std::move(next);
+  // Lista vazia: -1, recusado pelos acessores. Com cues, ambos partem de 0.
   selection = cues.empty() ? -1 : 0;
+  standby = cues.empty() ? -1 : 0;
+
+  if (keepStandbyId.isNotEmpty())
+  {
+    for (int i = 0; i < (int) cues.size(); ++i)
+    {
+      if (cues[(size_t) i].id == keepStandbyId)
+      {
+        standby = i;
+        break;
+      }
+    }
+  }
+
   lastWasPlay = false;
 }
 
@@ -13,6 +52,7 @@ void CueScheduler::selectByIndex(int index)
 {
   if (index < 0 || index >= (int) cues.size())
     return;
+  // A selecção do inspector não move a standby.
   selection = index;
   lastWasPlay = false;
 }
@@ -23,6 +63,7 @@ void CueScheduler::selectById(const juce::String& cueId)
   {
     if (cues[(size_t) i].id == cueId)
     {
+      // A selecção do inspector não move a standby.
       selection = i;
       lastWasPlay = false;
       return;
@@ -37,27 +78,56 @@ const cuedeck::persistence::CueDefinition* CueScheduler::selectedCue() const
   return &cues[(size_t) selection];
 }
 
+const cuedeck::persistence::CueDefinition* CueScheduler::standbyCue() const
+{
+  if (standby < 0 || standby >= (int) cues.size())
+    return nullptr;
+  return &cues[(size_t) standby];
+}
+
+void CueScheduler::armStandby(int index)
+{
+  if (index < 0 || index >= (int) cues.size())
+    return;
+  standby = index;
+}
+
+void CueScheduler::advanceStandby()
+{
+  if (standby < 0)
+    return;
+  if (standby + 1 < (int) cues.size())
+    ++standby;
+}
+
 std::optional<PlayRequest> CueScheduler::go()
 {
-  const auto* cue = selectedCue();
+  const auto* cue = standbyCue();
   if (cue == nullptr)
+    return std::nullopt;
+
+  if (cue->mediaPath.isEmpty())
     return std::nullopt;
 
   PlayRequest req;
   req.cueId = cue->id;
-  req.label = cue->number + " — " + cue->name;
+  req.label = cue->number + cuedeck::u8s(u8" — ") + cue->name;
   req.mediaPath = cue->mediaPath;
   req.busId = cue->busSends.empty() ? "bus.pa" : cue->busSends.front().busId;
   req.gainDb = cue->gainDb;
   req.fadeSec = cue->fadeSec;
+  req.startSec = cue->startSec;
+  req.endSec = cue->endSec;
+  req.fadeInSec = cue->fadeInSec;
+  req.loop = cue->loop;
+  req.transition = canonicalTransition(cue->transition);
   req.generation = generation;
   lastWasPlay = true;
 
-  // Avança selecção sem parar cues activas (regra documentada).
-  if (selection + 1 < (int) cues.size())
-    ++selection;
-  else
-    selection = (int) cues.size() - 1;
+  // AutoFollow: o fim da cue no motor arma a seguinte. Não avançar a standby aqui.
+  // Manual e AutoContinue avançam uma cue. AutoContinue fica em req.transition.
+  if (req.transition != "AutoFollow")
+    advanceStandby();
 
   return req;
 }

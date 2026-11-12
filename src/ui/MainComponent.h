@@ -7,6 +7,7 @@
 #include "ui/TopBar.h"
 #include "ui/TransportBar.h"
 #include "ui/views/CueInspector.h"
+#include "ui/views/CueLibraryPanel.h"
 #include "ui/views/CuesView.h"
 #include "ui/views/MixerView.h"
 #include "ui/views/PadsView.h"
@@ -31,6 +32,8 @@ private:
   void refreshAll();
   void showView(cuedeck::app::AppView view);
   void wireCallbacks();
+  void layoutCuesWorkspace(juce::Rectangle<int> area);
+  void styleMixerToggle();
 
   void onGo();
   void onPause();
@@ -49,6 +52,11 @@ private:
 
   CuesView cuesView;
   CueInspector cueInspector;
+  CueLibraryPanel cueLibrary;
+  juce::Viewport cueInspectorViewport;
+  juce::TextButton mixerToggle { "Mixer" };
+  bool cuesMixerOpen = true;
+
   PadsView padsView;
   TimelineView timelineView;
   MixerView mixerView;

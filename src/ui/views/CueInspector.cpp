@@ -1,55 +1,524 @@
 #include "ui/views/CueInspector.h"
+#include "app/Utf8.h"
 
+#include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <algorithm>
 #include <cmath>
 
 namespace cuedeck::ui
 {
-void CueInspector::WaveformPanel::setDuration(double sec)
+namespace
 {
-  durationSec = juce::jmax(0.1, sec);
+constexpr int kInsetX = 14;
+constexpr int kInsetY = 12;
+constexpr int kHeaderH = 22;
+constexpr int kGapS = 6;
+constexpr int kMetaH = 24;
+constexpr int kLabelH = 16;
+constexpr int kEditorH = 28;
+constexpr int kGapM = 8;
+constexpr int kMediaH = 18;
+constexpr int kWaveH = 92;
+constexpr int kAfterWave = 12;
+constexpr int kRegionGap = 4;
+constexpr int kSliderH = 22;
+constexpr int kReadoutW = 72;
+constexpr int kLoopH = 26;
+constexpr int kComboH = 28;
+constexpr int kHintH = 14;
+constexpr int kSendsH = 20;
+constexpr double kSecondsMatch = 0.001;
+constexpr double kFadeMatch = 0.05;
+
+int sliderBlock()
+{
+  return kLabelH + kSliderH + kGapM;
+}
+
+int editorBlock()
+{
+  return kLabelH + kEditorH + kGapM;
+}
+
+int comboBlock()
+{
+  return kLabelH + kComboH + kGapM;
+}
+
+double parseSeconds(const juce::String& text)
+{
+  auto trimmed = text.trim().replaceCharacter(',', '.');
+  if (trimmed.isEmpty())
+    return 0.0;
+  return juce::jmax(0.0, trimmed.getDoubleValue());
+}
+
+juce::String formatSeconds(double sec)
+{
+  return juce::String(juce::jmax(0.0, sec), 2);
+}
+
+void normaliseSecondsEditor(juce::TextEditor& editor)
+{
+  const auto formatted = formatSeconds(parseSeconds(editor.getText()));
+  if (editor.getText() != formatted)
+    editor.setText(formatted, juce::dontSendNotification);
+}
+
+// fadeSec é o fade-out antigo. Se fadeOutSec ainda não foi gravado, mostra fadeSec.
+double displayedFadeOut(const cuedeck::persistence::CueDefinition& cue)
+{
+  if (cue.fadeOutSec > 0.0)
+    return cue.fadeOutSec;
+  return juce::jmax(0.0, cue.fadeSec);
+}
+
+bool sameSends(const std::vector<cuedeck::persistence::BusSend>& a,
+               const std::vector<cuedeck::persistence::BusSend>& b)
+{
+  if (a.size() != b.size())
+    return false;
+  for (size_t i = 0; i < a.size(); ++i)
+    if (a[i].busId != b[i].busId || std::abs(a[i].gainDb - b[i].gainDb) >= 0.05)
+      return false;
+  return true;
+}
+
+int transitionToId(const juce::String& key)
+{
+  if (key.equalsIgnoreCase("AutoContinue") || key.equalsIgnoreCase("Auto-Continue"))
+    return 2;
+  if (key.equalsIgnoreCase("AutoFollow") || key.equalsIgnoreCase("Auto-Follow")
+      || key.equalsIgnoreCase("Follow"))
+    return 3;
+  if (key.isEmpty() || key.equalsIgnoreCase("Manual"))
+    return 1;
+  return 99;
+}
+
+juce::String formatSends(const std::vector<cuedeck::persistence::BusSend>& sends)
+{
+  if (sends.empty())
+    return cuedeck::u8s(u8"Envios: —");
+
+  juce::StringArray parts;
+  for (const auto& send : sends)
+    parts.add(send.busId + " " + juce::String(send.gainDb, 1) + " dB");
+  return "Envios: " + parts.joinIntoString(", ");
+}
+
+struct FlagGuard
+{
+  bool& flag;
+  explicit FlagGuard(bool& f) noexcept : flag(f) { flag = true; }
+  ~FlagGuard() { flag = false; }
+  FlagGuard(const FlagGuard&) = delete;
+  FlagGuard& operator=(const FlagGuard&) = delete;
+};
+}
+
+void CueInspector::SecondsField::focusLost(juce::Component::FocusChangeType cause)
+{
+  juce::TextEditor::focusLost(cause);
+  if (onCommit)
+    onCommit();
+}
+
+bool CueInspector::SecondsField::keyPressed(const juce::KeyPress& key)
+{
+  if (key == juce::KeyPress::returnKey)
+  {
+    if (onCommit)
+      onCommit();
+    return true;
+  }
+  return juce::TextEditor::keyPressed(key);
+}
+
+CueInspector::~CueInspector()
+{
+  nameEditor.onReturnKey = nullptr;
+  nameEditor.onFocusLost = nullptr;
+  startEditor.onCommit = nullptr;
+  endEditor.onCommit = nullptr;
+  gainSlider.onValueChange = nullptr;
+  gainSlider.onDragStart = nullptr;
+  gainSlider.onDragEnd = nullptr;
+  fadeInSlider.onValueChange = nullptr;
+  fadeInSlider.onDragStart = nullptr;
+  fadeInSlider.onDragEnd = nullptr;
+  fadeSlider.onValueChange = nullptr;
+  fadeSlider.onDragStart = nullptr;
+  fadeSlider.onDragEnd = nullptr;
+  loopToggle.onClick = nullptr;
+  outputCombo.onChange = nullptr;
+  transitionCombo.onChange = nullptr;
+}
+
+namespace
+{
+constexpr int kPeakBins = 480;
+
+struct PeakBuild
+{
+  std::vector<float> min;
+  std::vector<float> max;
+  double durationSec = 0.0;
+  bool missing = false;
+  bool cancelled = false;
+};
+
+PeakBuild buildPeakOverview(const juce::String& mediaPath, const std::function<bool()>& shouldStop)
+{
+  PeakBuild out;
+  const auto file = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+  if (mediaPath.isEmpty() || ! file.existsAsFile())
+  {
+    out.missing = true;
+    return out;
+  }
+
+  juce::AudioFormatManager formats;
+  formats.registerBasicFormats();
+  std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+  if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
+  {
+    out.missing = true;
+    return out;
+  }
+
+  if (reader->numChannels <= 0)
+  {
+    out.missing = true;
+    return out;
+  }
+
+  out.min.assign((size_t) kPeakBins, 0.0f);
+  out.max.assign((size_t) kPeakBins, 0.0f);
+  std::vector<char> seen((size_t) kPeakBins, 0);
+  out.durationSec = (double) reader->lengthInSamples / reader->sampleRate;
+
+  const int channels = juce::jmin(8, (int) reader->numChannels);
+  constexpr int chunk = 8192;
+  juce::AudioBuffer<float> buffer(channels, chunk);
+  const auto total = reader->lengthInSamples;
+
+  for (juce::int64 pos = 0; pos < total; pos += chunk)
+  {
+    if (shouldStop())
+    {
+      out.cancelled = true;
+      return out;
+    }
+
+    const int count = (int) juce::jmin((juce::int64) chunk, total - pos);
+    if (! reader->read(buffer.getArrayOfWritePointers(), buffer.getNumChannels(), pos, count))
+    {
+      out.missing = true;
+      return out;
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+      float lo = buffer.getSample(0, i);
+      float hi = lo;
+      for (int ch = 1; ch < channels; ++ch)
+      {
+        const float sample = buffer.getSample(ch, i);
+        lo = juce::jmin(lo, sample);
+        hi = juce::jmax(hi, sample);
+      }
+
+      int bin = (int) (((pos + i) * kPeakBins) / juce::jmax((juce::int64) 1, total));
+      bin = juce::jlimit(0, kPeakBins - 1, bin);
+      auto& slotMin = out.min[(size_t) bin];
+      auto& slotMax = out.max[(size_t) bin];
+      if (seen[(size_t) bin] == 0)
+      {
+        slotMin = lo;
+        slotMax = hi;
+        seen[(size_t) bin] = 1;
+      }
+      else
+      {
+        slotMin = juce::jmin(slotMin, lo);
+        slotMax = juce::jmax(slotMax, hi);
+      }
+    }
+  }
+
+  return out;
+}
+}
+
+CueInspector::WaveformPanel::WaveformPanel()
+  : juce::Thread("CueWaveform")
+{
+}
+
+CueInspector::WaveformPanel::~WaveformPanel()
+{
+  signalThreadShouldExit();
+  workAvailable.signal();
+  stopThread(4000);
+}
+
+void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
+                                           double newStartSec,
+                                           double newEndSec,
+                                           bool hasCue)
+{
+  {
+    const juce::ScopedLock sl(lock);
+    startSec = juce::jmax(0.0, newStartSec);
+    endSec = juce::jmax(0.0, newEndSec);
+    active = hasCue;
+  }
+
+  if (! hasCue)
+  {
+    const juce::ScopedLock sl(lock);
+    requestedPath.clear();
+    ++requestId;
+    peakMin.clear();
+    peakMax.clear();
+    fileDurationSec = 0.0;
+    missing = false;
+    loading = false;
+    loadedPath.clear();
+    repaint();
+    return;
+  }
+
+  const auto file = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+  if (mediaPath.isEmpty() || ! file.existsAsFile())
+  {
+    const juce::ScopedLock sl(lock);
+    requestedPath.clear();
+    ++requestId;
+    peakMin.clear();
+    peakMax.clear();
+    fileDurationSec = 0.0;
+    missing = true;
+    loading = false;
+    loadedPath = mediaPath;
+    repaint();
+    return;
+  }
+
+  bool alreadyLoaded = false;
+  {
+    const juce::ScopedLock sl(lock);
+    alreadyLoaded = loadedPath == mediaPath && ! missing && ! peakMin.empty();
+    if (alreadyLoaded)
+      loading = false;
+  }
+  if (alreadyLoaded)
+  {
+    repaint();
+    return;
+  }
+
+  {
+    const juce::ScopedLock sl(lock);
+    if (loading && requestedPath == mediaPath)
+    {
+      repaint();
+      return;
+    }
+    requestedPath = mediaPath;
+    ++requestId;
+    loading = true;
+    missing = false;
+    peakMin.clear();
+    peakMax.clear();
+  }
   repaint();
+
+  if (! isThreadRunning())
+    startThread();
+  workAvailable.signal();
+}
+
+void CueInspector::WaveformPanel::run()
+{
+  while (! threadShouldExit())
+  {
+    workAvailable.wait();
+    if (threadShouldExit())
+      break;
+
+    for (;;)
+    {
+      juce::String path;
+      int id = 0;
+      {
+        const juce::ScopedLock sl(lock);
+        path = requestedPath;
+        id = requestId;
+      }
+
+      if (path.isEmpty() || threadShouldExit())
+        break;
+
+      const auto built = buildPeakOverview(path, [this] { return threadShouldExit(); });
+      if (threadShouldExit() || built.cancelled)
+        break;
+
+      bool publish = false;
+      bool newer = false;
+      {
+        const juce::ScopedLock sl(lock);
+        newer = requestId != id || path != requestedPath;
+        if (! newer)
+        {
+          if (built.missing)
+          {
+            peakMin.clear();
+            peakMax.clear();
+            fileDurationSec = 0.0;
+          }
+          else
+          {
+            peakMin = built.min;
+            peakMax = built.max;
+            fileDurationSec = built.durationSec;
+          }
+          missing = built.missing;
+          loading = false;
+          loadedPath = path;
+          publish = true;
+        }
+      }
+
+      if (publish)
+      {
+        juce::Component::SafePointer<WaveformPanel> safe(this);
+        juce::MessageManager::callAsync([safe]
+        {
+          if (safe != nullptr)
+            safe->repaint();
+        });
+      }
+
+      if (! newer)
+        break;
+    }
+  }
 }
 
 void CueInspector::WaveformPanel::paint(juce::Graphics& g)
 {
+  std::vector<float> mins;
+  std::vector<float> maxs;
+  double duration = 0.0;
+  double regionStart = 0.0;
+  double regionEnd = 0.0;
+  bool isActive = false;
+  bool isMissing = false;
+  {
+    const juce::ScopedLock sl(lock);
+    mins = peakMin;
+    maxs = peakMax;
+    duration = fileDurationSec;
+    regionStart = startSec;
+    regionEnd = endSec;
+    isActive = active;
+    isMissing = missing;
+  }
+
   auto r = getLocalBounds().toFloat().reduced(1.0f);
   g.setColour(tokens::background);
   g.fillRoundedRectangle(r, 6.0f);
   g.setColour(tokens::border);
   g.drawRoundedRectangle(r, 6.0f, 1.0f);
 
-  auto wave = r.reduced(8.0f, 14.0f);
-  const float midY = wave.getCentreY();
-  const int bars = juce::jmax(24, (int) (wave.getWidth() / 3.0f));
-  const float barW = wave.getWidth() / (float) bars;
-  const double seed = durationSec * 17.13;
-
-  g.setColour(tokens::accent.withAlpha(0.85f));
-  for (int i = 0; i < bars; ++i)
+  if (isActive && isMissing)
   {
-    const double t = (double) i / (double) juce::jmax(1, bars - 1);
-    const double env = 0.35 + 0.65 * std::sin(t * juce::MathConstants<double>::pi);
-    const double n = std::sin(seed + t * 37.7) * 0.35
-                   + std::sin(seed * 0.7 + t * 71.3) * 0.25
-                   + std::sin(seed * 1.3 + t * 13.1) * 0.15;
-    const float amp = (float) juce::jlimit(0.08, 1.0, env * (0.55 + n));
-    const float h = wave.getHeight() * 0.5f * amp;
-    const float x = wave.getX() + (float) i * barW;
-    g.fillRoundedRectangle(x + 0.5f, midY - h, juce::jmax(1.5f, barW - 1.0f), h * 2.0f, 1.0f);
+    g.setColour(tokens::danger);
+    g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+    g.drawText(cuedeck::u8s(u8"ficheiro em falta"),
+               r.toNearestInt(),
+               juce::Justification::centred,
+               false);
+    return;
   }
 
-  // Playhead (início — inspector estático)
-  g.setColour(tokens::text.withAlpha(0.7f));
-  g.drawLine(wave.getX() + 2.0f, wave.getY(), wave.getX() + 2.0f, wave.getBottom(), 1.5f);
+  if (mins.empty() || maxs.size() != mins.size() || duration <= 0.0)
+    return;
+
+  auto wave = r.reduced(8.0f, 14.0f);
+  if (wave.getWidth() < 2.0f || wave.getHeight() < 2.0f)
+    return;
+
+  const float midY = wave.getCentreY();
+  const float halfH = wave.getHeight() * 0.5f;
+  const int columns = juce::jmax(1, (int) wave.getWidth());
+  const int bins = (int) mins.size();
+  const float colW = wave.getWidth() / (float) columns;
+
+  g.setColour(tokens::accent.withAlpha(0.9f));
+  for (int col = 0; col < columns; ++col)
+  {
+    const int first = col * bins / columns;
+    const int last = juce::jmax(first + 1, (col + 1) * bins / columns);
+    float lo = 0.0f;
+    float hi = 0.0f;
+    bool any = false;
+    for (int bin = first; bin < last && bin < bins; ++bin)
+    {
+      if (! any)
+      {
+        lo = mins[(size_t) bin];
+        hi = maxs[(size_t) bin];
+        any = true;
+      }
+      else
+      {
+        lo = juce::jmin(lo, mins[(size_t) bin]);
+        hi = juce::jmax(hi, maxs[(size_t) bin]);
+      }
+    }
+    lo = juce::jlimit(-1.0f, 1.0f, lo);
+    hi = juce::jlimit(-1.0f, 1.0f, hi);
+    if (hi < lo)
+      std::swap(hi, lo);
+
+    const float yTop = midY - hi * halfH;
+    const float yBottom = midY - lo * halfH;
+    const float x = wave.getX() + (float) col * colW;
+    g.fillRect(x, yTop, juce::jmax(1.0f, colW - 0.5f), juce::jmax(1.0f, yBottom - yTop));
+  }
+
+  const bool regionSet = regionStart > 0.0 || regionEnd > 0.0;
+  if (regionSet)
+  {
+    const double end = regionEnd > 0.0 ? juce::jmin(regionEnd, duration) : duration;
+    const double start = juce::jlimit(0.0, duration, regionStart);
+    const float x0 = wave.getX() + (float) (start / duration) * wave.getWidth();
+    const float x1 = wave.getX() + (float) (juce::jlimit(start, duration, end) / duration) * wave.getWidth();
+
+    g.setColour(tokens::background.withAlpha(0.62f));
+    if (x0 > wave.getX())
+      g.fillRect(wave.getX(), wave.getY(), x0 - wave.getX(), wave.getHeight());
+    if (x1 < wave.getRight())
+      g.fillRect(x1, wave.getY(), wave.getRight() - x1, wave.getHeight());
+
+    g.setColour(tokens::warning);
+    g.drawLine(x0, wave.getY(), x0, wave.getBottom(), 1.5f);
+    g.drawLine(x1, wave.getY(), x1, wave.getBottom(), 1.5f);
+  }
 
   g.setColour(tokens::textSecondary);
   g.setFont(juce::FontOptions(10.0f));
   g.drawText("00:00.0",
              (int) r.getX() + 6, (int) r.getBottom() - 14, 56, 12,
              juce::Justification::centredLeft, false);
-  g.drawText(CueInspector::formatDuration(durationSec),
+  g.drawText(CueInspector::formatDuration(duration),
              (int) r.getRight() - 62, (int) r.getBottom() - 14, 56, 12,
              juce::Justification::centredRight, false);
 }
@@ -68,28 +537,80 @@ CueInspector::CueInspector()
   cueMetaLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(cueMetaLabel);
 
-  mediaLabel.setText("Ficheiro: —", juce::dontSendNotification);
+  mediaLabel.setText(cuedeck::u8s(u8"Ficheiro: —"), juce::dontSendNotification);
   mediaLabel.setColour(juce::Label::textColourId, textSecondary);
   mediaLabel.setFont(juce::FontOptions(12.0f));
   addAndMakeVisible(mediaLabel);
 
   addAndMakeVisible(waveform);
 
-  auto styleLabel = [](juce::Label& l, const juce::String& t)
+  auto styleLabel = [](juce::Label& label, const juce::String& title)
   {
-    l.setText(t, juce::dontSendNotification);
-    l.setColour(juce::Label::textColourId, tokens::textSecondary);
-    l.setFont(juce::FontOptions(12.0f));
+    label.setText(title, juce::dontSendNotification);
+    label.setColour(juce::Label::textColourId, tokens::textSecondary);
+    label.setFont(juce::FontOptions(12.0f));
+  };
+
+  auto styleReadout = [this](juce::Label& label)
+  {
+    label.setJustificationType(juce::Justification::centred);
+    label.setColour(juce::Label::backgroundColourId, tokens::surface);
+    label.setColour(juce::Label::textColourId, tokens::text);
+    label.setColour(juce::Label::outlineColourId, tokens::border);
+    label.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    addAndMakeVisible(label);
+  };
+
+  auto styleSlider = [](juce::Slider& slider)
+  {
+    slider.setSliderStyle(juce::Slider::LinearHorizontal);
+    slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    slider.setColour(juce::Slider::backgroundColourId, tokens::surface);
+    slider.setColour(juce::Slider::trackColourId, tokens::accent);
+    slider.setColour(juce::Slider::thumbColourId, tokens::text);
+  };
+
+  auto bindDrag = [this](juce::Slider& slider)
+  {
+    slider.onDragStart = [this] { sliderHeld = true; };
+    slider.onDragEnd = [this] { sliderHeld = false; };
+  };
+
+  auto styleCombo = [](juce::ComboBox& box)
+  {
+    box.setColour(juce::ComboBox::backgroundColourId, tokens::surface);
+    box.setColour(juce::ComboBox::outlineColourId, tokens::border);
+    box.setColour(juce::ComboBox::textColourId, tokens::text);
+    box.setColour(juce::ComboBox::arrowColourId, tokens::textSecondary);
   };
 
   styleLabel(nameLabel, "Nome");
+  styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
+  styleLabel(endLabel, "Fim (s)");
+  styleLabel(fadeInLabel, "Fade-in");
+  styleLabel(fadeLabel, "Fade-out");
   styleLabel(gainLabel, "Ganho");
-  styleLabel(fadeLabel, "Fade");
-  styleLabel(outputLabel, "Saída");
+  styleLabel(outputLabel, cuedeck::u8s(u8"Saída"));
+  styleLabel(transitionLabel, cuedeck::u8s(u8"Transição"));
   addAndMakeVisible(nameLabel);
-  addAndMakeVisible(gainLabel);
+  addAndMakeVisible(startLabel);
+  addAndMakeVisible(endLabel);
+  addAndMakeVisible(fadeInLabel);
   addAndMakeVisible(fadeLabel);
+  addAndMakeVisible(gainLabel);
   addAndMakeVisible(outputLabel);
+  addAndMakeVisible(transitionLabel);
+
+  regionLabel.setText(cuedeck::u8s(u8"Região"), juce::dontSendNotification);
+  regionLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+  regionLabel.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(regionLabel);
+
+  endHintLabel.setText(cuedeck::u8s(u8"0 = até ao fim"), juce::dontSendNotification);
+  endHintLabel.setColour(juce::Label::textColourId, textSecondary);
+  endHintLabel.setFont(juce::FontOptions(11.0f));
+  endHintLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(endHintLabel);
 
   nameEditor.setMultiLine(false);
   nameEditor.setReturnKeyStartsNewLine(false);
@@ -109,17 +630,43 @@ CueInspector::CueInspector()
   nameEditor.onFocusLost = [this] { commitCueName(); };
   addAndMakeVisible(nameEditor);
 
-  auto styleSlider = [](juce::Slider& s)
+  auto paintEditor = [](juce::TextEditor& editor)
   {
-    s.setSliderStyle(juce::Slider::LinearHorizontal);
-    s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    s.setColour(juce::Slider::backgroundColourId, tokens::surface);
-    s.setColour(juce::Slider::trackColourId, tokens::accent);
-    s.setColour(juce::Slider::thumbColourId, tokens::text);
+    editor.setColour(juce::TextEditor::backgroundColourId, tokens::surface);
+    editor.setColour(juce::TextEditor::textColourId, tokens::text);
+    editor.setColour(juce::TextEditor::highlightColourId, tokens::accent.withAlpha(0.35f));
+    editor.setColour(juce::TextEditor::highlightedTextColourId, tokens::text);
+    editor.setColour(juce::TextEditor::outlineColourId, tokens::border);
+    editor.setColour(juce::TextEditor::focusedOutlineColourId, tokens::accent);
+    editor.setColour(juce::CaretComponent::caretColourId, tokens::text);
   };
+
+  auto configureSeconds = [this, paintEditor](SecondsField& editor)
+  {
+    auto* field = &editor;
+    field->setMultiLine(false);
+    field->setReturnKeyStartsNewLine(false);
+    field->setScrollbarsShown(false);
+    field->setCaretVisible(true);
+    field->setPopupMenuEnabled(true);
+    field->setSelectAllWhenFocused(true);
+    field->setInputRestrictions(12, "0123456789.,");
+    field->setFont(juce::Font(juce::FontOptions(13.0f)));
+    field->setIndents(6, 4);
+    paintEditor(*field);
+    field->onCommit = [this, field]
+    {
+      normaliseSecondsEditor(*field);
+      emitRegion();
+    };
+    addAndMakeVisible(*field);
+  };
+  configureSeconds(startEditor);
+  configureSeconds(endEditor);
 
   gainSlider.setRange(-60.0, 12.0, 0.1);
   styleSlider(gainSlider);
+  bindDrag(gainSlider);
   gainSlider.onValueChange = [this]
   {
     gainValueLabel.setText(juce::String(gainSlider.getValue(), 1) + " dB",
@@ -128,34 +675,44 @@ CueInspector::CueInspector()
   };
   addAndMakeVisible(gainSlider);
 
-  fadeSlider.setRange(0.0, 10.0, 0.1);
+  fadeInSlider.setRange(0.0, 30.0, 0.1);
+  styleSlider(fadeInSlider);
+  bindDrag(fadeInSlider);
+  fadeInSlider.setDoubleClickReturnValue(true, 0.0);
+  fadeInSlider.onValueChange = [this]
+  {
+    fadeInValueLabel.setText(juce::String(fadeInSlider.getValue(), 1) + " s",
+                             juce::dontSendNotification);
+    emitRegion();
+  };
+  addAndMakeVisible(fadeInSlider);
+
+  fadeSlider.setRange(0.0, 30.0, 0.1);
   styleSlider(fadeSlider);
+  bindDrag(fadeSlider);
+  fadeSlider.setDoubleClickReturnValue(true, 0.0);
   fadeSlider.onValueChange = [this]
   {
     fadeValueLabel.setText(juce::String(fadeSlider.getValue(), 1) + " s",
                            juce::dontSendNotification);
     emitGainFade();
+    emitRegion();
   };
   addAndMakeVisible(fadeSlider);
 
-  gainValueLabel.setJustificationType(juce::Justification::centred);
-  gainValueLabel.setColour(juce::Label::backgroundColourId, surface);
-  gainValueLabel.setColour(juce::Label::textColourId, text);
-  gainValueLabel.setColour(juce::Label::outlineColourId, border);
-  gainValueLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-  addAndMakeVisible(gainValueLabel);
+  styleReadout(gainValueLabel);
+  styleReadout(fadeInValueLabel);
+  styleReadout(fadeValueLabel);
 
-  fadeValueLabel.setJustificationType(juce::Justification::centred);
-  fadeValueLabel.setColour(juce::Label::backgroundColourId, surface);
-  fadeValueLabel.setColour(juce::Label::textColourId, text);
-  fadeValueLabel.setColour(juce::Label::outlineColourId, border);
-  fadeValueLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-  addAndMakeVisible(fadeValueLabel);
+  loopToggle.setClickingTogglesState(true);
+  loopToggle.setColour(juce::ToggleButton::textColourId, text);
+  loopToggle.setColour(juce::ToggleButton::tickColourId, accent);
+  loopToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
+  loopToggle.onClick = [this] { emitRegion(); };
+  addAndMakeVisible(loopToggle);
 
-  outputCombo.setColour(juce::ComboBox::backgroundColourId, surface);
-  outputCombo.setColour(juce::ComboBox::outlineColourId, border);
-  outputCombo.setColour(juce::ComboBox::textColourId, text);
-  outputCombo.setColour(juce::ComboBox::arrowColourId, textSecondary);
+  styleCombo(outputCombo);
+  styleCombo(transitionCombo);
   setOutputOptions({});
   outputCombo.onChange = [this]
   {
@@ -171,6 +728,24 @@ CueInspector::CueInspector()
     onOutputChanged(current->id, busId);
   };
   addAndMakeVisible(outputCombo);
+
+  transitionCombo.addItem("Manual", 1);
+  transitionCombo.addItem("Auto-continua", 2);
+  transitionCombo.addItem("Auto-segue", 3);
+  transitionCombo.setSelectedId(1, juce::dontSendNotification);
+  transitionCombo.onChange = [this]
+  {
+    if (suppressNotify)
+      return;
+    emitRegion();
+  };
+  addAndMakeVisible(transitionCombo);
+
+  sendsLabel.setColour(juce::Label::textColourId, textSecondary);
+  sendsLabel.setFont(juce::FontOptions(12.0f));
+  sendsLabel.setJustificationType(juce::Justification::centredLeft);
+  sendsLabel.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(sendsLabel);
 
   syncControlsFromCue();
 }
@@ -201,57 +776,119 @@ void CueInspector::filesDropped(const juce::StringArray& files, int, int)
   onFileDropped(juce::File(files[0]));
 }
 
+int CueInspector::preferredContentHeight() const
+{
+  return (kInsetY * 2)
+       + kHeaderH + kGapS
+       + kMetaH + kGapS
+       + editorBlock()
+       + kMediaH + kGapM
+       + kWaveH + kAfterWave
+       + kLabelH + kRegionGap
+       + editorBlock()
+       + kLabelH + kEditorH + kGapS
+       + kHintH + kGapM
+       + sliderBlock()
+       + sliderBlock()
+       + kLoopH + kGapM
+       + comboBlock()
+       + sliderBlock()
+       + comboBlock()
+       + kSendsH;
+}
+
 void CueInspector::resized()
 {
-  auto area = getLocalBounds().reduced(14, 12);
-  headerLabel.setBounds(area.removeFromTop(22));
-  area.removeFromTop(6);
-  cueMetaLabel.setBounds(area.removeFromTop(26));
-  area.removeFromTop(6);
-  nameLabel.setBounds(area.removeFromTop(16));
-  nameEditor.setBounds(area.removeFromTop(28));
-  area.removeFromTop(8);
-  mediaLabel.setBounds(area.removeFromTop(18));
-  area.removeFromTop(8);
-  waveform.setBounds(area.removeFromTop(110));
-  area.removeFromTop(16);
+  auto area = getLocalBounds().reduced(kInsetX, kInsetY);
+  headerLabel.setBounds(area.removeFromTop(kHeaderH));
+  area.removeFromTop(kGapS);
+  cueMetaLabel.setBounds(area.removeFromTop(kMetaH));
+  area.removeFromTop(kGapS);
 
-  auto placeSliderRow = [&](juce::Label& name, juce::Slider& slider, juce::Label& value)
+  nameLabel.setBounds(area.removeFromTop(kLabelH));
+  nameEditor.setBounds(area.removeFromTop(kEditorH));
+  area.removeFromTop(kGapM);
+
+  mediaLabel.setBounds(area.removeFromTop(kMediaH));
+  area.removeFromTop(kGapM);
+
+  waveform.setBounds(area.removeFromTop(kWaveH));
+  area.removeFromTop(kAfterWave);
+
+  regionLabel.setBounds(area.removeFromTop(kLabelH));
+  area.removeFromTop(kRegionGap);
+
+  startLabel.setBounds(area.removeFromTop(kLabelH));
+  startEditor.setBounds(area.removeFromTop(kEditorH));
+  area.removeFromTop(kGapM);
+
+  endLabel.setBounds(area.removeFromTop(kLabelH));
+  endEditor.setBounds(area.removeFromTop(kEditorH));
+  area.removeFromTop(kGapS);
+  endHintLabel.setBounds(area.removeFromTop(kHintH));
+  area.removeFromTop(kGapM);
+
+  auto placeSlider = [&](juce::Label& name, juce::Slider& slider, juce::Label& value)
   {
-    auto row = area.removeFromTop(36);
-    name.setBounds(row.removeFromTop(16));
-    auto controls = row;
-    value.setBounds(controls.removeFromRight(72));
-    controls.removeFromRight(8);
-    slider.setBounds(controls);
-    area.removeFromTop(10);
+    name.setBounds(area.removeFromTop(kLabelH));
+    auto row = area.removeFromTop(kSliderH);
+    value.setBounds(row.removeFromRight(kReadoutW));
+    row.removeFromRight(8);
+    slider.setBounds(row);
+    area.removeFromTop(kGapM);
   };
 
-  placeSliderRow(gainLabel, gainSlider, gainValueLabel);
-  placeSliderRow(fadeLabel, fadeSlider, fadeValueLabel);
+  placeSlider(fadeInLabel, fadeInSlider, fadeInValueLabel);
+  placeSlider(fadeLabel, fadeSlider, fadeValueLabel);
 
-  auto outRow = area.removeFromTop(52);
-  outputLabel.setBounds(outRow.removeFromTop(16));
-  outputCombo.setBounds(outRow.removeFromTop(28));
+  loopToggle.setBounds(area.removeFromTop(kLoopH));
+  area.removeFromTop(kGapM);
+
+  transitionLabel.setBounds(area.removeFromTop(kLabelH));
+  transitionCombo.setBounds(area.removeFromTop(kComboH));
+  area.removeFromTop(kGapM);
+
+  placeSlider(gainLabel, gainSlider, gainValueLabel);
+
+  outputLabel.setBounds(area.removeFromTop(kLabelH));
+  outputCombo.setBounds(area.removeFromTop(kComboH));
+  area.removeFromTop(kGapM);
+
+  sendsLabel.setBounds(area.removeFromTop(kSendsH));
 }
 
 void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
 {
+  if (! juce::Component::isMouseButtonDownAnywhere())
+    sliderHeld = false;
+
   if (cue != nullptr && current.has_value() && current->id == cue->id)
   {
-    if (gainSlider.isMouseButtonDown() || fadeSlider.isMouseButtonDown())
+    // O refresh chega no callback e no timer. Não repor sliders a meio do
+    // arrasto, nem o texto de início/fim enquanto o editor tem o foco.
+    if (dragInProgress())
       return;
 
     const bool sameCore = current->mediaPath == cue->mediaPath
+                       && current->name == cue->name
+                       && current->number == cue->number
+                       && std::abs(current->durationSec - cue->durationSec) < kSecondsMatch
                        && std::abs(current->gainDb - cue->gainDb) < 0.05
                        && std::abs(current->fadeSec - cue->fadeSec) < 0.05
-                       && (current->busSends.empty() == cue->busSends.empty())
-                       && current->name == cue->name;
-    // Com foco, o texto em edição manda. Sem foco, um editor desactualizado
-    // (nome rejeitado ou alterado fora) tem de ser reposto.
-    const bool editorAgrees = nameEditor.hasKeyboardFocus(true)
-                           || nameEditor.getText() == cue->name;
-    if (sameCore && editorAgrees)
+                       && std::abs(current->fadeInSec - cue->fadeInSec) < kSecondsMatch
+                       && std::abs(current->fadeOutSec - cue->fadeOutSec) < kSecondsMatch
+                       && std::abs(current->startSec - cue->startSec) < kSecondsMatch
+                       && std::abs(current->endSec - cue->endSec) < kSecondsMatch
+                       && current->loop == cue->loop
+                       && current->transition == cue->transition
+                       && sameSends(current->busSends, cue->busSends);
+    const bool nameStable = nameEditor.hasKeyboardFocus(true)
+                         || nameEditor.getText() == cue->name;
+    const bool startStable = startEditor.hasKeyboardFocus(true)
+                          || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsMatch;
+    const bool endStable = endEditor.hasKeyboardFocus(true)
+                        || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsMatch;
+    if (sameCore && nameStable && startStable && endStable)
       return;
   }
 
@@ -259,30 +896,37 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   {
     if (nameEditor.hasKeyboardFocus(true))
       commitCueName();
+    if (startEditor.hasKeyboardFocus(true) || endEditor.hasKeyboardFocus(true))
+      emitRegion();
 
     current.reset();
     cueMetaLabel.setText("Nenhum cue seleccionado", juce::dontSendNotification);
-    mediaLabel.setText("Ficheiro: —", juce::dontSendNotification);
-    waveform.setDuration(30.0);
+    mediaLabel.setText(cuedeck::u8s(u8"Ficheiro: —"), juce::dontSendNotification);
+    waveform.setMedia({}, 0.0, 0.0, false);
     syncControlsFromCue();
     if (! nameEditor.hasKeyboardFocus(true))
       nameEditor.setText({}, juce::dontSendNotification);
     return;
   }
 
-  const bool editingThisCue = nameEditor.hasKeyboardFocus(true)
-                            && current.has_value()
-                            && current->id == cue->id;
+  const bool sameId = current.has_value() && current->id == cue->id;
+  if (current.has_value() && ! sameId
+      && (startEditor.hasKeyboardFocus(true) || endEditor.hasKeyboardFocus(true)))
+    emitRegion();
+
+  const bool editingName = sameId && nameEditor.hasKeyboardFocus(true);
+  const bool keepStart = sameId && startEditor.hasKeyboardFocus(true);
+  const bool keepEnd = sameId && endEditor.hasKeyboardFocus(true);
 
   current = *cue;
   cueMetaLabel.setText(cue->name, juce::dontSendNotification);
-  if (! editingThisCue)
+  if (! editingName)
     nameEditor.setText(cue->name, juce::dontSendNotification);
   mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
                      juce::dontSendNotification);
-  headerLabel.setText("Inspector do Cue  ·  Cue " + cue->number, juce::dontSendNotification);
-  waveform.setDuration(cue->durationSec);
-  syncControlsFromCue();
+  headerLabel.setText(cuedeck::u8s(u8"Inspector do Cue  ·  Cue ") + cue->number, juce::dontSendNotification);
+  waveform.setMedia(cue->mediaPath, cue->startSec, cue->endSec, true);
+  syncControlsFromCue(keepStart, keepEnd);
 }
 
 void CueInspector::setOutputOptions(const juce::StringArray& options)
@@ -311,6 +955,47 @@ void CueInspector::emitGainFade()
     onGainFadeChanged(current->id, gainSlider.getValue(), fadeSlider.getValue());
 }
 
+void CueInspector::emitRegion()
+{
+  if (suppressNotify || emittingRegion || ! current.has_value() || ! onRegionChanged)
+    return;
+
+  const auto cueId = current->id;
+  const double startSec = parseSeconds(startEditor.getText());
+  const double endSec = parseSeconds(endEditor.getText());
+  const double fadeInSec = juce::jmax(0.0, fadeInSlider.getValue());
+  const double fadeOutSec = juce::jmax(0.0, fadeSlider.getValue());
+  const bool loop = loopToggle.getToggleState();
+  const auto transition = transitionKey();
+  const int shownTransition = transitionCombo.getSelectedId();
+  const bool sameTransition = transitionToId(current->transition) == shownTransition
+                           && (shownTransition != 99 || transitionCombo.getText() == current->transition);
+  const bool unchanged = std::abs(current->startSec - startSec) < kSecondsMatch
+                      && std::abs(current->endSec - endSec) < kSecondsMatch
+                      && std::abs(current->fadeInSec - fadeInSec) < kFadeMatch
+                      && std::abs(displayedFadeOut(*current) - fadeOutSec) < kFadeMatch
+                      && current->loop == loop
+                      && sameTransition;
+  if (unchanged)
+    return;
+
+  {
+    FlagGuard guard(emittingRegion);
+    onRegionChanged(cueId, startSec, endSec, fadeInSec, fadeOutSec, loop, transition);
+  }
+
+  if (current.has_value() && current->id == cueId)
+  {
+    current->startSec = startSec;
+    current->endSec = endSec;
+    current->fadeInSec = fadeInSec;
+    current->fadeOutSec = fadeOutSec;
+    current->fadeSec = fadeOutSec;
+    current->loop = loop;
+    current->transition = transition;
+  }
+}
+
 void CueInspector::commitCueName()
 {
   if (suppressNotify || ! current.has_value() || ! onNameChanged)
@@ -322,33 +1007,65 @@ void CueInspector::commitCueName()
   onNameChanged(cueId, newName);
 }
 
-void CueInspector::syncControlsFromCue()
+void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText)
 {
   suppressNotify = true;
+
+  auto showSeconds = [](juce::TextEditor& editor, const juce::String& text, bool keep)
+  {
+    if (keep || editor.getText() == text)
+      return;
+    editor.setText(text, juce::dontSendNotification);
+  };
 
   if (! current.has_value())
   {
     gainSlider.setValue(0.0, juce::dontSendNotification);
+    fadeInSlider.setValue(0.0, juce::dontSendNotification);
     fadeSlider.setValue(0.0, juce::dontSendNotification);
     gainValueLabel.setText("0.0 dB", juce::dontSendNotification);
+    fadeInValueLabel.setText("0.0 s", juce::dontSendNotification);
     fadeValueLabel.setText("0.0 s", juce::dontSendNotification);
+    showSeconds(startEditor, {}, keepStartText);
+    showSeconds(endEditor, {}, keepEndText);
+    loopToggle.setToggleState(false, juce::dontSendNotification);
+    showTransition("Manual");
+    sendsLabel.setText(formatSends({}), juce::dontSendNotification);
     outputCombo.setEnabled(false);
+    transitionCombo.setEnabled(false);
     gainSlider.setEnabled(false);
+    fadeInSlider.setEnabled(false);
     fadeSlider.setEnabled(false);
+    loopToggle.setEnabled(false);
     nameEditor.setEnabled(false);
+    startEditor.setEnabled(false);
+    endEditor.setEnabled(false);
     suppressNotify = false;
     return;
   }
 
   gainSlider.setEnabled(true);
+  fadeInSlider.setEnabled(true);
   fadeSlider.setEnabled(true);
   outputCombo.setEnabled(true);
+  transitionCombo.setEnabled(true);
+  loopToggle.setEnabled(true);
   nameEditor.setEnabled(true);
+  startEditor.setEnabled(true);
+  endEditor.setEnabled(true);
 
+  const double fadeOut = displayedFadeOut(*current);
   gainSlider.setValue(current->gainDb, juce::dontSendNotification);
-  fadeSlider.setValue(current->fadeSec, juce::dontSendNotification);
+  fadeInSlider.setValue(current->fadeInSec, juce::dontSendNotification);
+  fadeSlider.setValue(fadeOut, juce::dontSendNotification);
   gainValueLabel.setText(juce::String(current->gainDb, 1) + " dB", juce::dontSendNotification);
-  fadeValueLabel.setText(juce::String(current->fadeSec, 1) + " s", juce::dontSendNotification);
+  fadeInValueLabel.setText(juce::String(current->fadeInSec, 1) + " s", juce::dontSendNotification);
+  fadeValueLabel.setText(juce::String(fadeOut, 1) + " s", juce::dontSendNotification);
+  showSeconds(startEditor, formatSeconds(current->startSec), keepStartText);
+  showSeconds(endEditor, formatSeconds(current->endSec), keepEndText);
+  loopToggle.setToggleState(current->loop, juce::dontSendNotification);
+  showTransition(current->transition);
+  sendsLabel.setText(formatSends(current->busSends), juce::dontSendNotification);
 
   juce::String label = "PA";
   if (! current->busSends.empty())
@@ -361,6 +1078,37 @@ void CueInspector::syncControlsFromCue()
   outputCombo.setText(label, juce::dontSendNotification);
 
   suppressNotify = false;
+}
+
+void CueInspector::showTransition(const juce::String& key)
+{
+  const int id = transitionToId(key);
+  transitionCombo.clear(juce::dontSendNotification);
+  transitionCombo.addItem("Manual", 1);
+  transitionCombo.addItem("Auto-continua", 2);
+  transitionCombo.addItem("Auto-segue", 3);
+  if (id == 99)
+    transitionCombo.addItem(key, 99);
+  transitionCombo.setSelectedId(id, juce::dontSendNotification);
+}
+
+juce::String CueInspector::transitionKey() const
+{
+  switch (transitionCombo.getSelectedId())
+  {
+    case 2: return "AutoContinue";
+    case 3: return "AutoFollow";
+    case 99: return transitionCombo.getText();
+    default: return "Manual";
+  }
+}
+
+bool CueInspector::dragInProgress() const
+{
+  return sliderHeld
+      || gainSlider.isMouseButtonDown()
+      || fadeSlider.isMouseButtonDown()
+      || fadeInSlider.isMouseButtonDown();
 }
 
 juce::String CueInspector::formatDuration(double sec)

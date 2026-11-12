@@ -64,6 +64,8 @@ target_sources(CueDeck PRIVATE
   src/ui/views/CuesView.h
   src/ui/views/CueInspector.cpp
   src/ui/views/CueInspector.h
+  src/ui/views/CueLibraryPanel.cpp
+  src/ui/views/CueLibraryPanel.h
   src/ui/views/PadsView.cpp
   src/ui/views/PadsView.h
   src/ui/views/MixerView.cpp
@@ -208,6 +210,24 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_events
   )
   add_test(NAME scheduler_go COMMAND cuedeck_scheduler_test)
+
+  juce_add_console_app(cuedeck_scheduler_standby_test PRODUCT_NAME "cuedeck_scheduler_standby_test")
+  target_sources(cuedeck_scheduler_standby_test PRIVATE
+    tests/unit/scheduler_standby_test.cpp
+    src/cues/CueScheduler.cpp
+    src/persistence/ProjectStore.cpp
+  )
+  target_include_directories(cuedeck_scheduler_standby_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_scheduler_standby_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_scheduler_standby_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME scheduler_standby COMMAND cuedeck_scheduler_standby_test)
 
   add_executable(cuedeck_devices_test
     tests/unit/devices_test.cpp

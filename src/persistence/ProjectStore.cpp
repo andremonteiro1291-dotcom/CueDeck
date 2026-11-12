@@ -1,4 +1,5 @@
 #include "persistence/ProjectStore.h"
+#include "app/Utf8.h"
 
 namespace cuedeck::persistence
 {
@@ -12,7 +13,7 @@ Project ProjectStore::makeDemoProject()
   Project p;
   p.schemaVersion = 1;
   p.id = newId();
-  p.name = "Espetáculo 01";
+  p.name = cuedeck::u8s(u8"Espetáculo 01");
   p.sampleRate = 48000;
   p.bufferSize = 256;
 
@@ -22,7 +23,7 @@ Project ProjectStore::makeDemoProject()
   p.buses.push_back({ "bus.broadcast", "BROADCAST", "Broadcast", 0.0, false, false, "WASAPI default", "E6B45D" });
   p.buses.push_back({ "bus.preview", "PREVIEW", "Preview", -6.0, false, false, "Auscultadores", "A9B5C4" });
 
-  auto addCue = [&](const char* num, const char* name, const char* media,
+  auto addCue = [&](const char* num, const juce::String& name, const char* media,
                     double dur, double gain, double fade, const char* bus = "bus.pa")
   {
     CueDefinition c;
@@ -42,10 +43,10 @@ Project ProjectStore::makeDemoProject()
   // mediaPath distintos sob assets/demo/ (fixtures de Generate-DemoWavs.ps1).
   addCue("01", "Ambiente sala", "assets/demo/ambiente_sala.wav", 8.0, -2.0, 1.0);
   addCue("02", "Abertura musical", "assets/demo/abertura.wav", 6.0, -1.0, 2.0);
-  addCue("03", "Voz apresentação", "assets/demo/voz_apresentacao.wav", 4.0, -3.0, 0.5);
-  addCue("04", "Cena 02 — Entrada", "assets/demo/cena_entrada.wav", 5.0, 0.0, 0.5);
+  addCue("03", cuedeck::u8s(u8"Voz apresentação"), "assets/demo/voz_apresentacao.wav", 4.0, -3.0, 0.5);
+  addCue("04", cuedeck::u8s(u8"Cena 02 — Entrada"), "assets/demo/cena_entrada.wav", 5.0, 0.0, 0.5);
   addCue("05", "Tema principal", "assets/demo/tema_principal.wav", 10.0, 0.0, 2.0);
-  addCue("06", "Saída de cena", "assets/demo/saida_cena.wav", 4.0, -2.0, 1.5);
+  addCue("06", cuedeck::u8s(u8"Saída de cena"), "assets/demo/saida_cena.wav", 4.0, -2.0, 1.5);
   addCue("07", "Click guia", "assets/demo/click_guia.wav", 0.08, -6.0, 0.0, "bus.click");
   addCue("08", "Aplauso", "assets/demo/aplauso.wav", 3.5, -1.0, 0.3);
 
@@ -61,6 +62,32 @@ void ProjectStore::setProject(Project next)
 {
   project = std::move(next);
   dirty = true;
+}
+
+bool ProjectStore::updateCueRegion(const juce::String& cueId,
+                                   double startSec,
+                                   double endSec,
+                                   double fadeInSec,
+                                   double fadeOutSec,
+                                   bool loop,
+                                   const juce::String& transition)
+{
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.startSec = juce::jmax(0.0, startSec);
+    c.endSec = juce::jmax(0.0, endSec);
+    c.fadeInSec = juce::jmax(0.0, fadeInSec);
+    c.fadeOutSec = juce::jmax(0.0, fadeOutSec);
+    c.fadeSec = c.fadeOutSec;
+    c.loop = loop;
+    if (transition.isNotEmpty())
+      c.transition = transition;
+    dirty = true;
+    return true;
+  }
+  return false;
 }
 
 bool ProjectStore::renameCue(const juce::String& cueId, const juce::String& newName)
@@ -105,6 +132,7 @@ bool ProjectStore::updateSelectedCueGainFade(const juce::String& cueId, double g
     {
       c.gainDb = gainDb;
       c.fadeSec = fadeSec;
+      c.fadeOutSec = fadeSec;
       if (! c.busSends.empty())
         c.busSends.front().gainDb = gainDb;
       dirty = true;
@@ -134,8 +162,14 @@ juce::var ProjectStore::toVar() const
     o->setProperty("mediaPath", c.mediaPath);
     o->setProperty("colourHex", c.colourHex);
     o->setProperty("durationSec", c.durationSec);
+    o->setProperty("startSec", c.startSec);
+    o->setProperty("endSec", c.endSec);
     o->setProperty("gainDb", c.gainDb);
-    o->setProperty("fadeSec", c.fadeSec);
+    o->setProperty("fadeInSec", c.fadeInSec);
+    o->setProperty("fadeOutSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
+    o->setProperty("fadeSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
+    o->setProperty("loop", c.loop);
+    o->setProperty("transition", c.transition);
     juce::Array<juce::var> sends;
     for (const auto& s : c.busSends)
     {
@@ -186,7 +220,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
 {
   if (! root.isObject())
   {
-    error = "Raiz JSON inválida.";
+    error = cuedeck::u8s(u8"Raiz JSON inválida.");
     return false;
   }
 
@@ -194,7 +228,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.schemaVersion = (int) root["schemaVersion"];
   if (next.schemaVersion != 1)
   {
-    error = "schemaVersion não suportada.";
+    error = cuedeck::u8s(u8"schemaVersion não suportada.");
     return false;
   }
 
@@ -204,7 +238,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
   if (next.id.isEmpty() || next.name.isEmpty() || next.sampleRate <= 0)
   {
-    error = "Campos obrigatórios em falta.";
+    error = cuedeck::u8s(u8"Campos obrigatórios em falta.");
     return false;
   }
 
@@ -220,8 +254,14 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.mediaPath = item["mediaPath"].toString();
       c.colourHex = item.getProperty("colourHex", "39BFD0").toString();
       c.durationSec = (double) item.getProperty("durationSec", 30.0);
+      c.startSec = (double) item.getProperty("startSec", 0.0);
+      c.endSec = (double) item.getProperty("endSec", 0.0);
       c.gainDb = (double) item.getProperty("gainDb", 0.0);
       c.fadeSec = (double) item.getProperty("fadeSec", 0.0);
+      c.fadeInSec = (double) item.getProperty("fadeInSec", 0.0);
+      c.fadeOutSec = (double) item.getProperty("fadeOutSec", c.fadeSec);
+      c.loop = (bool) item.getProperty("loop", false);
+      c.transition = item.getProperty("transition", "Manual").toString();
       if (auto* sends = item["busSends"].getArray())
         for (const auto& s : *sends)
           c.busSends.push_back({ s["busId"].toString(), (double) s["gainDb"] });
@@ -270,7 +310,7 @@ bool ProjectStore::saveToFile(const juce::File& file, juce::String& error)
 {
   if (! file.replaceWithText(juce::JSON::toString(toVar(), true)))
   {
-    error = "Não foi possível escrever o ficheiro.";
+    error = cuedeck::u8s(u8"Não foi possível escrever o ficheiro.");
     return false;
   }
   dirty = false;
@@ -287,7 +327,7 @@ bool ProjectStore::loadFromFile(const juce::File& file, juce::String& error)
   const auto parsed = juce::JSON::parse(file);
   if (parsed.isVoid())
   {
-    error = "JSON inválido.";
+    error = cuedeck::u8s(u8"JSON inválido.");
     return false;
   }
   return fromVar(parsed, error);

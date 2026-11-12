@@ -6,7 +6,7 @@
 
 namespace cuedeck::ui
 {
-/** Barra de transporte inferior: GO, próximo cue, Pausa, Stop, PANIC. */
+/** Barra de transporte inferior: GO, cue em standby, Pausa, Stop, PANIC. */
 class TransportBar final : public juce::Component
 {
 public:
@@ -23,6 +23,7 @@ public:
   std::function<void()> onPanic;
 
   void setNextCueText(const juce::String& text);
+  void setRemainingText(const juce::String& text);
 
 private:
   juce::TextButton goButton { "GO" };
@@ -32,6 +33,7 @@ private:
 
   juce::Label nextCueCaption;
   juce::Label nextCueLabel;
+  juce::Label remainingLabel;
 
   static juce::Font segoe(float height, int style = juce::Font::plain);
   static void styleButton(juce::TextButton& button, juce::Colour fill, juce::Colour textColour);

@@ -22,8 +22,14 @@ struct CueDefinition
   juce::String mediaPath;
   juce::String colourHex { "39BFD0" };
   double durationSec = 30.0;
+  double startSec = 0.0;
+  double endSec = 0.0;
   double gainDb = 0.0;
+  double fadeInSec = 0.0;
+  double fadeOutSec = 0.0;
   double fadeSec = 0.0;
+  bool loop = false;
+  juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
 };
 
@@ -78,6 +84,13 @@ public:
   bool fromVar(const juce::var& root, juce::String& error);
 
   bool updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec);
+  bool updateCueRegion(const juce::String& cueId,
+                       double startSec,
+                       double endSec,
+                       double fadeInSec,
+                       double fadeOutSec,
+                       bool loop,
+                       const juce::String& transition);
   bool updateCueOutput(const juce::String& cueId, const juce::String& busId);
 
   /** Actualiza o nome do cue e marca o projecto como modificado.

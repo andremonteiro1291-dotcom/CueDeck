@@ -4,6 +4,8 @@
 #include "cues/CueScheduler.h"
 #include "persistence/ProjectStore.h"
 
+#include <vector>
+
 namespace cuedeck::control
 {
 enum class Command
@@ -18,6 +20,8 @@ enum class Command
 class CommandDispatcher
 {
 public:
+  ~CommandDispatcher();
+
   void bind(cuedeck::cues::CueScheduler& scheduler,
             cuedeck::audio::AudioEngine& engine,
             cuedeck::persistence::ProjectStore& store);
@@ -29,11 +33,23 @@ public:
   juce::String getLastError() const { return lastError; }
 
 private:
+  /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança. */
+  void fireStandbyCue();
+  void onVoiceEndedNaturally(const juce::String& cueId);
+  void rememberFollow(const juce::String& cueId, const juce::String& transition, bool loop, std::uint64_t generation);
+
+  struct FollowArm
+  {
+    juce::String cueId;
+    std::uint64_t generation = 0;
+  };
+
   cuedeck::cues::CueScheduler* scheduler = nullptr;
   cuedeck::audio::AudioEngine* engine = nullptr;
   cuedeck::persistence::ProjectStore* store = nullptr;
   std::uint64_t lastGeneration = 0;
   double lastStopFadeSec = 0.0;
   juce::String lastError;
+  std::vector<FollowArm> followArms;
 };
 }

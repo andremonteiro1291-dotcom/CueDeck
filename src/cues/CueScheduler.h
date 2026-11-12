@@ -16,6 +16,11 @@ struct PlayRequest
   juce::String busId;
   double gainDb = 0.0;
   double fadeSec = 0.0;
+  double startSec = 0.0;
+  double endSec = 0.0;
+  double fadeInSec = 0.0;
+  bool loop = false;
+  juce::String transition { "Manual" };
   std::uint64_t generation = 0;
 };
 
@@ -29,7 +34,15 @@ public:
   const cuedeck::persistence::CueDefinition* selectedCue() const;
   int selectedIndex() const noexcept { return selection; }
 
-  /** GO: dispara a cue seleccionada e avança a selecção. Não pára outras. */
+  int standbyIndex() const noexcept { return standby; }
+  const cuedeck::persistence::CueDefinition* standbyCue() const;
+
+  /** Move a standby sem tocar e sem alterar a selecção. Índice inválido é ignorado. */
+  void armStandby(int index);
+
+  /** GO: dispara a cue em standby. Não altera a selecção.
+      mediaPath vazio: não avança. Manual e AutoContinue avançam uma cue.
+      AutoFollow não avança: o fim da cue no motor arma a seguinte. */
   std::optional<PlayRequest> go();
 
   /** Select nunca reproduz. */
@@ -41,8 +54,11 @@ public:
   int cueCount() const noexcept { return (int) cues.size(); }
 
 private:
+  void advanceStandby();
+
   std::vector<cuedeck::persistence::CueDefinition> cues;
   int selection = 0;
+  int standby = 0;
   std::uint64_t generation = 1;
   bool lastWasPlay = false;
 };

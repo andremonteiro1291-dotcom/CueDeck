@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
 
@@ -35,7 +36,7 @@ TransportBar::TransportBar()
   };
   addAndMakeVisible(goButton);
 
-  nextCueCaption.setText("PRÓXIMO CUE", juce::dontSendNotification);
+  nextCueCaption.setText(cuedeck::u8s(u8"PRÓXIMO CUE"), juce::dontSendNotification);
   nextCueCaption.setFont(segoe(11.0f, juce::Font::bold));
   nextCueCaption.setColour(juce::Label::textColourId, textSecondary);
   nextCueCaption.setJustificationType(juce::Justification::centredLeft);
@@ -45,6 +46,11 @@ TransportBar::TransportBar()
   nextCueLabel.setColour(juce::Label::textColourId, text);
   nextCueLabel.setJustificationType(juce::Justification::centredLeft);
   addAndMakeVisible(nextCueLabel);
+
+  remainingLabel.setFont(segoe(13.0f));
+  remainingLabel.setColour(juce::Label::textColourId, textSecondary);
+  remainingLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(remainingLabel);
 
   styleButton(pauseButton, surface, text);
   pauseButton.onClick = [this]
@@ -70,7 +76,7 @@ TransportBar::TransportBar()
   };
   addAndMakeVisible(panicButton);
 
-  setNextCueText("—");
+  setNextCueText(cuedeck::u8s(u8"—"));
   setSize(1280, kBarHeight);
 }
 
@@ -110,8 +116,9 @@ void TransportBar::resized()
   area.removeFromLeft(16);
 
   auto nextArea = area.removeFromLeft(juce::jmax(220, area.getWidth() / 3));
-  nextCueCaption.setBounds(nextArea.removeFromTop(18));
-  nextCueLabel.setBounds(nextArea);
+  nextCueCaption.setBounds(nextArea.removeFromTop(16));
+  nextCueLabel.setBounds(nextArea.removeFromTop(24));
+  remainingLabel.setBounds(nextArea);
 
   const int btnW = 96;
   const int panicW = 110;
@@ -127,5 +134,10 @@ void TransportBar::resized()
 void TransportBar::setNextCueText(const juce::String& text)
 {
   nextCueLabel.setText(text, juce::dontSendNotification);
+}
+
+void TransportBar::setRemainingText(const juce::String& text)
+{
+  remainingLabel.setText(text, juce::dontSendNotification);
 }
 }

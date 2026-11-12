@@ -16,26 +16,24 @@ int main()
     return 1;
   }
 
-  // Select não é play
+  // Select não é play e não muda a standby.
   scheduler.selectByIndex(1);
-  if (scheduler.lastActionWasPlay())
+  if (scheduler.lastActionWasPlay() || scheduler.standbyIndex() != 0)
   {
-    std::cerr << "Select não deve marcar play\n";
+    std::cerr << "Select não deve tocar nem armar a standby\n";
     return 1;
   }
 
   auto req = scheduler.go();
-  if (! req.has_value() || ! scheduler.lastActionWasPlay())
+  if (! req.has_value() || req->cueId != first->id || ! scheduler.lastActionWasPlay())
   {
-    std::cerr << "GO deveria disparar play\n";
+    std::cerr << "GO deveria disparar a standby (cue 01)\n";
     return 1;
   }
 
-  // Após GO na cue 02, selecção avança para 03
-  const auto* next = scheduler.selectedCue();
-  if (next == nullptr || next->number != "03")
+  if (scheduler.selectedIndex() != 1 || scheduler.standbyIndex() != 1)
   {
-    std::cerr << "GO deveria avançar a selecção\n";
+    std::cerr << "GO não deve mexer na selecção e deve avançar a standby\n";
     return 1;
   }
 
