@@ -4,6 +4,10 @@
 #include "media/MediaLibrary.h"
 #include "media/PathSafety.h"
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+#endif
+
 namespace cuedeck::app
 {
 namespace
@@ -436,6 +440,37 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"Há ") + juce::String(badFade)
               + cuedeck::u8s(u8" cue(s) Fade sem busSends/busId. O GO avança sem rampa."));
   }
+
+  int oscSend = 0;
+  for (const auto& cue : project.cues)
+  {
+    if (cue.type.trim().equalsIgnoreCase("OscSend"))
+      ++oscSend;
+  }
+  if (oscSend > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "osc.not-implemented",
+            cuedeck::u8s(u8"Há ") + juce::String(oscSend)
+              + cuedeck::u8s(u8" cue(s) OscSend. OSC não está implementado — o GO avança sem enviar."));
+  }
+
+#if JUCE_WINDOWS
+  {
+    ULARGE_INTEGER freeBytesAvailable {}, totalBytes {}, totalFree {};
+    const auto path = recordings.getFullPathName();
+    if (recordings.isDirectory()
+        && GetDiskFreeSpaceExW(path.toWideCharPointer(), &freeBytesAvailable, &totalBytes, &totalFree))
+    {
+      const auto freeMb = (juce::int64) (freeBytesAvailable.QuadPart / (1024ull * 1024ull));
+      if (freeMb < 200)
+      {
+        addItem(items, PreflightSeverity::Warn, "recording.low-space",
+                cuedeck::u8s(u8"Espaço livre na pasta de gravação ≈ ")
+                  + juce::String(freeMb) + cuedeck::u8s(u8" MiB. A toma pode falhar."));
+      }
+    }
+  }
+#endif
 
   return items;
 }
