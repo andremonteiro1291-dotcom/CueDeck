@@ -328,6 +328,27 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
               + cuedeck::u8s(u8" número(s) de cue repetido(s). MSC GO arma a primeira coincidência."));
   }
 
+  int orphanChildren = 0;
+  {
+    juce::StringArray ids;
+    for (const auto& cue : project.cues)
+      ids.add(cue.id);
+    for (const auto& cue : project.cues)
+    {
+      for (const auto& childId : cue.childCueIds)
+      {
+        if (! ids.contains(childId))
+          ++orphanChildren;
+      }
+    }
+  }
+  if (orphanChildren > 0)
+  {
+    addItem(items, PreflightSeverity::Warn, "group.orphan-child",
+            cuedeck::u8s(u8"Há ") + juce::String(orphanChildren)
+              + cuedeck::u8s(u8" referência(s) a filhos em falta em Group/Playlist."));
+  }
+
   return items;
 }
 }
