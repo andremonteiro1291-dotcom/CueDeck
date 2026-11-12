@@ -488,6 +488,12 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
     onCycleGroupMode(selectedIndex);
     return true;
   }
+  if (key == juce::KeyPress('a', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)
+      && onAppendCandidateChild)
+  {
+    onAppendCandidateChild();
+    return true;
+  }
   return false;
 }
 

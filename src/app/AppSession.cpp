@@ -772,6 +772,66 @@ bool AppSession::cycleGroupMode(const juce::String& cueId, juce::String& error)
   return true;
 }
 
+bool AppSession::appendCueChild(const juce::String& parentId, const juce::String& childId, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se editam grupos.");
+    statusMessage = error;
+    return false;
+  }
+  if (parentId.isEmpty() || childId.isEmpty() || parentId == childId)
+  {
+    error = cuedeck::u8s(u8"Pai/filho inválidos para o grupo.");
+    statusMessage = error;
+    return false;
+  }
+
+  std::vector<juce::String> children;
+  bool foundParent = false;
+  for (const auto& c : projectStore.getProject().cues)
+  {
+    if (c.id != parentId)
+      continue;
+    if (! c.type.equalsIgnoreCase("Group") && ! c.type.equalsIgnoreCase("Playlist"))
+    {
+      error = cuedeck::u8s(u8"A cue seleccionada não é Group nem Playlist.");
+      statusMessage = error;
+      return false;
+    }
+    children = c.childCueIds;
+    foundParent = true;
+    break;
+  }
+  if (! foundParent)
+  {
+    error = cuedeck::u8s(u8"Group/Playlist não encontrado.");
+    statusMessage = error;
+    return false;
+  }
+  for (const auto& id : children)
+  {
+    if (id == childId)
+    {
+      error = cuedeck::u8s(u8"O candidato já é filho deste grupo.");
+      statusMessage = error;
+      return false;
+    }
+  }
+  children.push_back(childId);
+  if (! projectStore.updateCueChildren(parentId, children))
+  {
+    error = cuedeck::u8s(u8"Falha ao actualizar filhos.");
+    statusMessage = error;
+    return false;
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(parentId);
+  statusMessage = cuedeck::u8s(u8"Filho acrescentado ao grupo/lista.");
+  error.clear();
+  return true;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

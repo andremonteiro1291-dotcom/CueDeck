@@ -59,6 +59,8 @@ public:
   std::function<void()> onInsertPlaylistCue;
   /** Ctrl+Shift+G: Parallel ↔ Sequential no Group. */
   std::function<void(int row)> onCycleGroupMode;
+  /** Ctrl+Shift+A: acrescentar candidato ao Group/Playlist seleccionado. */
+  std::function<void()> onAppendCandidateChild;
 
 private:
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

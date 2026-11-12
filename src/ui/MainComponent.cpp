@@ -415,6 +415,25 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onAppendCandidateChild = [this]
+  {
+    const auto* parent = session.cues().selectedCue();
+    if (parent == nullptr || groupCandidateId.isEmpty())
+    {
+      statusBar.setText(cuedeck::u8s(u8"Seleccione um Group/Playlist e tenha um candidato na lista."),
+                        juce::dontSendNotification);
+      return;
+    }
+    juce::String error;
+    if (! session.appendCueChild(parent->id, groupCandidateId, error))
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 
   cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
   {
