@@ -33,13 +33,22 @@ juce::String canonicalTransition(const juce::String& key)
 void CueScheduler::setCues(std::vector<cuedeck::persistence::CueDefinition> next)
 {
   juce::String keepStandbyId;
+  juce::String keepSelectionId;
+  if (selection >= 0 && selection < (int) cues.size())
+    keepSelectionId = cues[(size_t) selection].id;
   if (standby >= 0 && standby < (int) cues.size())
     keepStandbyId = cues[(size_t) standby].id;
 
   cues = std::move(next);
-  // Lista vazia: -1, recusado pelos acessores. Com cues, ambos partem de 0.
+  // Preservar seleção e standby por ID ao editar ou reordenar.
   selection = cues.empty() ? -1 : 0;
   standby = cues.empty() ? -1 : 0;
+  for (int i = 0; i < (int) cues.size(); ++i)
+    if (cues[(size_t) i].id == keepSelectionId)
+    {
+      selection = i;
+      break;
+    }
 
   if (keepStandbyId.isNotEmpty())
   {

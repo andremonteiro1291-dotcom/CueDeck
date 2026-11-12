@@ -29,6 +29,9 @@ namespace cuedeck::audio
 
 struct VoiceSnapshot
 {
+  juce::String cueId;
+  juce::String outputLabel;
+  bool loop = false;
   juce::String label;
   juce::String busId;
   double progress = 0.0; // 0..1
@@ -78,6 +81,15 @@ public:
   void prepare(int sampleRate, int blockSize);
   void shutdown();
   void setBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
+  void setRouting(const std::vector<cuedeck::persistence::RoutingEntry>& routing);
+  bool playFileToOutputs(const juce::File& file,
+                         const std::vector<cuedeck::persistence::BusSend>& sends,
+                         const juce::String& label, double gainDb,
+                         const juce::String& cueId, const PlayRegion& region,
+                         juce::String& error);
+  void stopCue(const juce::String& cueId);
+  void pauseResumeCue(const juce::String& cueId);
+  void setCueLoop(const juce::String& cueId, bool enabled);
   void setBusGainDb(const juce::String& busId, double gainDb);
   /** Rampa linear no domínio linear até targetDb em fadeSec (0 = instantâneo). */
   void fadeBusGainDb(const juce::String& busId, double targetDb, double fadeSec);
@@ -180,11 +192,13 @@ public:
   juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
 
 private:
+  friend struct AudioEngineTestAccess;
   struct Voice
   {
     std::unique_ptr<juce::AudioFormatReaderSource> source;
     juce::AudioTransportSource transport;
     juce::String busId;
+    std::vector<cuedeck::persistence::BusSend> sends;
     juce::String label;
     juce::String cueId;
     double lengthSec = 0.0;
@@ -290,6 +304,7 @@ private:
   juce::AudioFormatManager formatManager;
   std::array<Voice, kMaxVoices> voices {};
   std::vector<cuedeck::persistence::BusDefinition> buses;
+  std::vector<cuedeck::persistence::RoutingEntry> outputRouting;
   std::vector<BusFadeState> busFades;
   mutable juce::CriticalSection lock;
   std::function<void(const juce::String& cueId)> naturalEndHandler;
