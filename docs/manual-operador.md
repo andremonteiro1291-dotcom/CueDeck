@@ -98,7 +98,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Guardar**: escreve o projecto actual (atómico + backups). Atalho Ctrl+S (sem Shift — Ctrl+Shift+S é Snapshot).
 - **Guardar como…**: escolhe um `.json` novo; passa a ser o projecto actual (bloqueado em Espetáculo).
 - **Reabrir**: escolhe um `.json` existente (Ctrl+O; bloqueado em Espetáculo). Recentes em Configurações.
-- **Carregar demo**: Configurações → Geral; substitui a sessão pelo demo (sem autoplay); use Guardar como… para ficheiro permanente.
+- **Carregar demo** / **Projecto vazio**: Configurações → Geral (sem autoplay; use Guardar como…). Vazio = só buses/routing.
 
 ## Limitações
 

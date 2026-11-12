@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `22fedb8` — Carregar demo; Ctrl+S/O; Snapshot auto-link; preflight MidiSend/TC; MMC.
+**HEAD:** ``8e804b9`` — Projecto vazio; Carregar demo; Ctrl+S/O; Snapshot auto-link; MMC; limitações.
 
 Build Release + **32/32** CTest. Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
 ### Entregue nesta continuação overnight
 
-Snapshot capture/remove/auto-link · MSC Q_list · MMC · MidiSend note/noteoff/cc/pc/pb/cp/kp · Fade/Timecode insert · mediaPath UI · Guardar como / Reabrir / demo · Ctrl+S/O · limpar recentes · prune · Espetáculo mute/solo · preflight alargado · vswhere · docs/limitacoes.md
+makeBlankProject · demo/vazio UI · Snapshot auto-link · MSC Q_list · MMC · MidiSend completo · Guardar como/Reabrir · Ctrl+S/O · prune · Espetáculo mute/solo · preflight · vswhere · docs/limitacoes.md
 
 ### Ainda por fazer (hardware / fase maior)
 
