@@ -1249,6 +1249,45 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
   return true;
 }
 
+bool AppSession::exportMidiMap(juce::File& outFile, juce::String& error)
+{
+  persistMidiBindings();
+  const auto bindings = midiRouter.exportBindings();
+  juce::String text;
+  text << cuedeck::u8s(u8"# Mapa MIDI — ") << projectStore.getProject().name << "\n";
+  text << cuedeck::u8s(u8"# kind=note|cc|armStandby. channel 0 = qualquer.\n");
+  text << cuedeck::u8s(u8"Kind\tNumber\tChannel\tCommand\n");
+  for (const auto& b : bindings)
+  {
+    text << b.kind << "\t"
+         << juce::String(b.number) << "\t"
+         << juce::String(b.channel) << "\t"
+         << (b.command.isNotEmpty() ? b.command : "(armStandby)") << "\n";
+  }
+
+  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                     .getChildFile("CueDeck");
+  if (! dir.createDirectory() && ! dir.isDirectory())
+  {
+    error = cuedeck::u8s(u8"Não foi possível criar Documentos/CueDeck.");
+    statusMessage = error;
+    return false;
+  }
+  outFile = dir.getChildFile("mapa-midi-"
+                             + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
+                             + ".tsv");
+  if (! outFile.replaceWithText(text))
+  {
+    error = cuedeck::u8s(u8"Falha ao escrever o mapa MIDI.");
+    statusMessage = error;
+    return false;
+  }
+  juce::SystemClipboard::copyTextToClipboard(text);
+  statusMessage = cuedeck::u8s(u8"Mapa MIDI em ") + outFile.getFullPathName()
+                  + cuedeck::u8s(u8" (também na área de transferência).");
+  return true;
+}
+
 void AppSession::applyLoadedProjectState()
 {
   audioEngine.stopAllImmediate();

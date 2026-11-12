@@ -802,6 +802,16 @@ void MainComponent::wireCallbacks()
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onExportMidiMap = [this]
+  {
+    juce::File out;
+    juce::String error;
+    if (! session.exportMidiMap(out, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onCopyProjectPath = [this]
   {
     const auto path = session.demoProjectPath().getFullPathName();

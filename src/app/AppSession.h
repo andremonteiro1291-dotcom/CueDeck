@@ -107,6 +107,8 @@ public:
   bool exportDiagnostic(juce::File& outFile, juce::String& error);
   /** Folha de cues TSV em Documentos/CueDeck + área de transferência. */
   bool exportCueSheet(juce::File& outFile, juce::String& error);
+  /** Mapa MIDI actual (note/cc/armStandby) em TSV + área de transferência. */
+  bool exportMidiMap(juce::File& outFile, juce::String& error);
   /** Religar cues Audio em falta pelo nome do ficheiro sob assets/demo. Sem autoplay. */
   bool relinkMissingMedia(juce::String& error);
   /** Captura gains actuais dos buses para um snapshot novo (só gains; sem plugins). */

@@ -108,6 +108,14 @@ SettingsView::SettingsView()
       onExportCueSheet();
   };
   addAndMakeVisible(exportCueSheetButton);
+  exportMidiMapButton.setColour(juce::TextButton::buttonColourId, surface);
+  exportMidiMapButton.setColour(juce::TextButton::textColourOffId, text);
+  exportMidiMapButton.onClick = [this]
+  {
+    if (onExportMidiMap)
+      onExportMidiMap();
+  };
+  addAndMakeVisible(exportMidiMapButton);
   copyProjectPathButton.setColour(juce::TextButton::buttonColourId, surface);
   copyProjectPathButton.setColour(juce::TextButton::textColourOffId, text);
   copyProjectPathButton.onClick = [this]
@@ -576,6 +584,8 @@ void SettingsView::resized()
     exportDiagButton.setBounds(rowDiag.removeFromLeft(160));
     rowDiag.removeFromLeft(8);
     exportCueSheetButton.setBounds(rowDiag.removeFromLeft(180));
+    rowDiag.removeFromLeft(8);
+    exportMidiMapButton.setBounds(rowDiag.removeFromLeft(160));
     content.removeFromTop(8);
     auto rowPath = content.removeFromTop(28);
     copyProjectPathButton.setBounds(rowPath.removeFromLeft(220));
@@ -1017,6 +1027,7 @@ void SettingsView::updateSectionVisibility()
   resetBlankButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
   exportCueSheetButton.setVisible(geral);
+  exportMidiMapButton.setVisible(geral);
   copyProjectPathButton.setVisible(geral);
   restoreBackupButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
