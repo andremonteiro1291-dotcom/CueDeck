@@ -103,6 +103,12 @@ int main()
     cuedeck::persistence::ProjectStore mut;
     mut.setProject(b);
     const auto id = mut.getProject().cues.front().id;
+    if (! mut.updateCueColour(id, "#e85d5d")
+        || ! mut.getProject().cues.front().colourHex.equalsIgnoreCase("E85D5D"))
+    {
+      std::cerr << "updateCueColour falhou\n";
+      return 1;
+    }
     const auto before = mut.getProject().cues.size();
     const auto dupId = mut.duplicateCue(id);
     if (dupId.isEmpty() || mut.getProject().cues.size() != before + 1)

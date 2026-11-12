@@ -40,6 +40,8 @@ public:
   std::function<void(const juce::String& cueId, const juce::String& newName)> onNameChanged;
   /** Número da cue (MSC Q_number). Bloqueio Espetáculo no AppSession/UI. */
   std::function<void(const juce::String& cueId, const juce::String& newNumber)> onNumberChanged;
+  /** Cor RRGGBB da lista. Bloqueio Espetáculo no AppSession/UI. */
+  std::function<void(const juce::String& cueId, const juce::String& colourHex)> onColourChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
   std::function<void(const juce::File& file)> onFileDropped;
@@ -136,6 +138,24 @@ private:
     juce::String childId;
   };
 
+  /** Paleta fixa de cores de lista (clique = escolha). */
+  class ColourSwatchBar final : public juce::Component
+  {
+  public:
+    ColourSwatchBar();
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void setSelectedHex(const juce::String& hex);
+    void setEnabledBar(bool enabled);
+
+    std::function<void(const juce::String& colourHex)> onPick;
+
+  private:
+    juce::StringArray palette;
+    juce::String selected;
+    bool enabledBar { true };
+  };
+
   void emitGainFade();
   void emitRegion();
   void commitCueName();
@@ -160,6 +180,8 @@ private:
   juce::Label nameLabel;
   juce::TextEditor numberEditor;
   juce::TextEditor nameEditor;
+  juce::Label colourLabel;
+  ColourSwatchBar colourBar;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;
   juce::TextEditor mediaPathEditor;

@@ -158,6 +158,9 @@ public:
   /** Actualiza o número da cue (MSC Q_number). Vazio não é aceite. */
   bool updateCueNumber(const juce::String& cueId, const juce::String& newNumber);
 
+  /** Cor da cue na lista (RRGGBB, sem #). Vazio rejeitado. */
+  bool updateCueColour(const juce::String& cueId, const juce::String& colourHex);
+
   /** Substitui os filhos de um Group. Devolve false se o grupo não existir. */
   bool updateCueChildren(const juce::String& groupId,
                          const std::vector<juce::String>& childIds);

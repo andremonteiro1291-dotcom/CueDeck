@@ -545,6 +545,20 @@ void MainComponent::wireCallbacks()
     session.cues().selectById(cueId);
     refreshAll();
   };
+  cueInspector.onColourChanged = [this](const juce::String& cueId, const juce::String& colourHex)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se alteram cores de cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (! session.store().updateCueColour(cueId, colourHex))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
   cueInspector.onMediaPathChanged = [this](const juce::String& cueId, const juce::String& mediaPath)
   {
     if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
@@ -1079,6 +1093,17 @@ void MainComponent::refreshAll()
                             : project.name);
   }
   topBar.setSaved(! session.store().isDirty());
+  if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+  {
+    juce::String title = "CueDeck";
+    if (project.name.trim().isNotEmpty())
+      title += " — " + project.name.trim();
+    if (session.store().isDirty())
+      title += " *";
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      title += cuedeck::u8s(u8" · Espetáculo");
+    window->setName(title);
+  }
   topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + cuedeck::u8s(u8" Hz · ")
                        + juce::String(session.engine().bufferSize()) + cuedeck::u8s(u8" · ")
                        + juce::String((int) project.cues.size()) + cuedeck::u8s(u8" cues · ")

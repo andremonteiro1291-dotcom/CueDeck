@@ -200,6 +200,36 @@ bool ProjectStore::updateCueNumber(const juce::String& cueId, const juce::String
   return false;
 }
 
+bool ProjectStore::updateCueColour(const juce::String& cueId, const juce::String& colourHex)
+{
+  auto hex = colourHex.trim().trimCharactersAtStart("#");
+  if (cueId.isEmpty() || hex.length() != 6)
+    return false;
+
+  for (int i = 0; i < hex.length(); ++i)
+  {
+    const auto ch = hex[i];
+    const bool ok = (ch >= '0' && ch <= '9')
+                 || (ch >= 'a' && ch <= 'f')
+                 || (ch >= 'A' && ch <= 'F');
+    if (! ok)
+      return false;
+  }
+  hex = hex.toUpperCase();
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    if (c.colourHex.equalsIgnoreCase(hex))
+      return true;
+    c.colourHex = hex;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 bool ProjectStore::updateCueChildren(const juce::String& groupId,
                                      const std::vector<juce::String>& childIds)
 {

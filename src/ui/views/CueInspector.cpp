@@ -34,6 +34,7 @@ constexpr int kStemsWarnH = 16;
 constexpr int kSendsH = 20;
 constexpr int kMemberRowH = 24;
 constexpr int kAddMemberH = 32;
+constexpr int kSwatchH = 22;
 constexpr double kSecondsMatch = 0.001;
 constexpr double kFadeMatch = 0.05;
 
@@ -248,6 +249,94 @@ void CueInspector::MemberRow::resized()
   upButton.setBounds(row.removeFromRight(22).reduced(0, 1));
   row.removeFromRight(6);
   title.setBounds(row);
+}
+
+CueInspector::ColourSwatchBar::ColourSwatchBar()
+{
+  // Paleta alinhada com cues demo e tokens da UI.
+  palette.add("39BFD0");
+  palette.add("A78BFA");
+  palette.add("E6B45D");
+  palette.add("54C78A");
+  palette.add("5B8DEF");
+  palette.add("E85D5D");
+  palette.add("A9B5C4");
+  palette.add("F0F4F8");
+  selected = palette[0];
+}
+
+void CueInspector::ColourSwatchBar::setSelectedHex(const juce::String& hex)
+{
+  auto clean = hex.trim().trimCharactersAtStart("#").toUpperCase();
+  if (clean.length() != 6)
+    clean = palette[0];
+  if (selected == clean)
+    return;
+  selected = clean;
+  repaint();
+}
+
+void CueInspector::ColourSwatchBar::setEnabledBar(bool enabled)
+{
+  if (enabledBar == enabled)
+    return;
+  enabledBar = enabled;
+  setAlpha(enabled ? 1.0f : 0.45f);
+  repaint();
+}
+
+void CueInspector::ColourSwatchBar::paint(juce::Graphics& g)
+{
+  auto area = getLocalBounds();
+  const int n = palette.size();
+  if (n <= 0 || area.getWidth() <= 0)
+    return;
+  const int gap = 4;
+  const int cell = juce::jmax(14, (area.getWidth() - gap * (n - 1)) / n);
+  for (int i = 0; i < n; ++i)
+  {
+    const auto hex = palette[i];
+    const auto colour = juce::Colour::fromString("FF" + hex);
+    auto cellBounds = area.removeFromLeft(cell);
+    if (i + 1 < n)
+      area.removeFromLeft(gap);
+    g.setColour(colour);
+    g.fillRoundedRectangle(cellBounds.toFloat().reduced(0.5f), 3.0f);
+    if (hex.equalsIgnoreCase(selected))
+    {
+      g.setColour(tokens::text);
+      g.drawRoundedRectangle(cellBounds.toFloat().reduced(0.5f), 3.0f, 1.5f);
+    }
+    else
+    {
+      g.setColour(tokens::border);
+      g.drawRoundedRectangle(cellBounds.toFloat().reduced(0.5f), 3.0f, 1.0f);
+    }
+  }
+}
+
+void CueInspector::ColourSwatchBar::mouseDown(const juce::MouseEvent& e)
+{
+  if (! enabledBar || ! onPick)
+    return;
+  auto area = getLocalBounds();
+  const int n = palette.size();
+  if (n <= 0)
+    return;
+  const int gap = 4;
+  const int cell = juce::jmax(14, (area.getWidth() - gap * (n - 1)) / n);
+  for (int i = 0; i < n; ++i)
+  {
+    auto cellBounds = area.removeFromLeft(cell);
+    if (i + 1 < n)
+      area.removeFromLeft(gap);
+    if (cellBounds.contains(e.getPosition()))
+    {
+      setSelectedHex(palette[i]);
+      onPick(palette[i]);
+      return;
+    }
+  }
 }
 
 namespace
@@ -699,6 +788,7 @@ CueInspector::CueInspector()
   };
 
   styleLabel(nameLabel, cuedeck::u8s(u8"Nº · Nome"));
+  styleLabel(colourLabel, cuedeck::u8s(u8"Cor na lista"));
   styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
   styleLabel(endLabel, "Fim (s)");
   styleLabel(durationLabel, cuedeck::u8s(u8"Duração (s)"));
@@ -708,6 +798,14 @@ CueInspector::CueInspector()
   styleLabel(outputLabel, cuedeck::u8s(u8"Saída"));
   styleLabel(transitionLabel, cuedeck::u8s(u8"Transição"));
   addAndMakeVisible(nameLabel);
+  addAndMakeVisible(colourLabel);
+  colourBar.onPick = [this](const juce::String& hex)
+  {
+    if (suppressNotify || ! current.has_value() || ! onColourChanged)
+      return;
+    onColourChanged(current->id, hex);
+  };
+  addAndMakeVisible(colourBar);
   addAndMakeVisible(startLabel);
   addAndMakeVisible(endLabel);
   addChildComponent(durationLabel);
@@ -984,6 +1082,7 @@ int CueInspector::preferredContentHeight() const
        + kHeaderH + kGapS
        + kMetaH + kGapS
        + editorBlock()
+       + kLabelH + kSwatchH + kGapM
        + kMediaH + kGapM
        + (showPathEditor ? (kEditorH + kGapM) : 0)
        + (showWait ? editorBlock() : 0)
@@ -1017,6 +1116,9 @@ void CueInspector::resized()
     row.removeFromLeft(8);
     nameEditor.setBounds(row);
   }
+  area.removeFromTop(kGapM);
+  colourLabel.setBounds(area.removeFromTop(kLabelH));
+  colourBar.setBounds(area.removeFromTop(kSwatchH));
   area.removeFromTop(kGapM);
 
   mediaLabel.setBounds(area.removeFromTop(kMediaH));
@@ -1153,6 +1255,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && current->transition == cue->transition
                        && current->childCueIds == cue->childCueIds
                        && current->groupMode == cue->groupMode
+                       && current->colourHex.equalsIgnoreCase(cue->colourHex)
                        && sameSends(current->busSends, cue->busSends);
     const bool nameStable = nameEditor.hasKeyboardFocus(true)
                          || nameEditor.getText() == cue->name;
@@ -1534,6 +1637,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     fadeSlider.setEnabled(false);
     loopToggle.setEnabled(false);
     nameEditor.setEnabled(false);
+    colourBar.setEnabledBar(false);
     startEditor.setEnabled(false);
     endEditor.setEnabled(false);
     suppressNotify = false;
@@ -1547,6 +1651,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   transitionCombo.setEnabled(true);
   loopToggle.setEnabled(true);
   nameEditor.setEnabled(true);
+  colourBar.setEnabledBar(true);
+  colourBar.setSelectedHex(current->colourHex);
   startEditor.setEnabled(true);
   endEditor.setEnabled(true);
   durationEditor.setEnabled(showWait);

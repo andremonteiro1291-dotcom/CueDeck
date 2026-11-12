@@ -97,6 +97,21 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"O projecto não tem nome. Defina-o em Configurações → Geral."));
   }
 
+  {
+    int emptyNames = 0;
+    for (const auto& cue : project.cues)
+    {
+      if (cue.name.trim().isEmpty())
+        ++emptyNames;
+    }
+    if (emptyNames > 0)
+    {
+      addItem(items, PreflightSeverity::Warn, "cue.empty-name",
+              cuedeck::u8s(u8"Há ") + juce::String(emptyNames)
+                + cuedeck::u8s(u8" cue(s) sem nome. Dificulta o GO e a folha de cues."));
+    }
+  }
+
   if (engine.isPanicked())
   {
     addItem(items, PreflightSeverity::Block, "panic.rearm",

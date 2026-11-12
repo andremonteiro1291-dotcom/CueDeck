@@ -48,7 +48,8 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
 - **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - **MSC Sound**: SysEx GO/STOP/RESUME; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara (sintético; sem certificação de hardware).
-- Em **Espetáculo**: Delete/renomear/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo. Autosave em background **não corre**. Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
+- Em **Espetáculo**: Delete/renomear/cor/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo. Autosave em background **não corre**. Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
+- O título da janela mostra o nome do projecto, `*` se houver alterações por guardar, e «Espetáculo» no modo ao vivo.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).
 - **Duplicar cue**: Ctrl+D na lista (bloqueado em Espetáculo).
 - **Nova cue Áudio**: Ctrl+N (vazia; atribuir media depois; bloqueado em Espetáculo).
@@ -63,6 +64,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Acrescentar ao grupo**: Ctrl+Shift+A — a última cue Áudio/Wait/… clicada (candidato) entra no Group/Playlist seleccionado.
 - **Remover do grupo**: Ctrl+Shift+X — o candidato sai do Group/Playlist seleccionado (a cue permanece na lista). No inspector, cada membro tem Remover e setas para reordenar.
 - **Número da cue**: campo Nº no inspector (MSC Q_number). Preflight avisa números repetidos. Bloqueado em Espetáculo.
+- **Cor na lista**: paleta no inspector (barra colorida na lista de cues). Bloqueado em Espetáculo.
 - **Nova Snapshot**: Ctrl+Shift+S (liga ao último snapshot capturado, se existir).
 - **Nova Fade**: Ctrl+Shift+F (PA −6 dB / 1 s).
 - **Nova MidiSend**: Ctrl+Shift+M (note/36/1/100). mediaPath: `note`, `noteoff`, `cc`, `pc`, `pb`, `cp` (channel pressure), `kp` (poly aftertouch).
