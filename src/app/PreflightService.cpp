@@ -1,5 +1,7 @@
 #include "app/PreflightService.h"
 #include "app/Utf8.h"
+#include "media/MediaLibrary.h"
+#include "media/PathSafety.h"
 
 namespace cuedeck::app
 {
@@ -210,6 +212,41 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             midiInputStatus.isNotEmpty()
               ? midiInputStatus
               : cuedeck::u8s(u8"MIDI: entrada indisponível. O teclado e o rato continuam."));
+  }
+
+  int missingMedia = 0;
+  int unsafePaths = 0;
+  for (const auto& cue : project.cues)
+  {
+    const auto type = cue.type.trim();
+    if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase("Áudio"))
+      continue;
+    if (cue.mediaPath.isEmpty())
+      continue;
+
+    if (! juce::File::isAbsolutePath(cue.mediaPath)
+        && ! cuedeck::media::isSafeRelativeMediaPath(cue.mediaPath))
+    {
+      ++unsafePaths;
+      continue;
+    }
+
+    const auto file = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
+    if (! file.existsAsFile())
+      ++missingMedia;
+  }
+
+  if (unsafePaths > 0)
+  {
+    addItem(items, PreflightSeverity::Block, "media.unsafe-path",
+            cuedeck::u8s(u8"Há ") + juce::String(unsafePaths)
+              + cuedeck::u8s(u8" caminho(s) de media rejeitado(s) (path traversal)."));
+  }
+  if (missingMedia > 0)
+  {
+    addItem(items, PreflightSeverity::Block, "media.missing",
+            cuedeck::u8s(u8"Há ") + juce::String(missingMedia)
+              + cuedeck::u8s(u8" cue(s) de áudio com ficheiro em falta. Religar media antes do ensaio."));
   }
 
   return items;
