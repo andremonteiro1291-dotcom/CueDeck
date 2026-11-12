@@ -980,7 +980,12 @@ void MainComponent::refreshAll()
   const auto voices = session.engine().getVoiceSnapshots();
   const auto meters = session.engine().getBusMeters();
 
-  topBar.setProjectName(project.name);
+  {
+    const auto fileName = session.demoProjectPath().getFileName();
+    topBar.setProjectName(fileName.isNotEmpty()
+                            ? (project.name + " · " + fileName)
+                            : project.name);
+  }
   topBar.setSaved(! session.store().isDirty());
   topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + cuedeck::u8s(u8" Hz · ")
                        + juce::String(session.engine().bufferSize()) + cuedeck::u8s(u8" · ")
