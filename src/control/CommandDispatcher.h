@@ -36,8 +36,15 @@ public:
 private:
   /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança. */
   void fireStandbyCue();
-  /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado. */
-  bool fireParallelGroup(const std::vector<juce::String>& childCueIds, int indexBefore);
+  /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado.
+      AutoFollow não avança já: cada filho fica armado e a seguinte só parte
+      quando o último desses filhos acaba sozinho. */
+  bool fireParallelGroup(const std::vector<juce::String>& childCueIds,
+                         int indexBefore,
+                         const juce::String& groupId,
+                         const juce::String& groupTransition);
+  /** Último filho armado do grupo: avança a standby e dispara a cue seguinte. */
+  void fireGroupFollowIfLast(const juce::String& groupId, std::uint64_t generation);
   /** Playlist: primeiro filho agora; os seguintes quando o anterior acaba sozinho. */
   bool firePlaylist(const std::vector<juce::String>& childCueIds, int indexBefore);
   bool continuePlaylist(const juce::String& endedCueId);
@@ -48,6 +55,8 @@ private:
   {
     juce::String cueId;
     std::uint64_t generation = 0;
+    /** Grupo paralelo em AutoFollow. Vazio = seguimento da própria cue. */
+    juce::String groupId;
   };
 
   struct PlaylistChain

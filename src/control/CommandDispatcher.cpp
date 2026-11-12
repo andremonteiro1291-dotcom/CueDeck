@@ -339,7 +339,7 @@ void CommandDispatcher::fireStandbyCue()
 
   if (cueType.equalsIgnoreCase("Group"))
   {
-    fireParallelGroup(childCueIds, scheduler->standbyIndex());
+    fireParallelGroup(childCueIds, scheduler->standbyIndex(), cueId, playedTransition);
     return;
   }
 
@@ -427,7 +427,10 @@ void CommandDispatcher::fireStandbyCue()
   rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
 }
 
-bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& childCueIds, int indexBefore)
+bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& childCueIds,
+                                          int indexBefore,
+                                          const juce::String& groupId,
+                                          const juce::String& groupTransition)
 {
   if (scheduler == nullptr || engine == nullptr)
     return true;
@@ -536,7 +539,28 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
   if (engine->isPanicked() || scheduler->currentGeneration() != generation)
     return true;
 
-  scheduler->armStandby(indexBefore + 1);
+  // AutoFollow: a standby fica no grupo. A seguinte parte só quando o
+  // último filho armado acaba sozinho. Sem filhos de áudio não há fim
+  // natural, por isso a standby avança como Manual e não dispara nada.
+  // Um filho em loop nunca acaba sozinho, e o seguimento do grupo fica à espera.
+  const bool followWhenLastChildEnds = canonicalTransition(groupTransition) == "AutoFollow"
+                                        && groupId.isNotEmpty()
+                                        && ! launches.empty();
+  if (followWhenLastChildEnds)
+  {
+    for (const auto& launch : launches)
+    {
+      followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
+                                      [&](const FollowArm& arm) { return arm.cueId == launch.cueId; }),
+                       followArms.end());
+      followArms.push_back({ launch.cueId, generation, groupId });
+    }
+  }
+  else
+  {
+    scheduler->armStandby(indexBefore + 1);
+  }
+
   lastGeneration = generation;
   lastError.clear();
   return true;
@@ -691,18 +715,29 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
 
   const auto generation = scheduler->currentGeneration();
   bool matched = false;
+  juce::String endedGroupId;
   followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
                                   [&](const FollowArm& arm)
                                   {
                                     if (arm.cueId != cueId)
                                       return false;
                                     if (arm.generation == generation)
+                                    {
                                       matched = true;
+                                      if (arm.groupId.isNotEmpty())
+                                        endedGroupId = arm.groupId;
+                                    }
                                     return true;
                                   }),
                    followArms.end());
   if (! matched)
     return;
+
+  if (endedGroupId.isNotEmpty())
+  {
+    fireGroupFollowIfLast(endedGroupId, generation);
+    return;
+  }
 
   const auto& cues = store->getProject().cues;
   int index = -1;
@@ -761,6 +796,67 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
   scheduler->armStandby(index + 1);
   const auto* armed = scheduler->standbyCue();
   if (armed == nullptr || armed->id != next.id || isDeferredCueType(armed->type))
+  {
+    scheduler->armStandby(previous);
+    return;
+  }
+
+  fireStandbyCue();
+}
+
+void CommandDispatcher::fireGroupFollowIfLast(const juce::String& groupId, std::uint64_t generation)
+{
+  if (scheduler == nullptr || engine == nullptr || store == nullptr || groupId.isEmpty())
+    return;
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return;
+
+  const bool peersLeft = std::any_of(followArms.begin(), followArms.end(),
+                                     [&](const FollowArm& arm)
+                                     {
+                                       return arm.groupId == groupId && arm.generation == generation;
+                                     });
+  if (peersLeft)
+    return;
+
+  const auto& cues = store->getProject().cues;
+  int groupIndex = -1;
+  for (int i = 0; i < (int) cues.size(); ++i)
+  {
+    if (cues[(size_t) i].id == groupId)
+    {
+      groupIndex = i;
+      break;
+    }
+  }
+  if (groupIndex < 0 || groupIndex + 1 >= (int) cues.size())
+    return;
+
+  const auto& next = cues[(size_t) (groupIndex + 1)];
+  const bool nextIsContainer = next.type.equalsIgnoreCase("Group")
+                               || next.type.equalsIgnoreCase("Playlist");
+  if (! cueDoesNotPlayFile(next.type) && ! nextIsContainer)
+  {
+    juce::String mediaPath = next.mediaPath;
+    if (mediaPath.isEmpty())
+    {
+      lastError = cuedeck::u8s(u8"A cue a seguir ao grupo não tem ficheiro.");
+      return;
+    }
+    auto path = juce::File(mediaPath);
+    if (! path.existsAsFile())
+      path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
+    if (! path.existsAsFile())
+    {
+      lastError = cuedeck::u8s(u8"Ficheiro em falta a seguir ao grupo: ") + mediaPath;
+      return;
+    }
+  }
+
+  const int previous = scheduler->standbyIndex();
+  scheduler->armStandby(groupIndex + 1);
+  const auto* armed = scheduler->standbyCue();
+  if (armed == nullptr || armed->id != next.id)
   {
     scheduler->armStandby(previous);
     return;

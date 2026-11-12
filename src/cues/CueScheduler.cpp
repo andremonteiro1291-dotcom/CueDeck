@@ -145,16 +145,19 @@ std::optional<PlayRequest> CueScheduler::go()
   req.endSec = cue->endSec;
   req.fadeInSec = cue->fadeInSec;
   req.loop = cue->loop;
-  req.transition = (isGroup || isPlaylist)
+  const bool groupWaitsForChildren = isGroup
+                                     && canonicalTransition(cue->transition) == "AutoFollow";
+  req.transition = (isPlaylist || (isGroup && ! groupWaitsForChildren))
                      ? juce::String("Manual")
                      : canonicalTransition(cue->transition);
   req.generation = generation;
   lastWasPlay = true;
 
-  // Group paralelo e Playlist avançam uma vez, como Manual.
+  // Playlist e Group Manual/AutoContinue avançam uma vez.
+  // Group AutoFollow fica na standby até o último filho acabar sozinho.
   // Wait AutoFollow fica na standby até o motor contar a duração.
   // Marker/Note avançam já. No áudio, AutoFollow espera o fim da região.
-  if (isGroup || isPlaylist)
+  if (isPlaylist || (isGroup && ! groupWaitsForChildren))
     advanceStandby();
   else if (isWait)
   {

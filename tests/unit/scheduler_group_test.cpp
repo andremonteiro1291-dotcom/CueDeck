@@ -6,7 +6,8 @@
 
 // Grupo no CueScheduler, sem AudioEngine.
 // Group sem childCueIds: go() não devolve pedido e a standby fica.
-// Group com filhos: go() devolve a cue do grupo (transição Manual) e avança uma posição.
+// Group com filhos em Manual: go() devolve a cue do grupo (transição Manual) e avança uma posição.
+// Group AutoFollow com filhos: go() devolve AutoFollow e a standby fica no grupo.
 // A verificação de ficheiros dos filhos fica no CommandDispatcher.
 
 namespace
@@ -79,6 +80,39 @@ int main()
     return fail("Group go() não deve alterar a selecção");
   if (! readyScheduler.lastActionWasPlay())
     return fail("Group com filhos deveria marcar play");
+
+  auto followGroup = makeCue("group-follow", "GF", "Grupo segue", {});
+  followGroup.type = "Group";
+  followGroup.transition = "AutoFollow";
+  followGroup.childCueIds = { childA.id, childB.id };
+  auto afterFollow = makeCue("after-follow", "03", "Depois do segue", "assets/demo/segue.wav");
+
+  cuedeck::cues::CueScheduler followScheduler;
+  followScheduler.setCues({ followGroup, afterFollow, childA, childB });
+  followScheduler.selectByIndex(2);
+  followScheduler.armStandby(0);
+  auto followGo = followScheduler.go();
+  if (! followGo.has_value() || followGo->cueId != "group-follow" || followGo->transition != "AutoFollow")
+    return fail("Group AutoFollow deveria devolver o grupo em AutoFollow");
+  if (followScheduler.standbyIndex() != 0 || followScheduler.standbyCue() == nullptr
+      || followScheduler.standbyCue()->id != "group-follow")
+    return fail("Group AutoFollow não deve avançar a standby no go()");
+  if (followScheduler.selectedIndex() != 2)
+    return fail("Group AutoFollow não deve alterar a selecção");
+
+  auto continueGroup = makeCue("group-continue", "GC", "Grupo continua", {});
+  continueGroup.type = "Group";
+  continueGroup.transition = "AutoContinue";
+  continueGroup.childCueIds = { childA.id };
+  auto afterContinue = makeCue("after-continue", "04", "Depois do continua", "assets/demo/continua.wav");
+  cuedeck::cues::CueScheduler continueScheduler;
+  continueScheduler.setCues({ continueGroup, afterContinue });
+  continueScheduler.armStandby(0);
+  auto continueGo = continueScheduler.go();
+  if (! continueGo.has_value() || continueGo->transition != "Manual")
+    return fail("Group AutoContinue continua a avançar como Manual");
+  if (continueScheduler.standbyIndex() != 1)
+    return fail("Group AutoContinue deveria avançar a standby no go()");
 
   std::cout << "scheduler_group_ok\n";
   return 0;

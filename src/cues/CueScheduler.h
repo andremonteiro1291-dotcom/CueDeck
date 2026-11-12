@@ -42,7 +42,9 @@ public:
 
   /** GO: dispara a cue em standby. Não altera a selecção.
       Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.
-      Group e Playlist com filhos avançam uma vez, como Manual.
+      Playlist com filhos avança uma vez, como Manual.
+      Group Manual ou AutoContinue com filhos avança uma vez.
+      Group AutoFollow não avança: o último filho, ao acabar sozinho, arma a seguinte.
       Marker/Note avançam já. Wait com durationSec < 0 não avança.
       Wait Manual/AutoContinue avançam; Wait AutoFollow espera o motor.
       Manual e AutoContinue de áudio avançam uma cue.
