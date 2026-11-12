@@ -13,9 +13,44 @@ juce::Font SettingsView::segoe(float height, int style)
 void SettingsView::setShowLockedHint(bool locked)
 {
   titleLabel.setText(locked
-                       ? cuedeck::u8s(u8"Configurações (Espetáculo — Aplicar bloqueado)")
+                       ? cuedeck::u8s(u8"Configurações (Espetáculo — edição estrutural bloqueada)")
                        : cuedeck::u8s(u8"Configurações"),
                      juce::dontSendNotification);
+
+  const auto tip = locked ? cuedeck::u8s(u8"Bloqueado em Espetáculo") : juce::String();
+  auto lockCtrl = [locked, tip](juce::Component& c)
+  {
+    c.setEnabled(! locked);
+    if (auto* b = dynamic_cast<juce::Button*>(&c))
+      b->setTooltip(tip);
+    else if (auto* e = dynamic_cast<juce::TextEditor*>(&c))
+      e->setTooltip(tip);
+    else if (auto* box = dynamic_cast<juce::ComboBox*>(&c))
+      box->setTooltip(tip);
+  };
+
+  // Edição de projecto / dispositivos — bloqueada. Export / preflight / gravação ficam.
+  lockCtrl(projectNameEditor);
+  lockCtrl(openRecentButton);
+  lockCtrl(restoreBackupButton);
+  lockCtrl(relinkMediaButton);
+  lockCtrl(captureSnapshotButton);
+  lockCtrl(removeLastSnapshotButton);
+  lockCtrl(pruneOrphansButton);
+  lockCtrl(clearRecentButton);
+  lockCtrl(resetDemoButton);
+  lockCtrl(resetBlankButton);
+  lockCtrl(sampleRateBox);
+  lockCtrl(bufferBox);
+  lockCtrl(stopFadeBox);
+  lockCtrl(deviceList);
+  lockCtrl(midiInputBox);
+  lockCtrl(midiOutputBox);
+  lockCtrl(midiLearnCommandBox);
+  lockCtrl(midiLearnStartButton);
+  lockCtrl(midiClockOutToggle);
+  lockCtrl(clockLossPolicyBox);
+  lockCtrl(applyButton);
 }
 
 SettingsView::SettingsView()

@@ -217,13 +217,12 @@ PadsView::PadsView()
   titleLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(titleLabel);
 
-  editPadsButton.setColour(juce::TextButton::buttonColourId, surface);
-  editPadsButton.setColour(juce::TextButton::textColourOffId, textSecondary);
-  addAndMakeVisible(editPadsButton);
-
-  lockButton.setColour(juce::TextButton::buttonColourId, surface);
-  lockButton.setColour(juce::TextButton::textColourOffId, textSecondary);
-  addAndMakeVisible(lockButton);
+  padsHelpLabel.setText(cuedeck::u8s(u8"Clique = disparo · páginas nos separadores · media via Ficheiro no pad seleccionado"),
+                        juce::dontSendNotification);
+  padsHelpLabel.setFont(juce::FontOptions(12.0f));
+  padsHelpLabel.setColour(juce::Label::textColourId, textSecondary);
+  padsHelpLabel.setJustificationType(juce::Justification::centredRight);
+  addAndMakeVisible(padsHelpLabel);
 
   for (int i = 0; i < kPadCount; ++i)
   {
@@ -272,9 +271,7 @@ void PadsView::resized()
   bounds.removeFromTop(6);
 
   auto tabRow = bounds.removeFromTop(30);
-  lockButton.setBounds(tabRow.removeFromRight(90).reduced(0, 2));
-  tabRow.removeFromRight(6);
-  editPadsButton.setBounds(tabRow.removeFromRight(110).reduced(0, 2));
+  padsHelpLabel.setBounds(tabRow.removeFromRight(juce::jmin(360, tabRow.getWidth() / 2)).reduced(0, 2));
   tabRow.removeFromRight(12);
 
   for (auto* tab : pageTabs)

@@ -79,8 +79,7 @@ private:
 
   juce::Label titleLabel;
   juce::OwnedArray<juce::TextButton> pageTabs;
-  juce::TextButton editPadsButton { "Editar pads" };
-  juce::TextButton lockButton { "Bloquear" };
+  juce::Label padsHelpLabel;
 
   static constexpr int kCols = 4;
   static constexpr int kRows = 3;

@@ -21,7 +21,11 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | MIDI Learn / feedback / Clock / MSC / MMC | Learn + Clock IN/OUT + feedback GO + MSC Sound + MMC | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder`, `mmc_decoder` | parcial (MSC Sound GO/STOP/RESUME + Q_number + Q_list vazio/`1`; Lighting/All-types/Q_path recusados; MMC STOP/PAUSE/PLAY=resumeAll; LOCATE recusado; sem multi-list/shuttle) |
 | Impedir suspensão em espetáculo | `WindowsSleepGuard` | modo Espetáculo | feito (Windows; no-op noutros) |
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
-| Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
+| Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (caminho, VST probe, ASRC counters, TC lock; sem telemetria) |
+| Notas por cue | `CueDefinition.notes` + inspector + filtro + TSV | `project_roundtrip` | feito |
+| ClipRegion helpers | `ClipRegion` | `clip_region` | feito |
+| Mapa MIDI TSV | `AppSession::exportMidiMap` | UI / clipboard | feito (ordenado; cabeçalho IN/OUT) |
+| Transporte teclado Stop | `MainComponent` Ctrl+. | UI + tooltips | feito |
 | Path traversal media | `PathSafety` + import/resolve | `path_safety` | feito |
 | Preflight media em falta | `PreflightService` | códigos `media.missing` / `media.unsafe-path` | feito |
 | Religar media | `MediaRelinker` | `media_relinker` | feito (por nome de ficheiro) |

@@ -1332,9 +1332,30 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
 bool AppSession::exportMidiMap(juce::File& outFile, juce::String& error)
 {
   persistMidiBindings();
-  const auto bindings = midiRouter.exportBindings();
+  auto bindings = midiRouter.exportBindings();
+  std::sort(bindings.begin(), bindings.end(),
+            [](const cuedeck::persistence::MidiBinding& a,
+               const cuedeck::persistence::MidiBinding& b)
+            {
+              if (a.kind != b.kind)
+                return a.kind < b.kind;
+              if (a.number != b.number)
+                return a.number < b.number;
+              return a.channel < b.channel;
+            });
+
+  const auto& project = projectStore.getProject();
   juce::String text;
-  text << cuedeck::u8s(u8"# Mapa MIDI — ") << projectStore.getProject().name << "\n";
+  text << cuedeck::u8s(u8"# Mapa MIDI — ") << project.name << "\n";
+  text << cuedeck::u8s(u8"# IN: ")
+       << (project.midiInputDeviceName.isNotEmpty()
+             ? project.midiInputDeviceName
+             : cuedeck::u8s(u8"(nenhuma preferida)"))
+       << cuedeck::u8s(u8" · OUT: ")
+       << (project.midiOutputDeviceName.isNotEmpty()
+             ? project.midiOutputDeviceName
+             : cuedeck::u8s(u8"(nenhuma preferida)"))
+       << "\n";
   text << cuedeck::u8s(u8"# kind=note|cc|armStandby. channel 0 = qualquer.\n");
   text << cuedeck::u8s(u8"Kind\tNumber\tChannel\tCommand\n");
   for (const auto& b : bindings)

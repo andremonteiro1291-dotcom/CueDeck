@@ -404,6 +404,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
 
   // Números duplicados: MSC GO por Q_number arma a primeira coincidência.
   juce::StringArray duplicateNums;
+  juce::String firstDuplicateCueId;
   {
     juce::StringArray seen;
     for (const auto& cue : project.cues)
@@ -414,7 +415,14 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
       if (seen.contains(num, true))
       {
         if (! duplicateNums.contains(num, true))
+        {
           duplicateNums.add(num);
+          if (firstDuplicateCueId.isEmpty())
+          {
+            // Id da primeira cue que *repete* um número já visto.
+            firstDuplicateCueId = cue.id;
+          }
+        }
       }
       else
       {
@@ -427,7 +435,29 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     const auto listed = duplicateNums.joinIntoString(", ");
     addItem(items, PreflightSeverity::Warn, "cue.duplicate-number",
             cuedeck::u8s(u8"Números de cue repetidos: ") + listed
-              + cuedeck::u8s(u8". MSC GO arma a primeira coincidência."));
+              + cuedeck::u8s(u8". MSC GO arma a primeira coincidência."),
+            firstDuplicateCueId);
+  }
+
+  {
+    int emptyNumbers = 0;
+    juce::String firstEmptyNumberId;
+    for (const auto& cue : project.cues)
+    {
+      if (cue.number.trim().isEmpty())
+      {
+        ++emptyNumbers;
+        if (firstEmptyNumberId.isEmpty())
+          firstEmptyNumberId = cue.id;
+      }
+    }
+    if (emptyNumbers > 0)
+    {
+      addItem(items, PreflightSeverity::Warn, "cue.empty-number",
+              cuedeck::u8s(u8"Há ") + juce::String(emptyNumbers)
+                + cuedeck::u8s(u8" cue(s) sem número. MSC Q_number e a folha TSV ficam ambíguos."),
+              firstEmptyNumberId);
+    }
   }
 
   int orphanChildren = 0;
