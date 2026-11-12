@@ -996,6 +996,7 @@ CueInspector::CueInspector()
   sendsLabel.setFont(juce::FontOptions(12.0f));
   sendsLabel.setJustificationType(juce::Justification::centredLeft);
   sendsLabel.setMinimumHorizontalScale(0.7f);
+  sendsLabel.setTooltip(cuedeck::u8s(u8"Envios busSends do JSON — só leitura aqui; altere pela Saída (bloqueado em Espetáculo)"));
   addAndMakeVisible(sendsLabel);
 
   groupModeLabel.setText(cuedeck::u8s(u8"Modo do grupo"), juce::dontSendNotification);
@@ -1037,6 +1038,7 @@ CueInspector::CueInspector()
   typeHintLabel.setColour(juce::Label::textColourId, tokens::warning);
   typeHintLabel.setJustificationType(juce::Justification::centredLeft);
   typeHintLabel.setMinimumHorizontalScale(0.7f);
+  typeHintLabel.setTooltip(cuedeck::u8s(u8"Aviso do tipo seleccionado (Stems/OSC/etc.) — limitações honestas, não marketing"));
   addChildComponent(typeHintLabel);
 
   membersLabel.setText(cuedeck::u8s(u8"Membros"), juce::dontSendNotification);
