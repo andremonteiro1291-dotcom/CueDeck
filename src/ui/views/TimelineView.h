@@ -25,6 +25,8 @@ public:
 
   /** Substitui o documento mostrado, preservando a selecção se o clip ainda existir. */
   void setDocument(const cuedeck::media::EditDocument& next);
+  /** Em Espetáculo: título lembra que o corte/edição está bloqueado. */
+  void setShowLockedHint(bool locked);
 
   /** Divide o clip seleccionado no playhead. O callback aplica o corte no documento. */
   void splitSelectedClip();
@@ -41,6 +43,7 @@ private:
   double visibleDurationSec { 60.0 };
   juce::String selectedClipId;
   int selectedTool { 0 };
+  bool lockedHint { false };
 
   juce::Rectangle<int> toolsBounds;
   juce::Rectangle<int> rulerBounds;

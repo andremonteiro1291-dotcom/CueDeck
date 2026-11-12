@@ -1176,6 +1176,7 @@ void MainComponent::refreshAll()
 
   padsView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   padsView.refresh(session.pads(), voices, lastHighlightedPad);
+  timelineView.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   timelineView.setDocument(session.edit());
   timelineView.refresh(timelineClockSec, session.engine().activeVoiceCount() > 0);
   mixerView.setLiveShowHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);

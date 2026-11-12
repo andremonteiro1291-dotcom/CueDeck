@@ -35,6 +35,14 @@ void TimelineView::refresh(double timeSec, bool followClock)
   repaint();
 }
 
+void TimelineView::setShowLockedHint(bool locked)
+{
+  if (lockedHint == locked)
+    return;
+  lockedHint = locked;
+  repaint(toolsBounds);
+}
+
 void TimelineView::setDocument(const cuedeck::media::EditDocument& next)
 {
   const auto previousId = selectedClipId;
@@ -93,7 +101,7 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
   if (toolsBounds.contains(e.getPosition()))
   {
     auto toolsArea = toolsBounds;
-    toolsArea.removeFromLeft(100);
+    toolsArea.removeFromLeft(lockedHint ? 260 : 100);
     auto tools = toolsArea.removeFromLeft(160);
     for (int i = 0; i < 5; ++i)
     {
@@ -231,10 +239,13 @@ void TimelineView::paintTools(juce::Graphics& g) const
 
   g.setColour(text);
   g.setFont(segoe(13.0f, juce::Font::bold));
-  g.drawText("Timeline", toolsBounds.withTrimmedLeft(4), juce::Justification::centredLeft);
+  g.drawText(lockedHint
+               ? cuedeck::u8s(u8"Timeline (Espetáculo — edição bloqueada)")
+               : juce::String("Timeline"),
+             toolsBounds.withTrimmedLeft(4), juce::Justification::centredLeft);
 
   auto toolsArea = toolsBounds;
-  toolsArea.removeFromLeft(100);
+  toolsArea.removeFromLeft(lockedHint ? 260 : 100);
   auto tools = toolsArea.removeFromLeft(160);
   const juce::StringArray icons { cuedeck::u8s(u8"↖"), cuedeck::u8s(u8"✂"), cuedeck::u8s(u8"✋"), "+", cuedeck::u8s(u8"−") };
   for (int i = 0; i < icons.size(); ++i)
