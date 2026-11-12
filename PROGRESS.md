@@ -4,9 +4,9 @@
 
 ## Checkpoint
 
-**HEAD:** `75c4bd0` — Solo SIP · Fade inspector · stub Timeline · VST note · 33 CTests.
+**HEAD:** `62648ae` — edit_document CTest · tooltips standby · **34/34** testes.
 
-Build Release + **33/33** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Ainda por fazer (hardware / fase maior)
 
