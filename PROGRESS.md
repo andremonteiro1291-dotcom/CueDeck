@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `be9c584` — Espetáculo UI (Aplicar/Mixer/Routing/Inspector) · atalhos · .bak · filtro · MMC/MSC · preflight.
+**HEAD:** `a7b4a1d` — Espetáculo hints (Pads/Settings/Inspector/Mixer/Routing) · atalhos · .bak · filtro · MMC/MSC · preflight.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware.
+Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware. Coordenador a solo.
 
 ### Entregue nesta continuação overnight
 
-Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro/Enter/Esc/Ctrl+J · restaurar .bak · MMC/MSC recusas · preflight · Mixer/Routing/Inspector avisos · bloquear Aplicar · gitignore imported* · diagnóstico · Check-WindowsToolchain
+Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro · restaurar .bak · MMC/MSC recusas · preflight · avisos Espetáculo em Mixer/Routing/Inspector/Pads/Settings · bloquear Aplicar · gitignore · diagnóstico · Check-WindowsToolchain
 
 ### Ainda por fazer (hardware / fase maior)
 
