@@ -196,7 +196,7 @@ void CommandDispatcher::dispatch(Command command)
 
 }
 
-void CommandDispatcher::fireStandbyCue()
+void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 {
   if (scheduler == nullptr || engine == nullptr)
     return;
@@ -425,6 +425,14 @@ void CommandDispatcher::fireStandbyCue()
   lastStopFadeSec = req->fadeSec;
   lastError.clear();
   rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
+
+  // Um salto. Se a standby não avançou (fim da lista), não se volta a tocar a mesma cue.
+  if (playedTransition == "AutoContinue"
+      && autoContinueDepth < 1
+      && scheduler->standbyIndex() != indexBefore
+      && scheduler->currentGeneration() == req->generation
+      && ! engine->isPanicked())
+    fireStandbyCue(autoContinueDepth + 1);
 }
 
 bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& childCueIds,

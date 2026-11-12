@@ -34,8 +34,10 @@ public:
   juce::String getLastError() const { return lastError; }
 
 private:
-  /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança. */
-  void fireStandbyCue();
+  /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança.
+      Áudio AutoContinue, depois de tocar, dispara a standby seguinte no mesmo GO.
+      autoContinueDepth limita esse salto a um: a cue seguinte não puxa outra por AutoContinue de áudio. */
+  void fireStandbyCue(int autoContinueDepth = 0);
   /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado.
       AutoFollow não avança já: cada filho fica armado e a seguinte só parte
       quando o último desses filhos acaba sozinho. */
