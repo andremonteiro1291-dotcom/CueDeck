@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar após MIDI Clock OUT.
+**HEAD:** `472d04e` (+ Start/Stop FA/FC a caminho).
 
 Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
@@ -46,4 +46,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Perfil de carga no PC de referência; ou Start/Stop SysEx no Clock OUT (FA/FC) alinhado ao transporte.
+Perfil de carga no PC de referência (`Run-VoiceLoadProfile.ps1` preenchido); ou isolamento VST.

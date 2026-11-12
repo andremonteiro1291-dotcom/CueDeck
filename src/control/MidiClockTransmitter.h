@@ -25,8 +25,10 @@ public:
 
   void setSendCallback(SendFn callback);
 
-  void start() noexcept;
-  void stop() noexcept;
+  /** Liga o gerador e devolve Start (0xFA) se habilitado. */
+  std::vector<juce::MidiMessage> start();
+  /** Para e devolve Stop (0xFC) se estava a correr. */
+  std::vector<juce::MidiMessage> stop();
   bool isRunning() const noexcept { return running; }
 
   /** Avança o gerador. Devolve as mensagens a enviar neste intervalo. */

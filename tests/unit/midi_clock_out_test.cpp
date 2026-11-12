@@ -9,15 +9,19 @@ int main()
   tx.setBpm(120.0);
 
   // Desligado: não gera.
-  tx.start();
-  if (! tx.advance(1.0).empty())
+  if (! tx.start().empty() || ! tx.advance(1.0).empty())
   {
     std::cerr << "Desligado não deve emitir\n";
     return EXIT_FAILURE;
   }
 
   tx.setEnabled(true);
-  tx.start();
+  const auto startMsgs = tx.start();
+  if (startMsgs.size() != 1 || (juce::uint8) startMsgs[0].getRawData()[0] != 0xFA)
+  {
+    std::cerr << "Start deveria emitir FA\n";
+    return EXIT_FAILURE;
+  }
   // 0.5 s a 120 BPM = 1 semínima = 24 ticks
   const auto msgs = tx.advance(0.5);
   if (msgs.size() != 24)
@@ -34,7 +38,12 @@ int main()
     }
   }
 
-  tx.stop();
+  const auto stopMsgs = tx.stop();
+  if (stopMsgs.size() != 1 || (juce::uint8) stopMsgs[0].getRawData()[0] != 0xFC)
+  {
+    std::cerr << "Stop deveria emitir FC\n";
+    return EXIT_FAILURE;
+  }
   if (! tx.advance(0.5).empty())
   {
     std::cerr << "Parado não deve emitir\n";

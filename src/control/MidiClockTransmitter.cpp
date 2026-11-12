@@ -25,19 +25,38 @@ void MidiClockTransmitter::setSendCallback(SendFn callback)
   send = std::move(callback);
 }
 
-void MidiClockTransmitter::start() noexcept
+std::vector<juce::MidiMessage> MidiClockTransmitter::start()
 {
+  std::vector<juce::MidiMessage> out;
   if (! enabled)
-    return;
+    return out;
   running = true;
   phaseSec = 0.0;
   ticks = 0;
+  const juce::uint8 startMsg[] = { 0xFA };
+  const auto msg = juce::MidiMessage(startMsg, 1);
+  out.push_back(msg);
+  if (send)
+    send(msg);
+  return out;
 }
 
-void MidiClockTransmitter::stop() noexcept
+std::vector<juce::MidiMessage> MidiClockTransmitter::stop()
 {
+  std::vector<juce::MidiMessage> out;
+  if (! running)
+  {
+    phaseSec = 0.0;
+    return out;
+  }
   running = false;
   phaseSec = 0.0;
+  const juce::uint8 stopMsg[] = { 0xFC };
+  const auto msg = juce::MidiMessage(stopMsg, 1);
+  out.push_back(msg);
+  if (send)
+    send(msg);
+  return out;
 }
 
 std::vector<juce::MidiMessage> MidiClockTransmitter::advance(double deltaSec)
