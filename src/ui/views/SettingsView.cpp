@@ -483,6 +483,8 @@ void SettingsView::resized()
     content.removeFromTop(4);
     midiMapNote.setBounds(content.removeFromTop(36));
     content.removeFromTop(2);
+    oscStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
     midiInputCaption.setBounds(content.removeFromTop(18));
     midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
     content.removeFromTop(4);
