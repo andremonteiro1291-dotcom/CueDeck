@@ -40,6 +40,7 @@ private:
   void onStop();
   void onPanic();
   void onSave();
+  void onSaveAs();
   void onLoad();
   void onOpenPlugin();
   void onImportCueMedia();
@@ -64,6 +65,7 @@ private:
   SettingsView settingsView;
 
   juce::TextButton saveButton { "Guardar" };
+  juce::TextButton saveAsButton { "Guardar como..." };
   juce::TextButton loadButton { "Reabrir" };
   juce::TextButton importButton { "Ficheiro da cue" };
   juce::TextButton pluginButton { "Editor plugin" };

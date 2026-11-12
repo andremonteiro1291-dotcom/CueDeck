@@ -90,6 +90,8 @@ public:
   juce::String currentMidiOutputDeviceId() const { return openMidiOutputDeviceId; }
 
   bool saveProject(juce::String& error);
+  /** Guarda para um ficheiro escolhido e passa a ser o projecto actual. */
+  bool saveProjectToFile(const juce::File& file, juce::String& error);
   bool loadProject(juce::String& error);
   /** Reabre a partir de .bak1–.bak3 junto do projecto. Sem autoplay. */
   bool restoreProjectFromBackup(juce::String& error);

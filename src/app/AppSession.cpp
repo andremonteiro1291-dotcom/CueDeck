@@ -528,12 +528,24 @@ juce::File AppSession::resolveMedia(const juce::String& relativeOrAbsolute) cons
 
 bool AppSession::saveProject(juce::String& error)
 {
+  return saveProjectToFile(demoProject, error);
+}
+
+bool AppSession::saveProjectToFile(const juce::File& file, juce::String& error)
+{
+  if (file.getFullPathName().isEmpty())
+  {
+    error = cuedeck::u8s(u8"Caminho de gravação vazio.");
+    statusMessage = error;
+    return false;
+  }
   projectStore.getProjectMutable().editor = editDocument;
   projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
-  if (! projectStore.saveToFile(demoProject, error))
+  if (! projectStore.saveToFile(file, error))
     return false;
-  recentStore.touch(demoProject);
-  statusMessage = "Projecto guardado.";
+  demoProject = file;
+  recentStore.touch(file);
+  statusMessage = cuedeck::u8s(u8"Projecto guardado: ") + file.getFileName();
   return true;
 }
 

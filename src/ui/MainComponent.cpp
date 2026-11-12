@@ -77,6 +77,7 @@ MainComponent::MainComponent()
     b.setColour(juce::TextButton::textColourOffId, tokens::text);
   };
   style(saveButton);
+  style(saveAsButton);
   style(loadButton);
   style(importButton);
   style(pluginButton);
@@ -96,6 +97,7 @@ MainComponent::MainComponent()
   statusBar.setJustificationType(juce::Justification::centredLeft);
 
   addAndMakeVisible(saveButton);
+  addAndMakeVisible(saveAsButton);
   addAndMakeVisible(loadButton);
   addAndMakeVisible(importButton);
   addAndMakeVisible(pluginButton);
@@ -178,6 +180,7 @@ void MainComponent::wireCallbacks()
   transportBar.onPanic = [this] { onPanic(); };
 
   saveButton.onClick = [this] { onSave(); };
+  saveAsButton.onClick = [this] { onSaveAs(); };
   loadButton.onClick = [this] { onLoad(); };
   importButton.onClick = [this] { onImportCueMedia(); };
   pluginButton.onClick = [this] { onOpenPlugin(); };
@@ -826,9 +829,11 @@ void MainComponent::resized()
   transportBar.setBounds(area.removeFromBottom(88));
 
   auto utility = area.removeFromBottom(40).reduced(12, 4);
-  saveButton.setBounds(utility.removeFromLeft(100));
-  utility.removeFromLeft(6);
-  loadButton.setBounds(utility.removeFromLeft(100));
+  saveButton.setBounds(utility.removeFromLeft(80));
+  utility.removeFromLeft(4);
+  saveAsButton.setBounds(utility.removeFromLeft(110));
+  utility.removeFromLeft(4);
+  loadButton.setBounds(utility.removeFromLeft(80));
   utility.removeFromLeft(6);
   importButton.setBounds(utility.removeFromLeft(130));
   utility.removeFromLeft(6);
@@ -1220,6 +1225,38 @@ void MainComponent::onSave()
   juce::String error;
   session.saveProject(error);
   refreshAll();
+}
+
+void MainComponent::onSaveAs()
+{
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+  {
+    statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se usa Guardar como."),
+                      juce::dontSendNotification);
+    return;
+  }
+
+  auto chooser = std::make_shared<juce::FileChooser>(
+    cuedeck::u8s(u8"Guardar projecto CueDeck como…"),
+    juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+    "*.json");
+  constexpr auto flags = juce::FileBrowserComponent::saveMode
+                       | juce::FileBrowserComponent::canSelectFiles
+                       | juce::FileBrowserComponent::warnAboutOverwriting;
+  chooser->launchAsync(flags, [this, chooser](const juce::FileChooser& fc)
+  {
+    auto file = fc.getResult();
+    if (file == juce::File())
+      return;
+    if (! file.hasFileExtension(".json"))
+      file = file.withFileExtension(".json");
+    juce::String error;
+    if (! session.saveProjectToFile(file, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  });
 }
 
 void MainComponent::onLoad()
