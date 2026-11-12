@@ -4,13 +4,9 @@
 
 ## Checkpoint
 
-**HEAD:** `9926b9c` — tooltips utilitários · polish pt-PT · EditDocument · Mixer live · **34/34** CTest.
+**HEAD:** `148a2a9` — TimecodeClock CTest · **35/35** · keep-shipping software.
 
-Build Release. Pacote portátil regenerável. Sem certificação de hardware. MSI exit 2 sem WiX.
-
-### Entregue overnight (software honesto)
-
-SideNav Timeline/tooltips · TC sem LOCK falso · Ctrl+. Stop · MidiSend OUT preflight · diagnóstico (caminho/VST/ASRC/TC) · ClipRegion + EditDocument CTests · Pads/Settings/Biblioteca Espetáculo · Mixer live overlay · Timeline só Dividir · inspector hints · Solo SIP · Preflight cueIds · empty states · LEIA-ME/manual/limitacoes
+Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Ainda por fazer (hardware / fase maior)
 
