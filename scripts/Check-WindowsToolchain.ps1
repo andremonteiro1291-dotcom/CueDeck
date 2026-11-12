@@ -8,7 +8,7 @@ Write-Host ""
 function Test-Cmd([string]$Name) {
   $cmd = Get-Command $Name -ErrorAction SilentlyContinue
   if ($null -eq $cmd) {
-    Write-Host "[falta] $Name"
+    Write-Host "[falta] $Name (PATH)"
     return $false
   }
   Write-Host "[ok]    $Name → $($cmd.Source)"
@@ -22,22 +22,64 @@ $hasCandle = Test-Cmd "candle"
 $hasLight = Test-Cmd "light"
 $hasGit = Test-Cmd "git"
 
+# MSVC instalado mas fora do PATH (preset CMake VS ainda pode funcionar).
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$msvcInstalled = $false
+if (Test-Path $vswhere) {
+  $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+  if ($vsPath) {
+    $msvcInstalled = $true
+    Write-Host "[ok]    MSVC (vswhere) → $vsPath"
+  }
+  else {
+    Write-Host "[falta] MSVC x64 tools (vswhere sem VC.Tools.x86.x64)"
+  }
+}
+else {
+  Write-Host "[info]  vswhere ausente — não dá para confirmar MSVC fora do PATH"
+}
+
+# WiX v3/v4 em pastas típicas (ainda sem fingir MSI pronto).
+$wixCandidates = @(
+  "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin\candle.exe",
+  "${env:ProgramFiles}\WiX Toolset v3.14\bin\candle.exe",
+  "${env:ProgramFiles}\WiX Toolset v4\bin\wix.exe",
+  "${env:LocalAppData}\Programs\WixToolset\bin\wix.exe"
+)
+$wixFound = $false
+foreach ($c in $wixCandidates) {
+  if (Test-Path $c) {
+    Write-Host "[ok]    WiX (disco) → $c"
+    $wixFound = $true
+    break
+  }
+}
+if (-not $wixFound -and -not $hasCandle) {
+  Write-Host "[falta] WiX no PATH e pastas típicas"
+}
+
 Write-Host ""
 if (-not $hasCmake -or -not $hasCtest) {
   Write-Host "CMake/CTest em falta: configure o Visual Studio / kit C++."
 }
-elseif (-not $hasCl) {
-  Write-Host "cl.exe não está no PATH deste shell (abra 'x64 Native Tools' ou use o preset CMake)."
+elseif ($hasCl) {
+  Write-Host "Build C++: cl no PATH — shell pronto para compile directo."
+}
+elseif ($msvcInstalled) {
+  Write-Host "Build C++: MSVC instalado; cl fora do PATH → use preset CMake ou 'x64 Native Tools'."
 }
 else {
-  Write-Host "Build C++: parece utilizável neste shell."
+  Write-Host "Build C++: MSVC não confirmado neste PC."
 }
 
-if (-not $hasCandle -or -not $hasLight) {
-  Write-Host "WiX (candle/light) ausente no PATH → Build-CueDeckMsi.ps1 deve sair com código 2 (honesto)."
+if ($hasCandle -and $hasLight) {
+  Write-Host "WiX no PATH → Build-CueDeckMsi.ps1 pode tentar MSI (sem Authenticode automático)."
+}
+elseif ($wixFound) {
+  Write-Host "WiX no disco mas fora do PATH → acrescentar ao PATH ou ajustar o script MSI."
 }
 else {
-  Write-Host "WiX encontrado → MSI pode ser tentado (ainda sem assinatura automática)."
+  Write-Host "WiX ausente → Build-CueDeckMsi.ps1 deve sair com código 2 (honesto)."
 }
 
 Write-Host ""
