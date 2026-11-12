@@ -182,6 +182,9 @@ void MainComponent::wireCallbacks()
   cuesView.onCueSelected = [this](int row)
   {
     session.cues().selectByIndex(row);
+    // Ensaio: saltar secções — a selecção arma a standby sem alterar o JSON.
+    if (session.mode() == cuedeck::app::SessionMode::Ensaio)
+      session.cues().armStandby(row);
     if (const auto* cue = session.cues().selectedCue())
       if (! cue->type.trim().equalsIgnoreCase("Group")
           && ! cue->type.trim().equalsIgnoreCase("Playlist"))
