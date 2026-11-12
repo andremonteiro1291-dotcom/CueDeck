@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `2b3c428` — Mixer Espetáculo · Ctrl+1…6/E/Shift+D · restaurar .bak · filtro · MMC/MSC · preflight · diagnóstico.
+**HEAD:** `64f9e03` — Routing/Mixer Espetáculo · gitignore imports · Ctrl+1…6/E/Shift+D · .bak · filtro · MMC/MSC · preflight.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. MSI: WiX ausente → exit 2. Sem certificação de hardware.
+Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro/Enter/Esc/Ctrl+J · restaurar .bak · copiar caminho · MMC/MSC recusas · preflight alargado · Mixer aviso Espetáculo · diagnóstico · Check-WindowsToolchain · transporte Nº·tipo—nome
+Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro/Enter/Esc/Ctrl+J · restaurar .bak · copiar caminho · MMC/MSC recusas · preflight alargado · Mixer/Routing avisos Espetáculo · diagnóstico · gitignore imported* · Check-WindowsToolchain · transporte Nº·tipo—nome
 
 ### Ainda por fazer (hardware / fase maior)
 
