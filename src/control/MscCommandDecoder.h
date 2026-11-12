@@ -24,6 +24,9 @@ struct MscDecoded
   juce::String cueList;
   /** true se Q_list veio preenchido com valor ≠ "1" (CueDeck só tem uma lista). */
   bool unsupportedCueList = false;
+  /** true se veio Q_path (terceiro campo) — não suportado neste marco. */
+  bool unsupportedCuePath = false;
+  juce::String cuePath;
 };
 
 /**

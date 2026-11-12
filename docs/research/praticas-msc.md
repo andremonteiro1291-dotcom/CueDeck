@@ -32,8 +32,8 @@ SysEx Universal Real-Time:
 
 ### Rejeitar
 
-- Lighting (`01`) e All-types (`7F`) neste marco.
-- Multi-cue-list / Q_path completo.
+- Lighting (`01`) e All-types (`7F`): reconhecidos e **recusados** com estado honesto (só Sound).
+- Multi-cue-list; Q_path (terceiro campo) → GO recusado.
 - Inventar respostas closed-loop (MSC 1.0 é open-loop).
 
 ## Encaminhamento

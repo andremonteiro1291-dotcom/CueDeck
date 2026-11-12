@@ -1583,7 +1583,7 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     switch (msc->command)
     {
       case cuedeck::control::MscCommand::Go:
-        if (msc->unsupportedCueList)
+        if (msc->unsupportedCueList || msc->unsupportedCuePath)
         {
           statusMessage = mscDecoder.statusText();
           return;

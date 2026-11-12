@@ -36,9 +36,12 @@ void fillQFields(MscDecoded& decoded, const juce::uint8* data, int n) noexcept
   int pos = 5;
   decoded.cueNumber = parseAsciiField(data, n, pos, pos);
   decoded.cueList = parseAsciiField(data, n, pos, pos);
+  decoded.cuePath = parseAsciiField(data, n, pos, pos);
   // Lista única do projecto: vazio ou "1". Outros valores = recusa honesta.
   if (decoded.cueList.isNotEmpty() && decoded.cueList != "1")
     decoded.unsupportedCueList = true;
+  if (decoded.cuePath.isNotEmpty())
+    decoded.unsupportedCuePath = true;
 }
 }
 
@@ -58,7 +61,18 @@ std::optional<MscDecoded> MscCommandDecoder::handleMessage(const juce::MidiMessa
   if ((uint8_t) data[2] != 0x02) // MSC
     return std::nullopt;
   if ((uint8_t) data[3] != 0x10) // Sound
+  {
+    const auto fmt = (uint8_t) data[3];
+    if (fmt == 0x01)
+      lastStatus = cuedeck::u8s(u8"MSC Lighting reconhecido e recusado (só Sound neste marco).");
+    else if (fmt == 0x7F)
+      lastStatus = cuedeck::u8s(u8"MSC All-types reconhecido e recusado (só Sound neste marco).");
+    else
+      lastStatus = cuedeck::u8s(u8"MSC: formato 0x")
+                   + juce::String::toHexString((int) fmt)
+                   + cuedeck::u8s(u8" não suportado (só Sound 0x10).");
     return std::nullopt;
+  }
 
   const auto cmd = (uint8_t) data[4];
   MscDecoded decoded;
@@ -68,7 +82,12 @@ std::optional<MscDecoded> MscCommandDecoder::handleMessage(const juce::MidiMessa
   {
     case 0x01:
       decoded.command = MscCommand::Go;
-      if (decoded.unsupportedCueList)
+      if (decoded.unsupportedCuePath)
+      {
+        lastStatus = cuedeck::u8s(u8"MSC Sound GO: Q_path «") + decoded.cuePath
+                     + cuedeck::u8s(u8"» não suportado neste marco.");
+      }
+      else if (decoded.unsupportedCueList)
       {
         lastStatus = cuedeck::u8s(u8"MSC Sound GO: Q_list «") + decoded.cueList
                      + cuedeck::u8s(u8"» não suportado (só lista 1).");

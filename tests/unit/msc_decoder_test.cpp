@@ -79,13 +79,39 @@ int main()
     return 1;
   }
 
-  // Lighting format 0x01 não dispara Sound.
+  // Lighting format 0x01 não dispara Sound, mas actualiza estado honesto.
   uint8_t lighting[] = { 0x7F, 0x7F, 0x02, 0x01, 0x01 };
   auto none = dec.handleMessage(juce::MidiMessage::createSysExMessage(lighting, 5));
   if (none)
   {
     std::cerr << "MSC lighting não deve mapear para Sound\n";
     return 1;
+  }
+  if (! dec.statusText().containsIgnoreCase("Lighting")
+      || ! dec.statusText().containsIgnoreCase("recusado"))
+  {
+    std::cerr << "MSC Lighting sem mensagem honesta\n";
+    return 1;
+  }
+
+  // Q_path (terceiro campo) → recusa.
+  {
+    std::vector<uint8_t> payload { 0x7F, 0x7F, 0x02, 0x10, 0x01 };
+    for (const char* p = "05"; *p; ++p)
+      payload.push_back((uint8_t) *p);
+    payload.push_back(0x00);
+    payload.push_back('1');
+    payload.push_back(0x00);
+    for (const char* p = "A"; *p; ++p)
+      payload.push_back((uint8_t) *p);
+    payload.push_back(0x00);
+    auto decoded = dec.handleMessage(
+      juce::MidiMessage::createSysExMessage(payload.data(), (int) payload.size()));
+    if (! decoded || ! decoded->unsupportedCuePath || decoded->cuePath != "A")
+    {
+      std::cerr << "MSC GO Q_path deveria marcar unsupported\n";
+      return 1;
+    }
   }
 
   std::cout << "msc_decoder_ok\n";

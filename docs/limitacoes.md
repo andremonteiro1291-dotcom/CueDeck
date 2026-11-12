@@ -11,7 +11,7 @@ Data: 2026-11-12 (overnight). Esta lista descreve o que **não** está feito ou 
 
 ## Controlo
 
-- MSC Sound: GO/STOP/RESUME + Q_number; Q_list só vazio ou `"1"`. Sem multi-cue-list, Q_path, Lighting, All-types, closed-loop.
+- MSC Sound: GO/STOP/RESUME + Q_number; Q_list só vazio ou `"1"`. Q_path / Lighting / All-types: reconhecidos e **recusados**. Sem multi-cue-list nem closed-loop.
 - MMC: STOP/PAUSE/PLAY mínimos; PLAY = `resumeAll` (**não** é GO de cue). LOCATE reconhecido e **recusado**; sem shuttle.
 - OSC: stub «não implementado» — não há servidor de porto.
 - Stream Deck / Companion: só pesquisa; sem integração de produto.
