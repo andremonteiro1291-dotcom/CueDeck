@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (actualizar após commit) — SideNav Timeline · TC meta honesto · tooltips transporte · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME/manual.
+**HEAD:** `5aa72e6` — SideNav Timeline · TC meta honesto · tooltips transporte · Ctrl+. Stop · preflight MidiSend OUT · LEIA-ME/manual.
 
 Build Release + CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
 
