@@ -82,12 +82,32 @@ CueInspector::CueInspector()
     l.setFont(juce::FontOptions(12.0f));
   };
 
+  styleLabel(nameLabel, "Nome");
   styleLabel(gainLabel, "Ganho");
   styleLabel(fadeLabel, "Fade");
   styleLabel(outputLabel, "Saída");
+  addAndMakeVisible(nameLabel);
   addAndMakeVisible(gainLabel);
   addAndMakeVisible(fadeLabel);
   addAndMakeVisible(outputLabel);
+
+  nameEditor.setMultiLine(false);
+  nameEditor.setReturnKeyStartsNewLine(false);
+  nameEditor.setScrollbarsShown(false);
+  nameEditor.setCaretVisible(true);
+  nameEditor.setPopupMenuEnabled(true);
+  nameEditor.setFont(juce::Font(juce::FontOptions(14.0f)));
+  nameEditor.setIndents(8, 4);
+  nameEditor.setColour(juce::TextEditor::backgroundColourId, surface);
+  nameEditor.setColour(juce::TextEditor::textColourId, text);
+  nameEditor.setColour(juce::TextEditor::highlightColourId, accent.withAlpha(0.35f));
+  nameEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
+  nameEditor.setColour(juce::TextEditor::outlineColourId, border);
+  nameEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
+  nameEditor.setColour(juce::CaretComponent::caretColourId, text);
+  nameEditor.onReturnKey = [this] { commitCueName(); };
+  nameEditor.onFocusLost = [this] { commitCueName(); };
+  addAndMakeVisible(nameEditor);
 
   auto styleSlider = [](juce::Slider& s)
   {
@@ -187,6 +207,10 @@ void CueInspector::resized()
   headerLabel.setBounds(area.removeFromTop(22));
   area.removeFromTop(6);
   cueMetaLabel.setBounds(area.removeFromTop(26));
+  area.removeFromTop(6);
+  nameLabel.setBounds(area.removeFromTop(16));
+  nameEditor.setBounds(area.removeFromTop(28));
+  area.removeFromTop(8);
   mediaLabel.setBounds(area.removeFromTop(18));
   area.removeFromTop(8);
   waveform.setBounds(area.removeFromTop(110));
@@ -217,25 +241,43 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
   {
     if (gainSlider.isMouseButtonDown() || fadeSlider.isMouseButtonDown())
       return;
-    if (current->mediaPath == cue->mediaPath
-        && std::abs(current->gainDb - cue->gainDb) < 0.05
-        && std::abs(current->fadeSec - cue->fadeSec) < 0.05
-        && (current->busSends.empty() == cue->busSends.empty()))
+
+    const bool sameCore = current->mediaPath == cue->mediaPath
+                       && std::abs(current->gainDb - cue->gainDb) < 0.05
+                       && std::abs(current->fadeSec - cue->fadeSec) < 0.05
+                       && (current->busSends.empty() == cue->busSends.empty())
+                       && current->name == cue->name;
+    // Com foco, o texto em edição manda. Sem foco, um editor desactualizado
+    // (nome rejeitado ou alterado fora) tem de ser reposto.
+    const bool editorAgrees = nameEditor.hasKeyboardFocus(true)
+                           || nameEditor.getText() == cue->name;
+    if (sameCore && editorAgrees)
       return;
   }
 
   if (cue == nullptr)
   {
+    if (nameEditor.hasKeyboardFocus(true))
+      commitCueName();
+
     current.reset();
     cueMetaLabel.setText("Nenhum cue seleccionado", juce::dontSendNotification);
     mediaLabel.setText("Ficheiro: —", juce::dontSendNotification);
     waveform.setDuration(30.0);
     syncControlsFromCue();
+    if (! nameEditor.hasKeyboardFocus(true))
+      nameEditor.setText({}, juce::dontSendNotification);
     return;
   }
 
+  const bool editingThisCue = nameEditor.hasKeyboardFocus(true)
+                            && current.has_value()
+                            && current->id == cue->id;
+
   current = *cue;
   cueMetaLabel.setText(cue->name, juce::dontSendNotification);
+  if (! editingThisCue)
+    nameEditor.setText(cue->name, juce::dontSendNotification);
   mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
                      juce::dontSendNotification);
   headerLabel.setText("Inspector do Cue  ·  Cue " + cue->number, juce::dontSendNotification);
@@ -269,6 +311,17 @@ void CueInspector::emitGainFade()
     onGainFadeChanged(current->id, gainSlider.getValue(), fadeSlider.getValue());
 }
 
+void CueInspector::commitCueName()
+{
+  if (suppressNotify || ! current.has_value() || ! onNameChanged)
+    return;
+
+  // Cópias locais: o callback pode voltar a entrar em setCue e substituir `current`.
+  const auto cueId = current->id;
+  const auto newName = nameEditor.getText();
+  onNameChanged(cueId, newName);
+}
+
 void CueInspector::syncControlsFromCue()
 {
   suppressNotify = true;
@@ -282,6 +335,7 @@ void CueInspector::syncControlsFromCue()
     outputCombo.setEnabled(false);
     gainSlider.setEnabled(false);
     fadeSlider.setEnabled(false);
+    nameEditor.setEnabled(false);
     suppressNotify = false;
     return;
   }
@@ -289,6 +343,7 @@ void CueInspector::syncControlsFromCue()
   gainSlider.setEnabled(true);
   fadeSlider.setEnabled(true);
   outputCombo.setEnabled(true);
+  nameEditor.setEnabled(true);
 
   gainSlider.setValue(current->gainDb, juce::dontSendNotification);
   fadeSlider.setValue(current->fadeSec, juce::dontSendNotification);

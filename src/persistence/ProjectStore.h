@@ -80,6 +80,10 @@ public:
   bool updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec);
   bool updateCueOutput(const juce::String& cueId, const juce::String& busId);
 
+  /** Actualiza o nome do cue e marca o projecto como modificado.
+      Devolve false se o id ou o nome estiverem vazios, ou se o cue não existir. */
+  bool renameCue(const juce::String& cueId, const juce::String& newName);
+
 private:
   Project project;
   bool dirty = false;

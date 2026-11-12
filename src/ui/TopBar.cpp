@@ -1,5 +1,6 @@
 #include "TopBar.h"
 
+#include "BrandData.h"
 #include "ui/LookAndFeelTokens.h"
 
 namespace cuedeck::ui
@@ -71,17 +72,20 @@ void TopBar::paint(juce::Graphics& g)
 
   auto bounds = getLocalBounds().toFloat();
 
-  // Ícone play teal junto à marca.
   {
-    const float iconSize = 12.0f;
-    const float iconX = 14.0f;
-    const float iconY = (bounds.getHeight() - iconSize) * 0.5f;
-    juce::Path triangle;
-    triangle.addTriangle(iconX, iconY,
-                         iconX, iconY + iconSize,
-                         iconX + iconSize * 0.85f, iconY + iconSize * 0.5f);
-    g.setColour(accent);
-    g.fillPath(triangle);
+    static const auto symbol = juce::ImageFileFormat::loadFrom(
+      cuedeck_brand::CueDeck_Simbolo_256_png,
+      cuedeck_brand::CueDeck_Simbolo_256_pngSize);
+    if (symbol.isValid())
+    {
+      const float size = 28.0f;
+      const float x = 12.0f;
+      const float y = (bounds.getHeight() - size) * 0.5f;
+      g.drawImageWithin(symbol,
+                        (int) x, (int) y, (int) size, (int) size,
+                        juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize,
+                        false);
+    }
   }
 
   // Indicador de estado Guardado.
@@ -117,8 +121,8 @@ void TopBar::resized()
 {
   auto area = getLocalBounds().reduced(12, 6);
 
-  // Marca (espaço para o triângulo).
-  brandLabel.setBounds(area.removeFromLeft(110).withTrimmedLeft(22));
+  // Marca (espaço para o símbolo).
+  brandLabel.setBounds(area.removeFromLeft(128).withTrimmedLeft(36));
   area.removeFromLeft(16);
 
   // Projecto + estado.

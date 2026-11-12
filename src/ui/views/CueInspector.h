@@ -9,7 +9,7 @@
 
 namespace cuedeck::ui
 {
-/** Painel de detalhe do cue seleccionado: waveform sintética, ganho, fade e saída. */
+/** Painel de detalhe do cue seleccionado: nome, waveform sintética, ganho, fade e saída. */
 class CueInspector final : public juce::Component,
                              public juce::FileDragAndDropTarget
 {
@@ -28,6 +28,7 @@ public:
   /** Opções do combo de saída (ex.: PA, PALCO). Se vazio, usa predefinições. */
   void setOutputOptions(const juce::StringArray& options);
 
+  std::function<void(const juce::String& cueId, const juce::String& newName)> onNameChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
   std::function<void(const juce::File& file)> onFileDropped;
@@ -44,11 +45,14 @@ private:
   };
 
   void emitGainFade();
+  void commitCueName();
   void syncControlsFromCue();
   static juce::String formatDuration(double sec);
   static juce::String busIdToLabel(const juce::String& busId);
 
   juce::Label headerLabel;
+  juce::Label nameLabel;
+  juce::TextEditor nameEditor;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;
   WaveformPanel waveform;

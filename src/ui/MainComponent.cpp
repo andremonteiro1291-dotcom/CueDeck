@@ -94,6 +94,14 @@ void MainComponent::wireCallbacks()
     refreshAll();
   };
 
+  cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
+  {
+    if (! session.store().renameCue(cueId, newName))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
   cueInspector.onGainFadeChanged = [this](const juce::String& cueId, double gain, double fade)
   {
     session.store().updateSelectedCueGainFade(cueId, gain, fade);

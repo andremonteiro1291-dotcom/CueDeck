@@ -29,8 +29,16 @@ juce_add_gui_app(CueDeck
   PRODUCT_NAME "CueDeck"
   COMPANY_NAME "CueDeck"
   BUNDLE_ID com.cuedeck.app
+  ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/docs/CueDeck_Logo_Pads/PNG/CueDeck_Simbolo_512.png"
   NEEDS_WEB_BROWSER FALSE
   NEEDS_CURL FALSE
+)
+
+juce_add_binary_data(CueDeckBrand
+  NAMESPACE cuedeck_brand
+  HEADER_NAME BrandData.h
+  SOURCES
+    docs/CueDeck_Logo_Pads/PNG/CueDeck_Simbolo_256.png
 )
 
 juce_generate_juce_header(CueDeck)
@@ -127,6 +135,7 @@ target_compile_definitions(CueDeck PRIVATE
 )
 
 target_link_libraries(CueDeck PRIVATE
+  CueDeckBrand
   juce::juce_gui_extra
   juce::juce_audio_utils
   juce::juce_audio_processors

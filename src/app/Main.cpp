@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "BrandData.h"
 #include "ui/MainComponent.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -47,6 +48,11 @@ public:
                        DocumentWindow::allButtons)
     {
       setUsingNativeTitleBar(true);
+      const auto icon = juce::ImageFileFormat::loadFrom(
+        cuedeck_brand::CueDeck_Simbolo_256_png,
+        cuedeck_brand::CueDeck_Simbolo_256_pngSize);
+      if (icon.isValid())
+        setIcon(icon);
       setContentOwned(new cuedeck::ui::MainComponent(), true);
       setResizable(true, true);
       centreWithSize(1440, 900);

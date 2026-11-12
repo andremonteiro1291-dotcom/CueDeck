@@ -63,6 +63,24 @@ void ProjectStore::setProject(Project next)
   dirty = true;
 }
 
+bool ProjectStore::renameCue(const juce::String& cueId, const juce::String& newName)
+{
+  if (cueId.isEmpty() || newName.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+
+    c.name = newName;
+    dirty = true;
+    return true;
+  }
+
+  return false;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)
