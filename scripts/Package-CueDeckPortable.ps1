@@ -60,7 +60,7 @@ CueDeck — pacote portátil (desenvolvimento)
 - Transporte: Space=GO · Ctrl+Space=Pausa · Ctrl+.=Stop · Esc=PANIC · R=Rearmar (com PANIC).
 - Lista de cues: Ctrl+F filtrar (nº/nome/tipo/notas), Enter no Nº arma standby, Ctrl+J ir à standby.
 - Vistas: Ctrl+1…6 (inclui Timeline). Folha: Ctrl+E. Diagnóstico: Ctrl+Shift+D. Restaurar .bak em Configurações → Geral.
-- TC na barra: «TC interno · sem lock HW» até haver fonte externa; não é certificação LTC.
+- TC na barra: «TC interno · sem lock HW»; LOCK = frame LTC fixture (software), sem certificação LTC/MTC físico.
 - CTests offline: 35 (Release MSVC x64) — não substituem ensaio de hardware.
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8

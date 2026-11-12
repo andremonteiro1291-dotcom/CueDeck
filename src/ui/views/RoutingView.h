@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -9,7 +9,8 @@
 namespace cuedeck::ui
 {
 /** Tabela bus → dispositivo → canais, com aviso de validação sem fallback silencioso. */
-class RoutingView final : public juce::Component
+class RoutingView final : public juce::Component,
+                          public juce::TooltipClient
 {
 public:
   RoutingView();
@@ -17,6 +18,7 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  juce::String getTooltip() override;
 
   void refresh(const std::vector<cuedeck::persistence::BusDefinition>& buses,
                const std::vector<cuedeck::persistence::RoutingEntry>& routing);

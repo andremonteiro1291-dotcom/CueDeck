@@ -1,4 +1,4 @@
-#include "ui/views/RoutingView.h"
+﻿#include "ui/views/RoutingView.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -49,6 +49,19 @@ void RoutingView::setShowLockedHint(bool locked)
   resized();
 }
 
+juce::String RoutingView::getTooltip()
+{
+  const auto pos = getMouseXYRelative();
+  for (const auto& row : rows)
+  {
+    if (! row.bounds.contains(pos))
+      continue;
+    if (row.valid)
+      return cuedeck::u8s(u8"OK — endpoint presente. Vista só de leitura; altere dispositivos em Configurações (Preparação).");
+    return cuedeck::u8s(u8"Inválido — sem dispositivo/canais. Sem fallback silencioso; corrija em Preparação.");
+  }
+  return {};
+}
 void RoutingView::paint(juce::Graphics& g)
 {
   using namespace tokens;
