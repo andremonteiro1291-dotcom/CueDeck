@@ -39,7 +39,9 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "- MTC: " << snap.mtcStatus << "\n";
   text << "- MSC: " << snap.mscStatus << "\n";
   text << "- TC: " << snap.timecodeFps << " fps · "
-       << (snap.timecodeLocked ? "LOCK (fonte externa)" : cuedeck::u8s(u8"TC interno · sem lock HW")) << "\n";
+       << (snap.timecodeLocked
+             ? cuedeck::u8s(u8"LOCK (frame LTC fixture — sem HW)")
+             : cuedeck::u8s(u8"TC interno · sem lock HW")) << "\n";
   text << "- VST3: " << (snap.vstProbeStatus.isNotEmpty()
                            ? snap.vstProbeStatus
                            : cuedeck::u8s(u8"(sem probe)")) << "\n";

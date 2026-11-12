@@ -20,7 +20,7 @@ public:
   void setSaved(bool saved);
   void setEngineInfo(const juce::String& info);
   void setTimecode(const juce::String& timecode);
-  /** Meta do TC: fps + locked (fonte externa) vs TC interno cosmético. */
+  /** Meta do TC: fps + LOCK (frame LTC fixture) vs TC interno sem lock HW. */
   void setTimecodeMeta(int frameRate, bool locked);
 
   /** 0 Preparação, 1 Espetáculo, 2 Ensaio. Os três botões são exclusivos. */

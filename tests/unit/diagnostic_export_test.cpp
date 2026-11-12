@@ -1,4 +1,5 @@
 #include "diagnostics/DiagnosticExport.h"
+#include "app/Utf8.h"
 
 #include <iostream>
 
@@ -47,6 +48,20 @@ int main()
       || ! text.contains("25 fps"))
   {
     std::cerr << "conteúdo do diagnóstico incompleto\n";
+    return 1;
+  }
+  // LOCK = frame LTC fixture (software); não inventar «fonte externa» / cert HW.
+  snap.timecodeLocked = true;
+  if (! cuedeck::diagnostics::writeDiagnosticReport(out, snap, error))
+  {
+    std::cerr << "write LOCK falhou: " << error << "\n";
+    return 1;
+  }
+  const auto lockedText = out.loadFileAsString();
+  if (! lockedText.contains(cuedeck::u8s(u8"LOCK (frame LTC fixture — sem HW)"))
+      || lockedText.contains("fonte externa"))
+  {
+    std::cerr << "diagnóstico LOCK desonesto ou incompleto\n";
     return 1;
   }
   out.deleteFile();
