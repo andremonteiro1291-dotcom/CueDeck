@@ -394,6 +394,9 @@ void MainComponent::wireCallbacks()
   settingsView.onMidiClockOutToggle = [this](bool enabled)
   {
     session.midiClockOut().setEnabled(enabled);
+    session.store().getProjectMutable().midiClockOutEnabled = enabled;
+    session.store().getProjectMutable().midiClockOutBpm = session.midiClockOut().bpm();
+    session.store().markDirty();
     if (! enabled)
       session.midiClockOut().stop();
     refreshAll();

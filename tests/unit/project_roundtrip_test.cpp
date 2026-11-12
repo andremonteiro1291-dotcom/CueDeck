@@ -1,5 +1,6 @@
 #include "persistence/ProjectStore.h"
 
+#include <cmath>
 #include <iostream>
 
 int main()
@@ -11,6 +12,8 @@ int main()
   store.getProjectMutable().midiInputDeviceName = "Teclado de teste";
   store.getProjectMutable().midiOutputDeviceId = "midi.out.test";
   store.getProjectMutable().midiOutputDeviceName = "Feedback de teste";
+  store.getProjectMutable().midiClockOutEnabled = true;
+  store.getProjectMutable().midiClockOutBpm = 128.0;
   store.getProjectMutable().midiBindings.push_back({ "note", 72, 0, "Panic" });
   store.getProjectMutable().midiBindings.push_back({ "cc", 20, 1, "Go" });
 
@@ -55,7 +58,9 @@ int main()
   if (b.midiInputDeviceId != "midi.test.device"
       || b.midiInputDeviceName != "Teclado de teste"
       || b.midiOutputDeviceId != "midi.out.test"
-      || b.midiOutputDeviceName != "Feedback de teste")
+      || b.midiOutputDeviceName != "Feedback de teste"
+      || ! b.midiClockOutEnabled
+      || std::abs(b.midiClockOutBpm - 128.0) > 1.0e-9)
   {
     std::cerr << "A preferência MIDI não sobreviveu ao save/load\n";
     return 1;

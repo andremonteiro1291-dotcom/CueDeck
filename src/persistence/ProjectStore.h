@@ -82,6 +82,9 @@ struct Project
   /** Preferência de perfil: saída MIDI para feedback. Vazio = sem preferência. */
   juce::String midiOutputDeviceId;
   juce::String midiOutputDeviceName;
+  /** Clock OUT armado no perfil. Omissão = false (não emite). */
+  bool midiClockOutEnabled = false;
+  double midiClockOutBpm = 120.0;
   /** Bindings MIDI do perfil. Vazio no JSON = usar defaults de fábrica. */
   std::vector<MidiBinding> midiBindings;
   std::vector<CueDefinition> cues;

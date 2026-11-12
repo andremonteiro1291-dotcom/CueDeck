@@ -36,8 +36,8 @@ void AppSession::initialise()
   }
   openMidiInputFromPreference();
   openMidiOutputFromPreference();
-  midiClockTx.setEnabled(false); // omissão: não emite Clock OUT
-  midiClockTx.setBpm(120.0);
+  midiClockTx.setEnabled(project.midiClockOutEnabled);
+  midiClockTx.setBpm(project.midiClockOutBpm > 0.0 ? project.midiClockOutBpm : 120.0);
   midiClockTx.setSendCallback([this](const juce::MidiMessage& msg)
   {
     if (midiOutput == nullptr)
@@ -404,6 +404,12 @@ bool AppSession::loadProject(juce::String& error)
   midiRouter.applyBindings(projectStore.getProject().midiBindings);
   openMidiInputFromPreference();
   openMidiOutputFromPreference();
+  {
+    const auto& p = projectStore.getProject();
+    midiClockTx.setEnabled(p.midiClockOutEnabled);
+    midiClockTx.setBpm(p.midiClockOutBpm > 0.0 ? p.midiClockOutBpm : 120.0);
+    midiClockTx.stop();
+  }
   statusMessage = "Projecto reaberto (sem autoplay).";
   return true;
 }
