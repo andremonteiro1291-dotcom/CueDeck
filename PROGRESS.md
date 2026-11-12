@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar no push (base: `a966810`).
+**HEAD:** ea00098 — MSC + sleep guard.
 
 Build Release + **24/24** CTest OK. Sem certificação de hardware.
 
