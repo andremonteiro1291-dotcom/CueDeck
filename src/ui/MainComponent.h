@@ -75,6 +75,7 @@ private:
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
   double timelineClockSec { 0.0 };
+  double autosaveAccumSec { 0.0 };
   int lastHighlightedPad { -1 };
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

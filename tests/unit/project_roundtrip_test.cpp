@@ -14,6 +14,7 @@ int main()
   store.getProjectMutable().midiOutputDeviceName = "Feedback de teste";
   store.getProjectMutable().midiClockOutEnabled = true;
   store.getProjectMutable().midiClockOutBpm = 128.0;
+  store.getProjectMutable().primaryClockLossPolicy = "StopAll";
   store.getProjectMutable().midiBindings.push_back({ "note", 72, 0, "Panic" });
   store.getProjectMutable().midiBindings.push_back({ "cc", 20, 1, "Go" });
 
@@ -60,7 +61,8 @@ int main()
       || b.midiOutputDeviceId != "midi.out.test"
       || b.midiOutputDeviceName != "Feedback de teste"
       || ! b.midiClockOutEnabled
-      || std::abs(b.midiClockOutBpm - 128.0) > 1.0e-9)
+      || std::abs(b.midiClockOutBpm - 128.0) > 1.0e-9
+      || b.primaryClockLossPolicy != "StopAll")
   {
     std::cerr << "A preferência MIDI não sobreviveu ao save/load\n";
     return 1;

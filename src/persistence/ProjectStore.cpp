@@ -189,6 +189,7 @@ juce::var ProjectStore::toVar() const
   root->setProperty("midiOutputDeviceName", project.midiOutputDeviceName);
   root->setProperty("midiClockOutEnabled", project.midiClockOutEnabled);
   root->setProperty("midiClockOutBpm", project.midiClockOutBpm);
+  root->setProperty("primaryClockLossPolicy", project.primaryClockLossPolicy);
   {
     juce::Array<juce::var> midi;
     for (const auto& b : project.midiBindings)
@@ -300,6 +301,9 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.midiOutputDeviceName = root.getProperty("midiOutputDeviceName", {}).toString();
   next.midiClockOutEnabled = (bool) root.getProperty("midiClockOutEnabled", false);
   next.midiClockOutBpm = (double) root.getProperty("midiClockOutBpm", 120.0);
+  next.primaryClockLossPolicy = root.getProperty("primaryClockLossPolicy", "ContinueInternal").toString();
+  if (next.primaryClockLossPolicy.isEmpty())
+    next.primaryClockLossPolicy = "ContinueInternal";
   if (auto* midi = root["midiBindings"].getArray())
   {
     for (const auto& item : *midi)

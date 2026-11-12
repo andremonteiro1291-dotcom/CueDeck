@@ -28,6 +28,8 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (rascunho overnight) |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1 -RunPoolTest` | pendente (modelo + pool test; sem medição 4 h) |
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
+| Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito |
+| Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
 | Modo Espetáculo bloqueia edição perigosa | `AppSession` (media + devices) | UI + mensagens | parcial (devices/media; apagar cues ainda não) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
@@ -36,4 +38,4 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 
 1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
 2. Isolamento VST fora de processo quando o host OOP existir de verdade.
-3. Autosave + política de perda do relógio principal documentada e testada.
+3. Impedir suspensão em Espetáculo; MSC mínimo se o mapa MIDI o exigir.

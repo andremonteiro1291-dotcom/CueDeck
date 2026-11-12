@@ -1,5 +1,6 @@
 #include "app/AppSession.h"
 #include "app/Utf8.h"
+#include "control/PrimaryClockLossPolicy.h"
 
 namespace cuedeck::app
 {
@@ -372,6 +373,44 @@ void AppSession::tick(double deltaSec)
     tcClock.setRunning(true);
   tcClock.tick(deltaSec);
   midiClockTx.advance(deltaSec);
+  const double hostSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+  evaluateExternalClockLock(hostSec);
+}
+
+void AppSession::setPrimaryClockLossPolicy(const juce::String& policyId)
+{
+  const auto action = cuedeck::control::parsePrimaryClockLossPolicy(policyId);
+  projectStore.getProjectMutable().primaryClockLossPolicy =
+    cuedeck::control::primaryClockLossPolicyId(action);
+  projectStore.markDirty();
+}
+
+juce::String AppSession::primaryClockLossPolicy() const
+{
+  return projectStore.getProject().primaryClockLossPolicy.isNotEmpty()
+           ? projectStore.getProject().primaryClockLossPolicy
+           : "ContinueInternal";
+}
+
+void AppSession::evaluateExternalClockLock(double hostSec)
+{
+  constexpr double kLockTimeoutSec = 1.0;
+  if (! externalTcLocked || lastExternalTcHostSec < 0.0)
+    return;
+  if ((hostSec - lastExternalTcHostSec) < kLockTimeoutSec)
+    return;
+
+  externalTcLocked = false;
+  tcClock.clearLock();
+  const auto action = cuedeck::control::parsePrimaryClockLossPolicy(primaryClockLossPolicy());
+  const auto decision = cuedeck::control::decidePrimaryClockLoss(action);
+  clockLossStatus = decision.statusPt;
+  statusMessage = decision.statusPt;
+  if (decision.stopAll)
+  {
+    audioEngine.stopAllImmediate();
+    midiClockTx.stop();
+  }
 }
 
 juce::String AppSession::midiClockStatus() const
@@ -441,6 +480,10 @@ void AppSession::applyLoadedProjectState()
     midiClockTx.setBpm(p.midiClockOutBpm > 0.0 ? p.midiClockOutBpm : 120.0);
     midiClockTx.stop();
   }
+  lastExternalTcHostSec = -1.0;
+  externalTcLocked = false;
+  clockLossStatus.clear();
+  tcClock.clearLock();
 }
 
 bool AppSession::playMediaRelative(const juce::String& relativePath,
@@ -760,6 +803,9 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
   if (auto mtc = mtcDecoder.handleMessage(message))
   {
     tcClock.setFromLtcFrame(*mtc);
+    lastExternalTcHostSec = hostSec;
+    externalTcLocked = true;
+    clockLossStatus.clear();
     return;
   }
 

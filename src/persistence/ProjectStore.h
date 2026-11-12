@@ -85,6 +85,11 @@ struct Project
   /** Clock OUT armado no perfil. Omissão = false (não emite). */
   bool midiClockOutEnabled = false;
   double midiClockOutBpm = 120.0;
+  /**
+   * Perda do lock LTC/MTC externo: StopAll | ContinueInternal.
+   * Omissão = ContinueInternal (não para cues manuais).
+   */
+  juce::String primaryClockLossPolicy { "ContinueInternal" };
   /** Bindings MIDI do perfil. Vazio no JSON = usar defaults de fábrica. */
   std::vector<MidiBinding> midiBindings;
   std::vector<CueDefinition> cues;

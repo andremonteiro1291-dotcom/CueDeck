@@ -287,6 +287,30 @@ SettingsView::SettingsView()
   addAndMakeVisible(lockStatusLabel);
   setSyncLocked(true);
 
+  clockLossCaption.setText(cuedeck::u8s(u8"Perda do relógio"), juce::dontSendNotification);
+  clockLossCaption.setFont(segoe(11.0f));
+  clockLossCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(clockLossCaption);
+
+  clockLossPolicyBox.addItem(cuedeck::u8s(u8"Continuar interno"), 1);
+  clockLossPolicyBox.addItem(cuedeck::u8s(u8"Parar tudo (StopAll)"), 2);
+  clockLossPolicyBox.setSelectedId(1, juce::dontSendNotification);
+  clockLossPolicyBox.onChange = [this]
+  {
+    if (onPrimaryClockLossPolicyChanged)
+    {
+      const auto id = clockLossPolicyBox.getSelectedId() == 2 ? "StopAll" : "ContinueInternal";
+      onPrimaryClockLossPolicyChanged(id);
+    }
+  };
+  addAndMakeVisible(clockLossPolicyBox);
+
+  clockLossStatusLabel.setFont(segoe(11.0f));
+  clockLossStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  clockLossStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  clockLossStatusLabel.setMinimumHorizontalScale(0.6f);
+  addAndMakeVisible(clockLossStatusLabel);
+
   cancelButton.setColour(juce::TextButton::buttonColourId, surface);
   cancelButton.setColour(juce::TextButton::textColourOffId, text);
   applyButton.setColour(juce::TextButton::buttonColourId, accent);
@@ -458,6 +482,13 @@ void SettingsView::resized()
     frameRateBox.setBounds(row.removeFromLeft(110));
     sync.removeFromTop(10);
     lockStatusLabel.setBounds(sync.removeFromTop(28).removeFromLeft(220));
+    sync.removeFromTop(6);
+    auto lossRow = sync.removeFromTop(28);
+    clockLossCaption.setBounds(lossRow.removeFromLeft(110));
+    lossRow.removeFromLeft(8);
+    clockLossPolicyBox.setBounds(lossRow.removeFromLeft(180));
+    sync.removeFromTop(4);
+    clockLossStatusLabel.setBounds(sync.removeFromTop(22));
   }
   else
   {
@@ -617,12 +648,28 @@ void SettingsView::setSyncLocked(bool locked)
 {
   using namespace tokens;
   syncLocked = locked;
-  lockStatusLabel.setText(locked ? "Bloqueado (LTC, 25 fps)" : "Desbloqueado",
+  lockStatusLabel.setText(locked
+                            ? cuedeck::u8s(u8"Bloqueado (fonte externa)")
+                            : cuedeck::u8s(u8"Desbloqueado (TC interno)"),
                           juce::dontSendNotification);
   lockStatusLabel.setColour(juce::Label::textColourId, locked ? playing : warning);
   lockStatusLabel.setColour(juce::Label::backgroundColourId,
                             locked ? playing.withAlpha(0.18f) : warning.withAlpha(0.18f));
   repaint();
+}
+
+void SettingsView::setPrimaryClockLossPolicy(const juce::String& policyId)
+{
+  const int id = policyId.equalsIgnoreCase("StopAll") ? 2 : 1;
+  clockLossPolicyBox.setSelectedId(id, juce::dontSendNotification);
+}
+
+void SettingsView::setPrimaryClockLossStatus(const juce::String& status)
+{
+  clockLossStatusLabel.setText(status.isNotEmpty()
+                                 ? status
+                                 : cuedeck::u8s(u8"Sem perda de lock recente."),
+                               juce::dontSendNotification);
 }
 
 int SettingsView::getDraftSampleRate() const
@@ -738,6 +785,9 @@ void SettingsView::updateSectionVisibility()
   frameRateCaption.setVisible(audio);
   frameRateBox.setVisible(audio);
   lockStatusLabel.setVisible(audio);
+  clockLossCaption.setVisible(audio);
+  clockLossPolicyBox.setVisible(audio);
+  clockLossStatusLabel.setVisible(audio);
 }
 
 void SettingsView::styleNavButton(juce::TextButton& button, bool active)

@@ -32,9 +32,15 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
 - Feedback do GO: Note On vel 1 + Off na saída escolhida; Thru desligado; eco recente é ignorado.
 
+## Sincronização
+
+- MTC/LTC IN sintético actualiza o TimecodeClock. Sem hardware físico neste marco.
+- **Perda do relógio** (timeout ~1 s sem frames externos): política **Continuar interno** (omissão) ou **Parar tudo (StopAll)**. A política fica no JSON (`primaryClockLossPolicy`).
+
 ## Áudio e interfaces
 
 - Pool de vozes de omissão: **16**. 128 só depois de perfil medido no PC/driver nomeados.
+- Autosave a cada ~30 s se o projecto estiver modificado (mesma escrita atómica + backups).
 - Saída secundária (click) usa ASRC por ocupação + resample linear (≤2 frames/bloco). Overflow/underflow aparecem no estado e no Preflight.
 - Se o PA perder o dispositivo, as vozes param, a gravação pára, e o Preflight bloqueia — sem fallback.
 

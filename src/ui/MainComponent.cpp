@@ -418,6 +418,11 @@ void MainComponent::wireCallbacks()
     session.midiClockOut().stop();
     refreshAll();
   };
+  settingsView.onPrimaryClockLossPolicyChanged = [this](const juce::String& policyId)
+  {
+    session.setPrimaryClockLossPolicy(policyId);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
@@ -559,9 +564,26 @@ void MainComponent::showView(cuedeck::app::AppView view)
 
 void MainComponent::timerCallback()
 {
-  session.tick(1.0 / 15.0);
+  constexpr double kTick = 1.0 / 15.0;
+  session.tick(kTick);
   if (session.engine().activeVoiceCount() > 0)
-    timelineClockSec += 1.0 / 15.0;
+    timelineClockSec += kTick;
+
+  // Autosave em background: só se dirty; não toca nem reabre.
+  autosaveAccumSec += kTick;
+  if (autosaveAccumSec >= 30.0)
+  {
+    autosaveAccumSec = 0.0;
+    if (session.store().isDirty())
+    {
+      juce::String error;
+      if (session.saveProject(error) && error.isEmpty())
+        statusBar.setText(cuedeck::u8s(u8"Autosave concluído."), juce::dontSendNotification);
+      else if (error.isNotEmpty())
+        statusBar.setText(cuedeck::u8s(u8"Autosave falhou: ") + error, juce::dontSendNotification);
+    }
+  }
+
   refreshAll();
 }
 
@@ -668,6 +690,8 @@ void MainComponent::refreshAll()
                                       preferredMidiOutId);
   }
   settingsView.setSyncLocked(session.timecode().isLocked());
+  settingsView.setPrimaryClockLossPolicy(session.primaryClockLossPolicy());
+  settingsView.setPrimaryClockLossStatus(session.primaryClockLossStatus());
   {
     auto secondary = session.engine().secondaryStatus();
     if (session.engine().hasSecondaryOpen())

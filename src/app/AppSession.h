@@ -114,6 +114,11 @@ public:
 
   void tick(double deltaSec);
 
+  /** Política de perda do lock LTC/MTC. Não altera o PA. */
+  void setPrimaryClockLossPolicy(const juce::String& policyId);
+  juce::String primaryClockLossPolicy() const;
+  juce::String primaryClockLossStatus() const { return clockLossStatus; }
+
   /** Aplica Note On mapeados (Go/Stop/Panic/Pause). Velocity 0 e Note Off não disparam. */
   void handleMidiMessage(const juce::MidiMessage& message);
 
@@ -138,6 +143,7 @@ private:
   juce::File resolveMedia(const juce::String& relativeOrAbsolute) const;
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
   void applyLoadedProjectState();
+  void evaluateExternalClockLock(double hostSec);
 
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::audio::AudioEngine audioEngine;
@@ -168,5 +174,8 @@ private:
   juce::File demoProject;
   juce::File mediaRoot;
   juce::String statusMessage;
+  juce::String clockLossStatus;
+  double lastExternalTcHostSec { -1.0 };
+  bool externalTcLocked { false };
 };
 }

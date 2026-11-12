@@ -29,6 +29,7 @@ public:
   std::function<void()> onMidiClockOutStart;
   std::function<void()> onMidiClockOutContinue;
   std::function<void()> onMidiClockOutStop;
+  std::function<void(const juce::String& policyId)> onPrimaryClockLossPolicyChanged;
   int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
@@ -45,6 +46,8 @@ public:
   void setMidiClockStatus(const juce::String& status);
   void setMidiClockOutEnabled(bool enabled, bool running);
   void setMtcStatus(const juce::String& status);
+  void setPrimaryClockLossPolicy(const juce::String& policyId);
+  void setPrimaryClockLossStatus(const juce::String& status);
 
   /** Linhas de preflight. Vazio mostra «Preflight: a avaliar…». Não toma foco de teclado. */
   void setPreflightLines(const juce::StringArray& lines);
@@ -118,6 +121,9 @@ private:
   juce::Label frameRateCaption;
   juce::ComboBox frameRateBox;
   juce::Label lockStatusLabel;
+  juce::Label clockLossCaption;
+  juce::ComboBox clockLossPolicyBox;
+  juce::Label clockLossStatusLabel;
 
   juce::TextButton cancelButton { "Cancelar" };
   juce::TextButton applyButton { "Aplicar" };

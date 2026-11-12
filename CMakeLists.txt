@@ -409,6 +409,18 @@ if(CUEDECK_BUILD_TESTS)
   target_include_directories(cuedeck_asrc_linear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME asrc_linear COMMAND cuedeck_asrc_linear_test)
 
+  juce_add_console_app(cuedeck_clock_loss_test PRODUCT_NAME "cuedeck_clock_loss_test")
+  target_sources(cuedeck_clock_loss_test PRIVATE tests/unit/primary_clock_loss_test.cpp)
+  target_include_directories(cuedeck_clock_loss_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_clock_loss_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_clock_loss_test PRIVATE
+    juce::juce_core
+  )
+  add_test(NAME primary_clock_loss COMMAND cuedeck_clock_loss_test)
+
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE
     tests/unit/project_roundtrip_test.cpp
