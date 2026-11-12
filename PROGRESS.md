@@ -4,9 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `e645d14` — manual Configurações · Clique pad · TimecodeClock · **35/35** CTest.
+**HEAD:** `a4cc4d5` — Preflight «sem avisos» · TimecodeClock · manual Configurações · **35/35** CTest.
 
-Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release. Pacote portátil regenerável. Sem certificação de hardware. MSI exit 2 sem WiX.
+
+### Entregue overnight (resumo)
+
+UI/preflight/docs honestos · Mixer live Espetáculo · TC sem LOCK falso · Ctrl+. · diagnóstico alargado · ClipRegion + EditDocument + TimecodeClock CTests · LEIA-ME 35
 
 ### Ainda por fazer (hardware / fase maior)
 
