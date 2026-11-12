@@ -40,6 +40,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
 | Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders ao vivo livres; definição de cue gain não grava em Espetáculo) |
 | Modo Ensaio salta secções | `MainComponent` onCueSelected | select+armStandby só em Ensaio | feito (sem alterar JSON) |
+| Atalhos de preparação na lista | `CuesView` KeyListener | Delete/Ctrl+D/N/W/M/T, Alt+↑↓ | feito (bloqueados em Espetáculo via AppSession) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
 | OSC de controlo | UI aviso + `praticas-osc.md` | sem servidor | pendente (stub honesto; não implementado) |
