@@ -38,7 +38,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |
 | Autosave em background | `MainComponent::timerCallback` (~30 s) | comportamento UI | feito |
 | Perda do relógio principal | `PrimaryClockLossPolicy` + timeout MTC | `primary_clock_loss` | feito (política; hardware pendente) |
-| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/media/devices/snapshot | parcial (faders/transporte livres; região/duração ainda editáveis no inspector) |
+| Modo Espetáculo bloqueia edição perigosa | `AppSession` + UI | removeCue/rename/grupos/região/duração/saída/timeline/media/devices/snapshot | parcial (faders ao vivo livres; definição de cue gain não grava em Espetáculo) |
 | UI pt-PT via `cuedeck::u8s` | UI | revisão contínua | parcial |
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
 | OSC de controlo | UI aviso + `praticas-osc.md` | sem servidor | pendente (stub honesto; não implementado) |

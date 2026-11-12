@@ -230,6 +230,12 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onDurationChanged = [this](const juce::String& cueId, double durationSec)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se altera a duração das cues."),
+                        juce::dontSendNotification);
+      return;
+    }
     if (! session.store().updateCueDuration(cueId, durationSec))
       return;
     session.cues().setCues(session.store().getProject().cues);
@@ -238,6 +244,12 @@ void MainComponent::wireCallbacks()
   };
   timelineView.onSplitClip = [this](const juce::String& clipId, double timeSec)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se edita a timeline."),
+                        juce::dontSendNotification);
+      return false;
+    }
     auto& doc = session.edit();
     if (! doc.splitClip(clipId, timeSec))
       return false;
@@ -285,7 +297,9 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onGainFadeChanged = [this](const juce::String& cueId, double gain, double fade)
   {
-    session.store().updateSelectedCueGainFade(cueId, gain, fade);
+    // Em Espetáculo o ganho ao vivo continua; a definição gravada não muda.
+    if (session.mode() != cuedeck::app::SessionMode::Espetaculo)
+      session.store().updateSelectedCueGainFade(cueId, gain, fade);
     session.engine().setLiveCueGainDb(cueId, gain);
   };
   cueInspector.onFileDropped = [this](const juce::File& file)
@@ -298,6 +312,12 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onOutputChanged = [this](const juce::String& cueId, const juce::String& busId)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se altera a saída das cues."),
+                        juce::dontSendNotification);
+      return;
+    }
     session.store().updateCueOutput(cueId, busId);
     session.cues().setCues(session.store().getProject().cues);
     session.cues().selectById(cueId);
@@ -310,6 +330,12 @@ void MainComponent::wireCallbacks()
                                         bool loop,
                                         const juce::String& transition)
   {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se altera a região das cues."),
+                        juce::dontSendNotification);
+      return;
+    }
     if (! session.store().updateCueRegion(cueId, startSec, endSec,
                                           fadeInSec, fadeOutSec, loop, transition))
       return;
