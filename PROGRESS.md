@@ -4,11 +4,11 @@
 
 ## Checkpoint
 
-Sessão sem perguntas ao operador. Build Release e **15/15** testes a passar. Remoto em `4af9e2d` ou à frente após o push do editor.
+Sessão sem perguntas ao operador. Build Release e **15/15** testes. Remoto em `57ff152` ou à frente.
 
-**Feito e no código:** Group paralelo, Wait com `armWait`, saída secundária (click sem fallback para o PA), gravação do master PA (`MasterRecorder`), Playlist sequencial, editor opcional no JSON do projecto (`splitClip` / `rippleDelete`), corte não destrutivo na Timeline (tecla S). GO não lê o editor.
+**Feito nesta noite (além do que já estava):** Group paralelo + AutoFollow do último filho; Wait com contagem na audio thread; saída secundária para click sem fallback para o PA; MasterRecorder (FIFO + worker); Playlist sequencial; editor opcional no JSON com `splitClip`/`rippleDelete`; aviso «plugins em processo»; pool de 16 vozes que recusa em vez de roubar; pesquisas Wait/Playlist/editor/escala/VST/preflight.
 
-**Próxima tarefa exacta:** medir/preparar escala de vozes (pool reservado, sem prometer 128), isolamento VST, sync físico. Não certificar hardware.
+**Ainda por fazer (honestamente):** ASRC entre relógios; falha isolada de dispositivo; 128 vozes/32 masters *medidos*; VST fora de processo; LTC/MTC de espetáculo; instalador/preflight UI; ensaio de carga. Não certificar hardware.
 
 ## Chats fixos
 
