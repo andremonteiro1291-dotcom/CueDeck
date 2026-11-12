@@ -1261,24 +1261,45 @@ void MainComponent::onSaveAs()
 
 void MainComponent::onLoad()
 {
-  juce::String error;
-  if (session.loadProject(error))
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
   {
-    refreshAll();
+    statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se reabre projecto."),
+                      juce::dontSendNotification);
     return;
   }
 
-  juce::String backupError;
-  if (session.restoreProjectFromBackup(backupError))
+  auto chooser = std::make_shared<juce::FileChooser>(
+    cuedeck::u8s(u8"Reabrir projecto CueDeck"),
+    juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+    "*.json");
+  constexpr auto browserFlags = juce::FileBrowserComponent::openMode
+                              | juce::FileBrowserComponent::canSelectFiles;
+  chooser->launchAsync(browserFlags, [this, chooser](const juce::FileChooser& fc)
   {
-    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
-    refreshAll();
-    return;
-  }
+    const auto file = fc.getResult();
+    if (file == juce::File())
+      return;
 
-  if (error.isNotEmpty())
-    statusBar.setText(error, juce::dontSendNotification);
-  refreshAll();
+    juce::String error;
+    if (session.loadProjectFromFile(file, error))
+    {
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+      refreshAll();
+      return;
+    }
+
+    juce::String backupError;
+    if (session.restoreProjectFromBackup(backupError))
+    {
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+      refreshAll();
+      return;
+    }
+
+    if (error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    refreshAll();
+  });
 }
 
 void MainComponent::onImportCueMedia()
