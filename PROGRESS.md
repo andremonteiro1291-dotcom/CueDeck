@@ -4,17 +4,17 @@
 
 ## Checkpoint
 
-**HEAD:** `f8106a6` (+ OscSend refuse a seguir).
+**HEAD:** `22c2e0f` — MidiSend NoteOff + Snapshot/OscSend refuse + Timecode/MidiSend.
 
-Build Release + **30/30** CTest OK. Sem certificação de hardware.
+Build Release + **30/30** CTest OK. Sem certificação de hardware. Coordenador a solo.
 
-### Continuação overnight
+### Entregue nesta continuação overnight
 
-Atómico/autosave/clock-loss/stopAllFade · Espetáculo · MSC · MidiSend · Timecode · Snapshot/OscSend refuse · SessionLock · WiX · media-report · religar · diagnóstico · recentes · path-safety · OSC stub UI.
+Ver commits desde `70b8c3c`: persistência M7, sync/controlo, empacotamento honesto, cues MidiSend/Timecode, stubs honestos OSC/Snapshot.
 
-### Ainda por fazer
+### Ainda por fazer (precisa hardware ou fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico · Stems · 128+4h · MSI VM · MSC Q_number · OSC real · Snapshots reais
+ASRC duas placas · VST OOP · LTC/MTC físico · Stems cursor · 128 vozes + 4 h · MSI VM + assinatura · MSC Q_number · OSC real · Snapshots reais
 
 ## Build
 
