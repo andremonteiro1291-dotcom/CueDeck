@@ -115,6 +115,9 @@ MainComponent::MainComponent()
   {
     const double db = masterSlider.getValue();
     session.engine().setBusGainDb("bus.pa", db);
+    // Em Espetáculo só o motor muda; o JSON sincroniza ao sair do modo.
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
     for (auto& b : session.store().getProjectMutable().buses)
       if (b.id == "bus.pa") { b.gainDb = db; break; }
     session.store().markDirty();
@@ -536,6 +539,8 @@ void MainComponent::wireCallbacks()
   mixerView.onGain = [this](const juce::String& busId, double db)
   {
     session.engine().setBusGainDb(busId, db);
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
     for (auto& b : session.store().getProjectMutable().buses)
       if (b.id == busId) { b.gainDb = db; break; }
     session.store().markDirty();
