@@ -6,6 +6,7 @@
 
 #include "app/AppSession.h"
 #include "ui/SideNav.h"
+#include "ui/LookAndFeelTokens.h"
 #include "ui/TopBar.h"
 #include "ui/TransportBar.h"
 #include "ui/views/CueInspector.h"
@@ -33,6 +34,24 @@ public:
   bool requestQuit(std::function<void()> onConfirmed);
 
 private:
+  class WorkspaceDivider final : public juce::Component
+  {
+  public:
+    bool vertical = true;
+    std::function<void(int)> onMove;
+    void mouseDown(const juce::MouseEvent&) override { lastDistance = 0; }
+    void mouseDrag(const juce::MouseEvent& event) override
+    {
+      const int distance = vertical ? event.getDistanceFromDragStartX() : event.getDistanceFromDragStartY();
+      const int delta = distance - lastDistance;
+      lastDistance = distance;
+      if (onMove) onMove(delta);
+    }
+  private:
+    int lastDistance = 0;
+  };
+  void importLibrary();
+  void importLibraryFiles(const juce::StringArray& files);
   void timerCallback() override;
   void refreshAll();
   void showView(cuedeck::app::AppView view);
@@ -50,6 +69,7 @@ private:
   void onOpenPlugin();
   void onImportCueMedia();
 
+  tokens::LookAndFeel lookAndFeel;
   cuedeck::app::AppSession session;
 
   TopBar topBar;
@@ -60,8 +80,20 @@ private:
   CueInspector cueInspector;
   CueLibraryPanel cueLibrary;
   juce::Viewport cueInspectorViewport;
+  juce::TextButton workspaceButton { juce::String::fromUTF8("Painéis") };
   juce::TextButton mixerToggle { "Mixer" };
-  bool cuesMixerOpen = true;
+  juce::TextButton libraryToggle { "Biblioteca" }, inspectorToggle { "Inspetor" };
+  juce::TextButton playbackToggle { juce::String::fromUTF8("Em reprodução") };
+  juce::Label playbackTitle;
+  PadsView::NowPlayingPanel playbackPanel;
+  juce::Viewport playbackViewport;
+  bool playbackOpen = false;
+  WorkspaceDivider libraryDivider, inspectorDivider, mixerDivider;
+  bool libraryOpen = false, inspectorOpen = true;
+  int libraryWidth = 240, inspectorWidth = 360, mixerHeight = 236;
+  juce::ApplicationProperties layoutProperties;
+  std::unique_ptr<juce::FileChooser> libraryChooser;
+  bool cuesMixerOpen = false;
 
   PadsView padsView;
   TimelineView timelineView;
@@ -71,9 +103,9 @@ private:
 
   juce::TextButton saveButton { "Guardar" };
   juce::TextButton saveAsButton { "Guardar como..." };
-  juce::TextButton loadButton { "Reabrir" };
-  juce::TextButton importButton { "Ficheiro da cue" };
-  juce::TextButton pluginButton { "Editor plugin" };
+  juce::TextButton loadButton { "Abrir projeto..." };
+  juce::TextButton importButton { "Importar audio..." };
+  juce::TextButton pluginButton { "Plugins..." };
   juce::Label pluginHostNote;
   juce::Label statusBar;
   juce::Label masterLabel;

@@ -37,7 +37,7 @@ TransportBar::TransportBar()
   };
   addAndMakeVisible(goButton);
 
-  nextCueCaption.setText(cuedeck::u8s(u8"PRÓXIMO CUE"), juce::dontSendNotification);
+  nextCueCaption.setText(cuedeck::u8s(u8"PRÓXIMA CUE"), juce::dontSendNotification);
   nextCueCaption.setFont(segoe(11.0f, juce::Font::bold));
   nextCueCaption.setColour(juce::Label::textColourId, textSecondary);
   nextCueCaption.setJustificationType(juce::Justification::centredLeft);
@@ -127,7 +127,7 @@ void TransportBar::resized()
   nextCueLabel.setBounds(nextArea.removeFromTop(24));
   remainingLabel.setBounds(nextArea);
 
-  const int btnW = 96;
+  const int btnW = 132;
   const int panicW = 110;
   const int gap = 8;
 

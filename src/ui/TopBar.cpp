@@ -61,7 +61,7 @@ TopBar::TopBar()
   setupMode(ensaioButton, cuedeck::u8s(u8"Ensaio"), 2);
   preparacaoButton.setTooltip(cuedeck::u8s(u8"Preparação — edição livre do projecto"));
   espetaculoButton.setTooltip(cuedeck::u8s(u8"Espetáculo — estrutura bloqueada; faders/mute/solo ao vivo"));
-  ensaioButton.setTooltip(cuedeck::u8s(u8"Ensaio — clique na lista arma a standby"));
+  ensaioButton.setTooltip(cuedeck::u8s(u8"Ensaio — preparar e testar cues sem alterar a programação"));
   applyMode(0, false);
 
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
@@ -148,7 +148,7 @@ void TopBar::resized()
   area.removeFromLeft(12);
 
   // Timecode à direita.
-  auto right = area.removeFromRight(180);
+  auto right = area.removeFromRight(0);
   timecodeLabel.setBounds(right.removeFromTop(right.getHeight() / 2 + 4));
   timecodeMetaLabel.setBounds(right.withTrimmedRight(12));
   area.removeFromRight(12);
@@ -220,23 +220,13 @@ void TopBar::setTimecode(const juce::String& timecode)
 
 void TopBar::setTimecodeMeta(int frameRate, bool locked)
 {
-  timecodeLocked = locked;
-  const auto fps = juce::String(juce::jmax(1, frameRate));
-  if (locked)
-  {
-    timecodeMetaLabel.setText(cuedeck::u8s(u8"LTC · ") + fps + cuedeck::u8s(u8" fps · LOCK"),
-                              juce::dontSendNotification);
-    timecodeMetaLabel.setTooltip(cuedeck::u8s(
-      u8"LOCK = frame LTC aplicado (fixture/software). Não certifica LTC/MTC físico."));
-  }
-  else
-  {
-    timecodeMetaLabel.setText(cuedeck::u8s(u8"TC interno · ") + fps
-                                + cuedeck::u8s(u8" fps · sem lock HW"),
-                              juce::dontSendNotification);
-    timecodeMetaLabel.setTooltip(cuedeck::u8s(
-      u8"TC interno a correr; o tick não inventa LOCK. Sem certificação de hardware."));
-  }
-  repaint();
+  juce::ignoreUnused(frameRate, locked);
+  timecodeLocked = false;
+  timecodeLabel.setText("LTC / MTC", juce::dontSendNotification);
+  timecodeLabel.setTooltip(cuedeck::u8s(u8"Desativados a pedido do operador"));
+  timecodeMetaLabel.setText("Desativados", juce::dontSendNotification);
+  timecodeLabel.setVisible(false);
+  timecodeMetaLabel.setVisible(false);
+
 }
 }
