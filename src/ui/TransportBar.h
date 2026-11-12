@@ -27,8 +27,8 @@ public:
 
 private:
   juce::TextButton goButton { "GO" };
-  juce::TextButton pauseButton { "Pausa" };
-  juce::TextButton stopButton { "Stop" };
+  juce::TextButton pauseButton { "Pausar / Retomar" };
+  juce::TextButton stopButton { "Parar tudo" };
   juce::TextButton panicButton { "PANIC" };
 
   juce::Label nextCueCaption;
