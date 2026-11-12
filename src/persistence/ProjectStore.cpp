@@ -76,6 +76,19 @@ Project ProjectStore::makeDemoProject()
     c.colourHex = "A78BFA";
     p.cues.push_back(c);
   }
+  {
+    CueDefinition c;
+    c.id = newId();
+    c.number = "10";
+    c.name = cuedeck::u8s(u8"Fade PA −6 dB");
+    c.type = "Fade";
+    c.gainDb = -6.0;
+    c.fadeSec = 1.5;
+    c.durationSec = 0.0;
+    c.colourHex = "E6B45D";
+    c.busSends.push_back({ "bus.pa", -6.0 });
+    p.cues.push_back(c);
+  }
   return p;
 }
 

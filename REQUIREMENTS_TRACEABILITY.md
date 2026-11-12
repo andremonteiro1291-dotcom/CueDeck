@@ -43,6 +43,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Sem certificação de hardware inventada | política de produto | PROGRESS + pacotes | feito (política) |
 | OSC de controlo | UI aviso + `praticas-osc.md` | sem servidor | pendente (stub honesto; não implementado) |
 | Fade Stop All configurável | `Project.stopAllFadeSec` | `project_roundtrip` + Definições | feito |
+| Cue Fade de bus | `AudioEngine::fadeBusGainDb` + dispatcher | demo cue 10; `fade_stop_math` (stop) | parcial (rampa linear por bloco; sem curva dB) |
 | Reabertura após falha parada | `SessionLock` | aviso status; sem autoplay | feito |
 | Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
 | MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
