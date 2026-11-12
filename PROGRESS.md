@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `b60561e` — Mixer live overlay · sem VST3 falso · Routing texto · Volume PA sync.
+**HEAD:** `c693991` — Biblioteca Espetáculo · Mixer live · Timeline Dividir · 33 CTests.
 
 Build Release + **33/33** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline/SideNav/Pads/Settings/inspector honestos · TC · Ctrl+. · diagnóstico · ClipRegion · preflight cueIds · Mixer live em Espetáculo · Routing OK texto
+UI/preflight/docs honestos · Mixer live Espetáculo · Biblioteca bloqueada no show · pacote portátil regenerável
 
 ### Ainda por fazer (hardware / fase maior)
 
