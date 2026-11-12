@@ -282,6 +282,12 @@ void CueInspector::ColourSwatchBar::setSelectedHex(const juce::String& hex)
   repaint();
 }
 
+juce::String CueInspector::ColourSwatchBar::getTooltip()
+{
+  if (! enabledBar)
+    return cuedeck::u8s(u8"Cor na lista — bloqueado em Espetáculo");
+  return cuedeck::u8s(u8"Cor na lista — só visual; não afecta o GO");
+}
 void CueInspector::ColourSwatchBar::setEnabledBar(bool enabled)
 {
   if (enabledBar == enabled)

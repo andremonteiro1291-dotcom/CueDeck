@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -141,12 +141,14 @@ private:
   };
 
   /** Paleta fixa de cores de lista (clique = escolha). */
-  class ColourSwatchBar final : public juce::Component
+  class ColourSwatchBar final : public juce::Component,
+                                 public juce::TooltipClient
   {
   public:
     ColourSwatchBar();
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    juce::String getTooltip() override;
     void setSelectedHex(const juce::String& hex);
     void setEnabledBar(bool enabled);
 
