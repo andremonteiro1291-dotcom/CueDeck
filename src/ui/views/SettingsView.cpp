@@ -115,6 +115,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(clearRecentButton);
   resetDemoButton.setColour(juce::TextButton::buttonColourId, surface);
   resetDemoButton.setColour(juce::TextButton::textColourOffId, text);
+  resetDemoButton.setTooltip(cuedeck::u8s(u8"Recarrega o projecto demo em memória — não apaga ficheiros no disco"));
   resetDemoButton.onClick = [this]
   {
     if (onResetDemoProject)
@@ -171,6 +172,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(copyProjectPathButton);
   restoreBackupButton.setColour(juce::TextButton::buttonColourId, surface);
   restoreBackupButton.setColour(juce::TextButton::textColourOffId, text);
+  restoreBackupButton.setTooltip(cuedeck::u8s(u8"Restaurar o .bak mais recente do projecto actual (bloqueado em Espetáculo)"));
   restoreBackupButton.onClick = [this]
   {
     if (onRestoreBackup)
@@ -188,6 +190,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(relinkMediaButton);
   captureSnapshotButton.setColour(juce::TextButton::buttonColourId, surface);
   captureSnapshotButton.setColour(juce::TextButton::textColourOffId, text);
+  captureSnapshotButton.setTooltip(cuedeck::u8s(u8"Captura só gains de bus — sem plugins/EQ/UI (bloqueado em Espetáculo)"));
   captureSnapshotButton.onClick = [this]
   {
     if (onCaptureSnapshot)
@@ -196,6 +199,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(captureSnapshotButton);
   removeLastSnapshotButton.setColour(juce::TextButton::buttonColourId, surface);
   removeLastSnapshotButton.setColour(juce::TextButton::textColourOffId, text);
+  removeLastSnapshotButton.setTooltip(cuedeck::u8s(u8"Remove o último snapshot capturado (só gains de bus)"));
   removeLastSnapshotButton.onClick = [this]
   {
     if (onRemoveLastSnapshot)
@@ -205,9 +209,11 @@ SettingsView::SettingsView()
   snapshotCountLabel.setFont(segoe(12.0f));
   snapshotCountLabel.setColour(juce::Label::textColourId, textSecondary);
   snapshotCountLabel.setText(cuedeck::u8s(u8"Snapshots: 0"), juce::dontSendNotification);
+  snapshotCountLabel.setTooltip(cuedeck::u8s(u8"Contagem de snapshots no projecto (só gains de bus)"));
   addAndMakeVisible(snapshotCountLabel);
   pruneOrphansButton.setColour(juce::TextButton::buttonColourId, surface);
   pruneOrphansButton.setColour(juce::TextButton::textColourOffId, text);
+  pruneOrphansButton.setTooltip(cuedeck::u8s(u8"Remove snapshots sem cue Snapshot a apontar-lhes"));
   pruneOrphansButton.onClick = [this]
   {
     if (onPruneOrphanChildren)
