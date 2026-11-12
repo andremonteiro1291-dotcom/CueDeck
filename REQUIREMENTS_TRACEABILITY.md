@@ -22,6 +22,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Impedir suspensão em espetáculo | `WindowsSleepGuard` | modo Espetáculo | feito (Windows; no-op noutros) |
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
+| Path traversal media | `PathSafety` + import/resolve | `path_safety` | feito |
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` (QF+Full Frame) + LTC | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; hardware pendente) |

@@ -1,30 +1,20 @@
-# PROGRESS — CueDeck
+﻿# PROGRESS — CueDeck
 
 Última actualização: 2026-11-12 (sessão overnight, sem intervenção)
 
 ## Checkpoint
 
-**HEAD:** 440d35f — recentes + diagnóstico.
+**HEAD:** `41e34da` — path safety media.
 
-Build Release + **26/26** CTest OK. Sem certificação de hardware.
+Build Release + **27/27** CTest OK. Sem certificação de hardware.
 
-### Entregue nesta continuação overnight (resumo)
+### Entregue nesta noite (continuação)
 
-| Fatia | Notas |
-| --- | --- |
-| Clock OUT persistido | enabled/BPM |
-| Guardar atómico + backups | `.bak1`–`.bak3` |
-| Espetáculo bloqueia devices + sem sleep | `SetThreadExecutionState` |
-| WiX `.wxs` honesto | exit 2 sem WiX |
-| Autosave ~30 s | dirty only |
-| Política perda do relógio | ContinueInternal / StopAll |
-| MSC Sound mínimo | GO/STOP/RESUME |
-| Recentes + diagnóstico | preferências máquina; `.md` local |
+Guardar atómico/backups, Espetáculo (devices + sem sleep), WiX .wxs, autosave, clock-loss policy, MSC Sound, recentes, diagnóstico, path-traversal media.
 
-### Ainda por fazer (hardware / escala)
+### Ainda por fazer
 
-- ASRC duas placas; VST OOP; LTC/MTC físico; Stems cursor
-- 128 vozes + 4 h; MSI em VM + assinatura
+ASRC duas placas; VST OOP; LTC/MTC físico; Stems; 128 vozes + 4 h; MSI VM + assinatura.
 
 ## Build
 
@@ -36,4 +26,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Continuar fatias M7 sem hardware: research notes MSC; ou religar media externa; ou schema/path-traversal hardening na importação.
+Research MSC/lighting ou religar media em falta no preflight; continuar sem intervenção.
