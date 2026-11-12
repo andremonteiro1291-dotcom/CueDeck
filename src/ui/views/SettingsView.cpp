@@ -81,6 +81,18 @@ SettingsView::SettingsView()
   bufferBox.setSelectedId(256, juce::dontSendNotification);
   addAndMakeVisible(bufferBox);
 
+  stopFadeCaption.setText(cuedeck::u8s(u8"Fade do Stop All"), juce::dontSendNotification);
+  stopFadeCaption.setFont(segoe(12.0f));
+  stopFadeCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(stopFadeCaption);
+  stopFadeBox.addItem("50 ms", 50);
+  stopFadeBox.addItem("100 ms", 100);
+  stopFadeBox.addItem("250 ms", 250);
+  stopFadeBox.addItem("500 ms", 500);
+  stopFadeBox.addItem("1000 ms", 1000);
+  stopFadeBox.setSelectedId(100, juce::dontSendNotification);
+  addAndMakeVisible(stopFadeBox);
+
   clockNote.setText(cuedeck::u8s(u8"Dois relógios independentes não estão sincronizados à amostra."),
                     juce::dontSendNotification);
   clockNote.setFont(segoe(12.0f));
@@ -450,6 +462,9 @@ void SettingsView::resized()
     content.removeFromTop(10);
     bufferCaption.setBounds(content.removeFromTop(18));
     bufferBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
+    content.removeFromTop(8);
+    stopFadeCaption.setBounds(content.removeFromTop(18));
+    stopFadeBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
     content.removeFromTop(14);
     devicesCaption.setBounds(content.removeFromTop(20));
     deviceList.setBounds(content.removeFromTop(juce::jmin(100, content.getHeight() / 3)));
@@ -721,6 +736,29 @@ int SettingsView::getDraftBufferSize() const
   return bufferBox.getSelectedId();
 }
 
+double SettingsView::getDraftStopAllFadeSec() const
+{
+  return (double) stopFadeBox.getSelectedId() / 1000.0;
+}
+
+void SettingsView::setStopAllFadeSec(double sec)
+{
+  const int ms = juce::jmax(1, juce::roundToInt(sec * 1000.0));
+  int bestId = 100;
+  int bestDiff = 100000;
+  for (int i = 0; i < stopFadeBox.getNumItems(); ++i)
+  {
+    const int id = stopFadeBox.getItemId(i);
+    const int d = std::abs(id - ms);
+    if (d < bestDiff)
+    {
+      bestDiff = d;
+      bestId = id;
+    }
+  }
+  stopFadeBox.setSelectedId(bestId, juce::dontSendNotification);
+}
+
 juce::String SettingsView::getSelectedDeviceName() const
 {
   const int row = deviceList.getSelectedRow();
@@ -810,6 +848,8 @@ void SettingsView::updateSectionVisibility()
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);
   bufferBox.setVisible(audio);
+  stopFadeCaption.setVisible(audio);
+  stopFadeBox.setVisible(audio);
   devicesCaption.setVisible(audio);
   deviceList.setVisible(audio);
   clockNote.setVisible(audio);

@@ -59,6 +59,8 @@ public:
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
+  double getDraftStopAllFadeSec() const;
+  void setStopAllFadeSec(double sec);
   juce::String getSelectedDeviceName() const;
   juce::String getSelectedMidiInputId() const;
   juce::String getSelectedMidiInputName() const;
@@ -90,6 +92,8 @@ private:
   juce::ComboBox sampleRateBox;
   juce::Label bufferCaption;
   juce::ComboBox bufferBox;
+  juce::Label stopFadeCaption;
+  juce::ComboBox stopFadeBox;
   juce::Label devicesCaption;
   juce::ListBox deviceList { "Dispositivos" };
   juce::Label clockNote;

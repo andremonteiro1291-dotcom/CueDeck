@@ -75,6 +75,8 @@ struct Project
   juce::String name;
   int sampleRate = 48000;
   int bufferSize = 256;
+  /** Fade de omissão do Stop All (segundos). 0 = ~100 ms no dispatcher. */
+  double stopAllFadeSec = 0.1;
   /** Preferência de perfil: identificador JUCE da entrada MIDI. Vazio = sem preferência gravada. */
   juce::String midiInputDeviceId;
   /** Nome legível da entrada MIDI preferida (só para UI e diagnósticos). */

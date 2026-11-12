@@ -346,6 +346,8 @@ void MainComponent::wireCallbacks()
 
   settingsView.onApply = [this](int sr, int buf)
   {
+    session.store().getProjectMutable().stopAllFadeSec = settingsView.getDraftStopAllFadeSec();
+    session.store().markDirty();
     juce::String error;
     session.applyAudioSettings(sr, buf, settingsView.getSelectedDeviceName(), error);
     juce::String midiError;
@@ -699,6 +701,7 @@ void MainComponent::refreshAll()
   routingView.refresh(project.buses, project.routing);
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
+  settingsView.setStopAllFadeSec(project.stopAllFadeSec > 0.0 ? project.stopAllFadeSec : 0.1);
   {
     const auto preferredMidiId = project.midiInputDeviceId.isNotEmpty()
                                    ? project.midiInputDeviceId

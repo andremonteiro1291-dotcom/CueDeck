@@ -183,6 +183,7 @@ juce::var ProjectStore::toVar() const
   root->setProperty("name", project.name);
   root->setProperty("sampleRate", project.sampleRate);
   root->setProperty("bufferSize", project.bufferSize);
+  root->setProperty("stopAllFadeSec", project.stopAllFadeSec);
   root->setProperty("midiInputDeviceId", project.midiInputDeviceId);
   root->setProperty("midiInputDeviceName", project.midiInputDeviceName);
   root->setProperty("midiOutputDeviceId", project.midiOutputDeviceId);
@@ -295,6 +296,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.name = root["name"].toString();
   next.sampleRate = (int) root["sampleRate"];
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
+  next.stopAllFadeSec = (double) root.getProperty("stopAllFadeSec", 0.1);
   next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
   next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
   next.midiOutputDeviceId = root.getProperty("midiOutputDeviceId", {}).toString();

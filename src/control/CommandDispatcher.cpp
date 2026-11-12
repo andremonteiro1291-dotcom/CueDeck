@@ -178,9 +178,12 @@ void CommandDispatcher::dispatch(Command command)
       playlistChain.reset();
       groupSequentialChain.reset();
       engine->cancelAllWaits();
-      const int fadeMs = lastStopFadeSec > 0.0
-                           ? juce::jmax(1, (int) std::lround(lastStopFadeSec * 1000.0))
-                           : 100;
+      double fadeSec = lastStopFadeSec;
+      if (fadeSec <= 0.0 && store != nullptr)
+        fadeSec = store->getProject().stopAllFadeSec;
+      if (fadeSec <= 0.0)
+        fadeSec = 0.1;
+      const int fadeMs = juce::jmax(1, (int) std::lround(fadeSec * 1000.0));
       engine->stopAllWithFade(fadeMs);
       break;
     }
