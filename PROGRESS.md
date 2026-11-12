@@ -2,21 +2,28 @@
 
 Última actualização: 2026-11-12
 
-## Checkpoint actual
+## Checkpoint
 
-**Build Release com media real distinta, importação, gain/device apply, timeline EditDocument, TC/MIDI.**  
-**Próxima:** M2 multi-ASIO físico; editor ripple/split completo; host VST isolado.
+O repositório privado está em `d27cf6b` ou à frente, se o chat GitHub já tiver enviado mais. A sessão continua sozinha, sem perguntas ao operador.
 
-## O que deixou de ser “só um bip”
+**Feito e no código:** aplicação Release, WAV e importação, ganho ao vivo, biblioteca na vista Cues, inspector com região e waveform real, standby separada da selecção, GO na standby, início/fim/fade-in/fade-out/loop, Auto-segue no fim natural, PANIC até Rearmar, modos Preparação/Espetáculo/Ensaio, preview e click fora do PA, acentos via `cuedeck::u8s`.
 
-- 16 WAV demo distintos em `assets/demo/` (ambiente, abertura, voz, temas, pads…)
-- Cues 01–08 e pads mapeados a ficheiros diferentes
-- Botão **Importar áudio** (WAV/AIFF/FLAC/MP3/OGG → `assets/demo/imported/`)
-- GO aplica `gainDb` da cue; Settings **Aplicar** chama `applyDeviceSetup`
-- Timeline alimentada por `EditDocument` (clips não destrutivos)
-- TimecodeClock + MidiCommandRouter (Note C3=GO…)
+**Próxima tarefa exacta:** implementar os tipos de cue Wait e Marker no scheduler (sem áudio, standby avança) e mostrar esses tipos na lista. Pesquisa em `docs/research/praticas-tipos-de-cue.md`. Depois: Group paralelo, gravação dos masters (M6) e duas interfaces (M2) sem certificar hardware.
 
-## Validação
+## Chats fixos
+
+Não abrir chats novos para a mesma função.
+
+| Função | Chat |
+|---|---|
+| Pesquisador | Pesquisar práticas de cues |
+| Frontend | Frontend janela Cues |
+| Backend | Backend início e fim |
+| Tester | Tester escreve prova standby |
+| Avaliador | Avaliar projeto completo |
+| GitHub | GitHub commits explicados |
+
+## Build
 
 ```powershell
 cmake --build --preset windows-msvc-release --config Release
@@ -24,4 +31,4 @@ ctest --preset windows-msvc-release --output-on-failure
 .\build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe
 ```
 
-Usar **GO** / pads — deve ouvir-se conteúdo diferente por cue, não um sine único.
+Testes físicos ASIO, LTC de hardware e 128 vozes continuam por medir. Não afirmar compatibilidade de drivers.
