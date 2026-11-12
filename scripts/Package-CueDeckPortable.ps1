@@ -58,6 +58,7 @@ CueDeck — pacote portátil (desenvolvimento)
 - OSC e Stream Deck/Companion ainda não estão implementados.
 - Folha de cues / diagnóstico: Configurações → Geral (Documentos\CueDeck).
 - Lista de cues: Ctrl+F filtrar, Enter no Nº arma standby, Ctrl+J ir à standby.
+- Vistas: Ctrl+1…6. Folha de cues: Ctrl+E. Restaurar .bak em Configurações → Geral.
 - Este pacote não é certificação de hardware.
 "@ | Set-Content -Path $readme -Encoding UTF8
 
