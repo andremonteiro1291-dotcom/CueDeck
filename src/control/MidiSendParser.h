@@ -48,6 +48,20 @@ inline std::optional<juce::MidiMessage> parseMidiSendPath(const juce::String& pa
       return std::nullopt;
     return juce::MidiMessage::pitchWheel(channel, number);
   }
+  if (kind == "cp" || kind == "channelpressure" || kind == "aftertouch")
+  {
+    // cp/pressure/ch — pressure em `number`.
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::channelPressureChange(channel, number);
+  }
+  if (kind == "kp" || kind == "polypressure" || kind == "keypressure")
+  {
+    // kp/note/ch/pressure
+    if (number < 0 || number > 127)
+      return std::nullopt;
+    return juce::MidiMessage::aftertouchChange(channel, number, value);
+  }
   return std::nullopt;
 }
 }

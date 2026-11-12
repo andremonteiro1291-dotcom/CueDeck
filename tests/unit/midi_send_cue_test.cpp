@@ -35,6 +35,19 @@ int main()
     std::cerr << "pb MidiSend falhou\n";
     return 1;
   }
+  auto cp = cuedeck::control::parseMidiSendPath("cp/64/2");
+  if (! cp || ! cp->isChannelPressure() || cp->getChannelPressureValue() != 64)
+  {
+    std::cerr << "cp MidiSend falhou\n";
+    return 1;
+  }
+  auto kp = cuedeck::control::parseMidiSendPath("kp/60/1/40");
+  if (! kp || ! kp->isAftertouch() || kp->getNoteNumber() != 60
+      || kp->getAfterTouchValue() != 40)
+  {
+    std::cerr << "kp MidiSend falhou\n";
+    return 1;
+  }
   if (cuedeck::control::parseMidiSendPath("wav/foo"))
   {
     std::cerr << "path inválido aceite\n";
