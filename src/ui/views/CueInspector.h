@@ -28,8 +28,8 @@ public:
   /** Em Espetáculo: cabeçalho lembra edição limitada (bloqueios no AppSession). */
   void setShowLockedHint(bool locked);
 
-  /** Opções do combo de saída (ex.: PA, PALCO). Se vazio, usa predefinições. */
-  void setOutputOptions(const juce::StringArray& options);
+  void setOutputBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
+  std::function<void(const juce::String&, const std::vector<cuedeck::persistence::BusSend>&)> onSendsChanged;
 
   /**
    * Altura mínima para mostrar o inspector sem cortar controlos.
@@ -45,7 +45,6 @@ public:
   /** Notas de ensaio/show. Bloqueio Espetáculo no AppSession/UI. */
   std::function<void(const juce::String& cueId, const juce::String& notes)> onNotesChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
-  std::function<void(const juce::String& cueId, const juce::String& busId)> onOutputChanged;
   std::function<void(const juce::File& file)> onFileDropped;
 
   /** Região de reprodução. endSec 0 = até ao fim.
@@ -80,6 +79,17 @@ public:
   void setCandidateMember(const juce::String& cueId, const juce::String& label);
 
 private:
+  friend struct CueInteractionTestAccess;
+  int inspectorTab = 0;
+  bool layingOut = false;
+  juce::TextButton generalTab { "Geral" }, audioTab { juce::String::fromUTF8("Áudio") }, outputsTab { juce::String::fromUTF8("Saídas") }, notesTab { "Notas" };
+  juce::Label tabEmptyLabel;
+  void syncSends();
+  void commitSends();
+  std::vector<cuedeck::persistence::BusDefinition> outputBuses;
+  juce::OwnedArray<juce::ToggleButton> sendButtons;
+  juce::OwnedArray<juce::Slider> sendGains;
+  bool showLocked = false;
   /** Picos reais do ficheiro da cue. A leitura corre fora da thread de mensagens. */
   class WaveformPanel final : public juce::Component,
                               private juce::Thread
@@ -115,6 +125,17 @@ private:
     bool missing = false;
     bool loading = false;
     juce::String loadedPath;
+  };
+
+  class CommitEditor final : public juce::TextEditor
+  {
+  public:
+    std::function<void()> onCommit;
+    void focusLost(juce::Component::FocusChangeType cause) override
+    {
+      if (onCommit) onCommit();
+      juce::TextEditor::focusLost(cause);
+    }
   };
 
   /** Commit síncrono. O onFocusLost do TextEditor é uma mensagem e o
@@ -184,15 +205,15 @@ private:
 
   juce::Label headerLabel;
   juce::Label nameLabel;
-  juce::TextEditor numberEditor;
-  juce::TextEditor nameEditor;
+  CommitEditor numberEditor;
+  CommitEditor nameEditor;
   juce::Label colourLabel;
   ColourSwatchBar colourBar;
   juce::Label notesLabel;
-  juce::TextEditor notesEditor;
+  CommitEditor notesEditor;
   juce::Label cueMetaLabel;
   juce::Label mediaLabel;
-  juce::TextEditor mediaPathEditor;
+  CommitEditor mediaPathEditor;
   WaveformPanel waveform;
   juce::Label regionLabel;
   juce::Label startLabel;
@@ -215,7 +236,6 @@ private:
   juce::Slider gainSlider;
   juce::Label gainValueLabel;
   juce::Label outputLabel;
-  juce::ComboBox outputCombo;
   juce::Label sendsLabel;
   juce::Label groupModeLabel;
   juce::ComboBox groupModeCombo;

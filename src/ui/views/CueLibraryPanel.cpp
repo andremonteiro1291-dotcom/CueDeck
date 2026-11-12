@@ -67,6 +67,15 @@ CueLibraryPanel::CueLibraryPanel()
   assignButton.setEnabled(false);
   addAndMakeVisible(assignButton);
 
+  importButton.setButtonText(cuedeck::u8s(u8"Importar áudio..."));
+  importButton.onClick = [this] { if (onImport) onImport(); };
+  createButton.onClick = [this] { if (onCreateCue && selectedPath.isNotEmpty()) onCreateCue(selectedPath); };
+  for (auto* button : { &importButton, &createButton })
+  {
+    button->setColour(juce::TextButton::buttonColourId, surface);
+    button->setColour(juce::TextButton::textColourOffId, text);
+    addAndMakeVisible(*button);
+  }
   emptyLabel.setJustificationType(juce::Justification::centred);
   emptyLabel.setColour(juce::Label::textColourId, textSecondary);
   emptyLabel.setFont(juce::FontOptions(13.0f));
@@ -94,8 +103,12 @@ void CueLibraryPanel::resized()
   auto area = getLocalBounds().reduced(12, 10);
   titleLabel.setBounds(area.removeFromTop(24));
   area.removeFromTop(8);
+  importButton.setBounds(area.removeFromTop(32));
+  area.removeFromTop(6);
   searchBox.setBounds(area.removeFromTop(30));
   area.removeFromTop(8);
+  createButton.setBounds(area.removeFromBottom(34));
+  area.removeFromBottom(6);
   assignButton.setBounds(area.removeFromBottom(34));
   area.removeFromBottom(8);
   list.setBounds(area);
@@ -272,6 +285,8 @@ void CueLibraryPanel::updateEmptyState()
 void CueLibraryPanel::setShowLockedHint(bool locked)
 {
   showLocked = locked;
+  importButton.setEnabled(! locked);
+  createButton.setEnabled(! locked && selectedPath.isNotEmpty());
   titleLabel.setText(locked
                        ? cuedeck::u8s(u8"Biblioteca (Espetáculo — só leitura)")
                        : "Biblioteca",
@@ -284,6 +299,7 @@ void CueLibraryPanel::setShowLockedHint(bool locked)
 
 void CueLibraryPanel::updateAssignEnabled()
 {
+  createButton.setEnabled(! showLocked && selectedPath.isNotEmpty());
   assignButton.setEnabled(! showLocked && selectedPath.isNotEmpty());
 }
 
@@ -305,4 +321,14 @@ juce::String CueLibraryPanel::formatDuration(double sec)
   const int tenths = totalTenths % 10;
   return juce::String::formatted("%02d:%02d.%d", mins, secs, tenths);
 }
+bool CueLibraryPanel::isInterestedInFileDrag(const juce::StringArray& files)
+{
+  return ! showLocked && ! files.isEmpty();
+}
+
+void CueLibraryPanel::filesDropped(const juce::StringArray& files, int, int)
+{
+  if (! showLocked && onImportFiles) onImportFiles(files);
+}
+
 }

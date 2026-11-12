@@ -24,8 +24,21 @@ public:
                const std::vector<cuedeck::persistence::RoutingEntry>& routing);
   /** Em Espetáculo: routing só de leitura (alterações em Configurações bloqueadas). */
   void setShowLockedHint(bool locked);
+  void setDevices(const juce::StringArray& devices);
+  std::function<void(const juce::String&, const juce::String&, const juce::String&,
+                     const juce::String&, int, int)> onApplyOutput;
 
 private:
+  void loadSelectedOutput();
+  juce::ComboBox busBox, endpointBox, deviceBox;
+  juce::TextEditor nameEditor;
+  juce::Slider leftChannel, rightChannel;
+  juce::TextButton applyButton { "Aplicar saída" };
+  std::vector<cuedeck::persistence::BusDefinition> outputBuses;
+  std::vector<cuedeck::persistence::RoutingEntry> outputRoutes;
+  juce::String outputSignature;
+  juce::StringArray deviceNames;
+  bool showLocked = false;
   struct Row
   {
     juce::String busId;
