@@ -5,6 +5,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_events/juce_events.h>
 
+#include "audio/AsrcOccupancyController.h"
 #include "audio/MasterRecorder.h"
 #include "persistence/ProjectStore.h"
 
@@ -122,6 +123,16 @@ public:
   void closeSecondaryOutput();
   juce::String secondaryStatus() const;
   bool hasSecondaryOpen() const noexcept { return secondaryOpen.load(); }
+  /** Frames descartados no push PA→FIFO (overflow). Sem ASRC adaptativo ainda. */
+  std::uint64_t secondaryOverflowFrames() const noexcept
+  {
+    return secondaryOverflowFramesCount.load(std::memory_order_relaxed);
+  }
+  /** Blocos do dispositivo secundário sem amostras suficientes (underflow). */
+  std::uint64_t secondaryUnderflowBlocks() const noexcept
+  {
+    return secondaryUnderflowBlocksCount.load(std::memory_order_relaxed);
+  }
 
   bool startMasterRecording(const juce::File& directory,
                             const juce::StringArray& busIds,
@@ -240,9 +251,12 @@ private:
   std::vector<float> secondaryFifoData;
   std::vector<float> clickToSecondary;
   std::vector<float> masterToRecord;
+  AsrcOccupancyController secondaryAsrc;
   MasterRecorder masterRecorder;
   std::atomic<bool> secondaryOpen { false };
   std::atomic<bool> secondaryFeed { false };
+  std::atomic<std::uint64_t> secondaryOverflowFramesCount { 0 };
+  std::atomic<std::uint64_t> secondaryUnderflowBlocksCount { 0 };
   mutable juce::CriticalSection secondaryStatusLock;
   juce::String secondaryStatusText;
 

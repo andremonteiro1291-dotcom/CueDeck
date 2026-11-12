@@ -616,7 +616,17 @@ void MainComponent::refreshAll()
                                      preferredMidiId);
   }
   settingsView.setSyncLocked(session.timecode().isLocked());
-  settingsView.setSecondaryDeviceStatus(session.engine().secondaryStatus());
+  {
+    auto secondary = session.engine().secondaryStatus();
+    if (session.engine().hasSecondaryOpen())
+    {
+      secondary += cuedeck::u8s(u8" | overflow=")
+                   + juce::String((juce::int64) session.engine().secondaryOverflowFrames())
+                   + cuedeck::u8s(u8" underflowblocos=")
+                   + juce::String((juce::int64) session.engine().secondaryUnderflowBlocks());
+    }
+    settingsView.setSecondaryDeviceStatus(secondary);
+  }
   settingsView.setMidiInputStatus(session.midiInputStatus());
   if (session.currentView() == cuedeck::app::AppView::Settings)
   {

@@ -56,5 +56,9 @@ secrets/
 cache/
 *.cuedeck-cache/
 
+# Pacote portátil e relatórios de carga gerados localmente
+dist/
+docs/reports/
+
 # FetchContent downloads (prefer pinned in build/)
 third_party/downloaded/

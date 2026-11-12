@@ -15,6 +15,8 @@ AudioEngine::AudioEngine()
   secondaryFifoData.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
   clickToSecondary.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
   masterToRecord.assign((size_t) kSecondaryFifoFrames * 2, 0.0f);
+  // Correcção bruta por ocupação (máx. 2 frames/bloco). Não é interpolador de qualidade.
+  secondaryAsrc.configure(kSecondaryFifoFrames, 2);
   secondaryStatusText = cuedeck::u8s(u8"Saída secundária fechada.");
   for (auto& m : meterPeakL) m.store(0.0f);
   for (auto& m : meterPeakR) m.store(0.0f);
@@ -419,6 +421,9 @@ void AudioEngine::closeSecondaryOutput()
     secondaryFifo.reset();
   }
   secondaryDeviceManager.closeAudioDevice();
+  secondaryOverflowFramesCount.store(0, std::memory_order_relaxed);
+  secondaryUnderflowBlocksCount.store(0, std::memory_order_relaxed);
+  secondaryAsrc.resetCounters();
   setSecondaryStatus(cuedeck::u8s(u8"Saída secundária fechada."));
 }
 
@@ -474,13 +479,23 @@ bool AudioEngine::openSecondaryOutput(const juce::String& deviceName,
     const juce::ScopedLock sl(lock);
     secondaryFifo.reset();
   }
+  secondaryOverflowFramesCount.store(0, std::memory_order_relaxed);
+  secondaryUnderflowBlocksCount.store(0, std::memory_order_relaxed);
+  secondaryAsrc.resetCounters();
+  secondaryAsrc.configure(kSecondaryFifoFrames, 2);
   secondaryDeviceManager.addAudioCallback(&secondaryCallback);
   secondaryOpen.store(true, std::memory_order_release);
   secondaryFeed.store(true, std::memory_order_release);
 
   const int openedRate = (int) device->getCurrentSampleRate();
-  setSecondaryStatus(device->getName() + " @ " + juce::String(openedRate)
-                     + cuedeck::u8s(u8" Hz. Sem sincronismo de amostra com o PA."));
+  juce::String note = device->getName() + " @ " + juce::String(openedRate)
+                      + cuedeck::u8s(u8" Hz. ASRC mínimo por ocupação (salto/repetição ≤2 frames/bloco); sem sincronismo de amostra com o PA.");
+  if (openedRate != sampleRate)
+  {
+    note += cuedeck::u8s(u8" Taxa pedida ") + juce::String(sampleRate)
+            + cuedeck::u8s(u8" Hz ≠ taxa aberta ") + juce::String(openedRate) + " Hz.";
+  }
+  setSecondaryStatus(note);
   return true;
 }
 
@@ -518,6 +533,12 @@ void AudioEngine::pushSecondaryFrames(const float* interleaved, int numFrames) n
                   sizeof(float) * (size_t) scope.blockSize2 * 2);
     written += chunk;
   }
+
+  if (written < numFrames)
+  {
+    secondaryOverflowFramesCount.fetch_add((std::uint64_t) (numFrames - written),
+                                           std::memory_order_relaxed);
+  }
 }
 
 void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
@@ -531,15 +552,31 @@ void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
   if (! secondaryFeed.load(std::memory_order_acquire) || numSamples <= 0 || numOutputChannels <= 0)
     return;
 
-  if (secondaryFifo.getNumReady() < numSamples)
+  const int ready = secondaryFifo.getNumReady();
+  const int correction = secondaryAsrc.recommendCorrection(ready, numSamples);
+
+  // Correcção negativa: descartar frames a mais do FIFO antes de ler o bloco.
+  if (correction < 0)
   {
+    const int skip = -correction;
+    if (skip > 0 && secondaryFifo.getNumReady() >= skip)
+      secondaryFifo.read(skip);
+  }
+
+  // Correcção positiva: consumir menos do FIFO e repetir o último frame no fim.
+  const int padFrames = correction > 0 ? juce::jmin(correction, juce::jmax(0, numSamples - 1)) : 0;
+  const int framesToRead = numSamples - padFrames;
+
+  if (secondaryFifo.getNumReady() < framesToRead)
+  {
+    secondaryUnderflowBlocksCount.fetch_add(1, std::memory_order_relaxed);
     const int stale = secondaryFifo.getNumReady();
     if (stale > 0)
       secondaryFifo.read(stale);
     return;
   }
 
-  const auto scope = secondaryFifo.read(numSamples);
+  const auto scope = secondaryFifo.read(framesToRead);
   auto writeRange = [&](int frameIndex, int frameCount, int destFrame)
   {
     if (frameCount <= 0)
@@ -558,6 +595,19 @@ void AudioEngine::renderSecondaryOutput(float* const* outputChannelData,
   };
   writeRange(scope.startIndex1, scope.blockSize1, 0);
   writeRange(scope.startIndex2, scope.blockSize2, scope.blockSize1);
+
+  if (padFrames > 0 && framesToRead > 0)
+  {
+    const int srcIndex = framesToRead - 1;
+    for (int i = 0; i < padFrames; ++i)
+    {
+      const int dst = framesToRead + i;
+      if (outputChannelData[0] != nullptr)
+        outputChannelData[0][dst] = outputChannelData[0][srcIndex];
+      if (numOutputChannels > 1 && outputChannelData[1] != nullptr)
+        outputChannelData[1][dst] = outputChannelData[1][srcIndex];
+    }
+  }
 }
 
 void AudioEngine::SecondaryOutputCallback::audioDeviceIOCallbackWithContext(const float* const*,

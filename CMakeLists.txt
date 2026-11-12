@@ -82,6 +82,8 @@ target_sources(CueDeck PRIVATE
   src/persistence/ProjectStore.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
+  src/audio/AsrcOccupancyController.cpp
+  src/audio/AsrcOccupancyController.h
   src/audio/MasterRecorder.cpp
   src/audio/MasterRecorder.h
   src/audio/OfflineRenderer.cpp
@@ -314,6 +316,16 @@ if(CUEDECK_BUILD_TESTS)
 
   add_executable(cuedeck_fade_test tests/unit/fade_stop_test.cpp)
   add_test(NAME fade_stop_math COMMAND cuedeck_fade_test)
+
+  add_executable(cuedeck_voice_pool_test tests/unit/voice_pool_limit_test.cpp)
+  add_test(NAME voice_pool_limit COMMAND cuedeck_voice_pool_test)
+
+  add_executable(cuedeck_asrc_occupancy_test
+    tests/unit/asrc_occupancy_test.cpp
+    src/audio/AsrcOccupancyController.cpp
+  )
+  target_include_directories(cuedeck_asrc_occupancy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME asrc_occupancy COMMAND cuedeck_asrc_occupancy_test)
 
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE

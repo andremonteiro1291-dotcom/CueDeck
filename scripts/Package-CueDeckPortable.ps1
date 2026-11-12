@@ -1,0 +1,48 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Empacota o CueDeck Release num folder portátil (sem instalador de drivers).
+
+.DESCRIPTION
+  Copia o executável Release, o runtime MSVC detectável junto do exe (se
+  existir) e os assets de demonstração. Não instala ASIO, não altera o sample
+  rate do sistema e não regista VST3.
+#>
+param(
+  [string]$BuildDir = "$PSScriptRoot\..\build\windows-msvc-release\CueDeck_artefacts\Release",
+  [string]$OutDir = "$PSScriptRoot\..\dist\CueDeck-portable"
+)
+
+$ErrorActionPreference = "Stop"
+$exe = Join-Path $BuildDir "CueDeck.exe"
+if (-not (Test-Path $exe)) {
+  throw "CueDeck.exe não encontrado em $BuildDir. Compile Release primeiro."
+}
+
+if (Test-Path $OutDir) {
+  Remove-Item -Recurse -Force $OutDir
+}
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $OutDir "assets\demo") | Out-Null
+
+Copy-Item $exe (Join-Path $OutDir "CueDeck.exe")
+Get-ChildItem $BuildDir -Filter "*.dll" -ErrorAction SilentlyContinue |
+  ForEach-Object { Copy-Item $_.FullName $OutDir }
+
+$demoSrc = Join-Path $PSScriptRoot "..\assets\demo"
+Get-ChildItem $demoSrc -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -notlike "imported*" } |
+  ForEach-Object { Copy-Item $_.FullName (Join-Path $OutDir "assets\demo\$($_.Name)") }
+
+$readme = Join-Path $OutDir "LEIA-ME.txt"
+@"
+CueDeck — pacote portátil (desenvolvimento)
+
+- Não instala drivers de áudio.
+- Não escolhe um dispositivo por omissão em silêncio.
+- Corra CueDeck.exe e use Configurações + Preflight antes do ensaio.
+- ASIO só existe se o driver da placa já estiver instalado no Windows.
+- Este pacote não é certificação de hardware.
+"@ | Set-Content -Path $readme -Encoding UTF8
+
+Write-Host "Pacote portátil em: $OutDir"
