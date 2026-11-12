@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `a48b314` — MTC Full Frame SysEx + picker MIDI OUT.
+**HEAD:** `ca7949d` — AGPL no pacote portátil.
 
 Build Release + **21/21** CTest OK. Sem certificação de hardware.
 

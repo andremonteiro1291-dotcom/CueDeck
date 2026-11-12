@@ -173,6 +173,17 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"A saída secundária está aberta e o click não pede um dispositivo diferente do PA."));
   }
 
+  if (secondaryOpen
+      && (engine.secondaryOverflowFrames() > 0 || engine.secondaryUnderflowBlocks() > 0))
+  {
+    addItem(items, PreflightSeverity::Warn, "secondary.asrc-xrun",
+            cuedeck::u8s(u8"A ponte PA→secundária já contou overflow=")
+              + juce::String((juce::int64) engine.secondaryOverflowFrames())
+              + cuedeck::u8s(u8" e underflowblocos=")
+              + juce::String((juce::int64) engine.secondaryUnderflowBlocks())
+              + cuedeck::u8s(u8". Relógios independentes; ASRC linear ainda limitado."));
+  }
+
   const auto recordings = recordingsDirectory();
   if (! directoryAcceptsWrite(recordings))
   {
