@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** a actualizar (manual + Clock Continue FB).
+**HEAD:** `1ac36c3` — Clock OUT Continue + manual operador.
 
 Build Release + **22/22** CTest OK. Sem certificação de hardware.
 
@@ -47,4 +47,4 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Próxima tarefa exacta
 
-Preencher um perfil de carga real no PC de referência; ou MSI/WiX a partir do folder portátil.
+Escrever o `.wxs` real quando o WiX estiver no PATH; ou perfil de carga medido no PC de referência.
