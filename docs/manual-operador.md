@@ -30,6 +30,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
 - O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
+- **Wait activa**: a barra de transporte mostra o countdown (amostras do motor → UI). O AutoFollow continua a ser o motor, não o timer da interface.
 - **Vistas**: Ctrl+1 Cues · Ctrl+2 Pads · Ctrl+3 Timeline · Ctrl+4 Mixer · Ctrl+5 Routing · Ctrl+6 Configurações.
 - A lista de cues faz scroll automático para a standby quando esta muda (GO / autofollow / MSC), respeitando o filtro.
 - **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto. Enter com número exacto (ex. `01`) selecciona e arma a standby.

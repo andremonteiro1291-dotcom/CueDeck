@@ -37,6 +37,13 @@ struct VoiceSnapshot
   bool playing = false;
 };
 
+/** Wait activa no motor (amostras → segundos na message thread). */
+struct WaitSnapshot
+{
+  juce::String cueId;
+  double remainingSec = 0.0;
+};
+
 struct BusMeter
 {
   juce::String busId;
@@ -165,6 +172,8 @@ public:
   int bufferSize() const noexcept { return currentBlockSize; }
 
   std::vector<VoiceSnapshot> getVoiceSnapshots() const;
+  /** Contagens decrescentes das Wait activas (não dispara AutoFollow). */
+  std::vector<WaitSnapshot> getActiveWaits() const;
   std::vector<BusMeter> getBusMeters() const;
   juce::StringArray getAvailableDeviceNames();
 

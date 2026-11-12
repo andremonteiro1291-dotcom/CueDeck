@@ -1243,6 +1243,29 @@ void MainComponent::refreshAll()
     transportBar.setRemainingText({});
   }
 
+  // Countdown de Wait activa (amostras no motor → UI). Tem prioridade sobre «Restante» da standby.
+  {
+    const auto waits = session.engine().getActiveWaits();
+    if (! waits.empty())
+    {
+      const auto& w = waits.front();
+      juce::String waitLabel = "Wait";
+      for (const auto& cue : project.cues)
+      {
+        if (cue.id != w.cueId)
+          continue;
+        waitLabel = cue.number + cuedeck::u8s(u8" · Wait — ") + cue.name;
+        break;
+      }
+      const int totalTenths = (int) std::llround(w.remainingSec * 10.0);
+      const int mins = totalTenths / 600;
+      const int secs = (totalTenths / 10) % 60;
+      const int tenths = totalTenths % 10;
+      transportBar.setRemainingText(waitLabel + cuedeck::u8s(u8" · resta ")
+                                    + juce::String::formatted("%02d:%02d.%d", mins, secs, tenths));
+    }
+  }
+
   cuesView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   cuesView.refresh(project.cues, session.cues().selectedIndex(), voices);
   cuesView.setStandbyIndex(session.cues().standbyIndex());

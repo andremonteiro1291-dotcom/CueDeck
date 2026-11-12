@@ -838,6 +838,21 @@ std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
   return out;
 }
 
+std::vector<WaitSnapshot> AudioEngine::getActiveWaits() const
+{
+  const juce::ScopedLock sl(lock);
+  std::vector<WaitSnapshot> out;
+  const double sr = currentSampleRate > 0 ? (double) currentSampleRate : 48000.0;
+  for (const auto& arm : activeWaits)
+  {
+    WaitSnapshot s;
+    s.cueId = arm.cueId;
+    s.remainingSec = juce::jmax(0.0, (double) arm.samplesRemaining / sr);
+    out.push_back(s);
+  }
+  return out;
+}
+
 std::vector<BusMeter> AudioEngine::getBusMeters() const
 {
   std::vector<BusMeter> out;
