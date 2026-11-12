@@ -4,19 +4,25 @@
 
 ## Checkpoint
 
-**HEAD:** (ver `git log -1`) — Ctrl+N/D/W · Ensaio · Snapshot/Fade/MSC/LTC OUT fixture · Espetáculo.
-
-Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal).
+**HEAD:** ver `git log -1` (main privado). Build Release + **31/31** CTest OK. Pacote portátil regenerado. Sem certificação de hardware. Coordenador a solo (agente principal Composer).
 
 ### Entregue nesta continuação overnight
 
-- Snapshot recall + captura (gains) · MSC GO + Q_number · Fade ramp
-- Bloqueios Espetáculo · Ensaio arma standby · Ctrl+D/N/W
-- LTC OUT fixture · demo 09–12 · preflight snapshot · labels UI
+| Fatia | Notas |
+| --- | --- |
+| Snapshot recall/captura | Só gains de bus; Definições → Capturar |
+| MSC Sound + Q_number | Arma `cue.number` exacto |
+| Fade de bus | `fadeBusGainDb` rampa linear |
+| LTC OUT fixture | `renderLtcAudioFrame` (sem bus TC no motor) |
+| Espetáculo | Bloqueia delete/rename/grupos/região/duração/saída/timeline/snapshots/dispositivos |
+| Ensaio | Selecção arma standby |
+| Atalhos lista | Delete, Ctrl+D/N/W/M, Alt+↑/↓ |
+| Demo | Cues 09–12 Snapshot/Fade/MidiSend/Timecode |
+| Preflight | `snapshot.missing` |
 
 ### Ainda por fazer (hardware / fase maior)
 
-ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX não está no PATH) · MSC Q_list · OSC real · plugins em snapshot
+ASRC duas placas · VST OOP · LTC/MTC físico + bus TC · Stems cursor · 128 vozes + 4 h · MSI (WiX ausente no PATH) · MSC Q_list · OSC real · plugins em snapshot
 
 ## Build
 
