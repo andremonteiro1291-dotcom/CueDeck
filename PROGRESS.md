@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (push) — MMC STOP/PLAY/PAUSE; limitacoes.md; Snapshot/Fade shortcuts; cue Nº.
+**HEAD:** `2ba4b64` — MMC STOP/PLAY/PAUSE; limitacoes.md; Snapshot/Fade shortcuts; cue Nº.
 
 Build Release + **32** CTest (incl. mmc_decoder). Pacote portátil regenerado periodicamente. Sem certificação de hardware. Coordenador a solo (agente principal).
 
