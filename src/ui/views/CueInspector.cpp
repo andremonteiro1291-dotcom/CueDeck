@@ -755,6 +755,8 @@ CueInspector::CueInspector()
   mediaPathEditor.setColour(juce::TextEditor::textColourId, text);
   mediaPathEditor.setColour(juce::TextEditor::outlineColourId, border);
   mediaPathEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
+  mediaPathEditor.setTooltip(cuedeck::u8s(
+      u8"Caminho relativo (PathSafety rejeita .. / absolutos) — MidiSend/Timecode/Snapshot usam este campo como parâmetro"));
   mediaPathEditor.onReturnKey = [this] { commitMediaPath(); };
   mediaPathEditor.onFocusLost = [this] { commitMediaPath(); };
   addChildComponent(mediaPathEditor);
