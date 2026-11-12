@@ -755,6 +755,16 @@ void MainComponent::wireCallbacks()
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onExportCueSheet = [this]
+  {
+    juce::File out;
+    juce::String error;
+    if (! session.exportCueSheet(out, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    else
+      statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onOpenRecentProject = [this](const juce::File& file)
   {
     juce::String error;

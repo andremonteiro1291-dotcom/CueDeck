@@ -100,6 +100,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Guardar como…**: escolhe um `.json` novo; passa a ser o projecto actual (bloqueado em Espetáculo).
 - **Reabrir**: escolhe um `.json` existente (Ctrl+O; bloqueado em Espetáculo). Recentes em Configurações.
 - **Carregar demo** / **Projecto vazio**: Configurações → Geral (sem autoplay; use Guardar como…). Vazio = só buses/routing.
+- **Exportar folha de cues**: Configurações → Geral — TSV em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
 
 ## Limitações
 

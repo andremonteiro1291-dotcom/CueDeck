@@ -31,6 +31,7 @@ public:
   std::function<void()> onMidiClockOutStop;
   std::function<void(const juce::String& policyId)> onPrimaryClockLossPolicyChanged;
   std::function<void()> onExportDiagnostic;
+  std::function<void()> onExportCueSheet;
   std::function<void()> onRelinkMedia;
   std::function<void()> onCaptureSnapshot;
   std::function<void()> onRemoveLastSnapshot;
@@ -97,6 +98,7 @@ private:
   juce::ComboBox recentBox;
   juce::TextButton openRecentButton { cuedeck::u8s(u8"Abrir recente") };
   juce::TextButton exportDiagButton { cuedeck::u8s(u8"Exportar diagnóstico") };
+  juce::TextButton exportCueSheetButton { cuedeck::u8s(u8"Exportar folha de cues") };
   juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media") };
   juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
   juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };

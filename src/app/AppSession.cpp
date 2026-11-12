@@ -1178,6 +1178,50 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
   return true;
 }
 
+bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
+{
+  const auto& project = projectStore.getProject();
+  juce::String text;
+  text << cuedeck::u8s(u8"# Folha de cues — ") << project.name << "\n";
+  text << cuedeck::u8s(u8"# Gerado pelo CueDeck (TSV). Não é o projecto .json.\n");
+  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tTransição\tDuração_s\tMedia\n");
+  for (const auto& cue : project.cues)
+  {
+    auto cell = [](juce::String s)
+    {
+      return s.replaceCharacter('\t', ' ').replaceCharacter('\n', ' ').replaceCharacter('\r', ' ');
+    };
+    text << cell(cue.number) << "\t"
+         << cell(cue.type) << "\t"
+         << cell(cue.name) << "\t"
+         << cell(cue.transition.isNotEmpty() ? cue.transition : "Manual") << "\t"
+         << juce::String(cue.durationSec, 3) << "\t"
+         << cell(cue.mediaPath) << "\n";
+  }
+
+  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                     .getChildFile("CueDeck");
+  if (! dir.createDirectory() && ! dir.isDirectory())
+  {
+    error = cuedeck::u8s(u8"Não foi possível criar Documentos/CueDeck.");
+    statusMessage = error;
+    return false;
+  }
+  outFile = dir.getChildFile("folha-cues-"
+                             + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
+                             + ".tsv");
+  if (! outFile.replaceWithText(text))
+  {
+    error = cuedeck::u8s(u8"Falha ao escrever a folha de cues.");
+    statusMessage = error;
+    return false;
+  }
+  juce::SystemClipboard::copyTextToClipboard(text);
+  statusMessage = cuedeck::u8s(u8"Folha de cues em ") + outFile.getFullPathName()
+                  + cuedeck::u8s(u8" (também na área de transferência).");
+  return true;
+}
+
 void AppSession::applyLoadedProjectState()
 {
   audioEngine.stopAllImmediate();

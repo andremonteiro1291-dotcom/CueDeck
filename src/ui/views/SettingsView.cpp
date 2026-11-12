@@ -92,6 +92,14 @@ SettingsView::SettingsView()
       onExportDiagnostic();
   };
   addAndMakeVisible(exportDiagButton);
+  exportCueSheetButton.setColour(juce::TextButton::buttonColourId, surface);
+  exportCueSheetButton.setColour(juce::TextButton::textColourOffId, text);
+  exportCueSheetButton.onClick = [this]
+  {
+    if (onExportCueSheet)
+      onExportCueSheet();
+  };
+  addAndMakeVisible(exportCueSheetButton);
   relinkMediaButton.setColour(juce::TextButton::buttonColourId, surface);
   relinkMediaButton.setColour(juce::TextButton::textColourOffId, text);
   relinkMediaButton.onClick = [this]
@@ -542,6 +550,8 @@ void SettingsView::resized()
     content.removeFromTop(8);
     auto rowDiag = content.removeFromTop(28);
     exportDiagButton.setBounds(rowDiag.removeFromLeft(160));
+    rowDiag.removeFromLeft(8);
+    exportCueSheetButton.setBounds(rowDiag.removeFromLeft(180));
     content.removeFromTop(8);
     auto row2 = content.removeFromTop(28);
     relinkMediaButton.setBounds(row2.removeFromLeft(140));
@@ -970,6 +980,7 @@ void SettingsView::updateSectionVisibility()
   resetDemoButton.setVisible(geral);
   resetBlankButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
+  exportCueSheetButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
   captureSnapshotButton.setVisible(geral);
   removeLastSnapshotButton.setVisible(geral);
