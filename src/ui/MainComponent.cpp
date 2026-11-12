@@ -199,9 +199,11 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onGroupModeChanged = [this](const juce::String& cueId, const juce::String& mode)
   {
-    const auto stored = mode.equalsIgnoreCase("Sequential") || mode.equalsIgnoreCase("Sequencial")
-                          ? juce::String("Sequential")
-                          : juce::String("Parallel");
+    juce::String stored("Parallel");
+    if (mode.equalsIgnoreCase("Sequential") || mode.equalsIgnoreCase("Sequencial"))
+      stored = "Sequential";
+    else if (mode.equalsIgnoreCase("Stems"))
+      stored = "Stems";
     for (auto& cue : session.store().getProjectMutable().cues)
     {
       if (cue.id != cueId)

@@ -30,6 +30,7 @@ constexpr int kReadoutW = 72;
 constexpr int kLoopH = 26;
 constexpr int kComboH = 28;
 constexpr int kHintH = 14;
+constexpr int kStemsWarnH = 16;
 constexpr int kSendsH = 20;
 constexpr int kMemberRowH = 24;
 constexpr int kAddMemberH = 32;
@@ -44,6 +45,24 @@ int sliderBlock()
 int editorBlock()
 {
   return kLabelH + kEditorH + kGapM;
+}
+
+int groupModeItemId(const juce::String& stored)
+{
+  if (stored.equalsIgnoreCase("Sequential") || stored.equalsIgnoreCase("Sequencial"))
+    return 2;
+  if (stored.equalsIgnoreCase("Stems"))
+    return 3;
+  return 1;
+}
+
+juce::String groupModeFromItem(int itemId)
+{
+  if (itemId == 2)
+    return "Sequential";
+  if (itemId == 3)
+    return "Stems";
+  return "Parallel";
 }
 
 int comboBlock()
@@ -801,6 +820,7 @@ CueInspector::CueInspector()
 
   groupModeCombo.addItem(cuedeck::u8s(u8"Paralelo"), 1);
   groupModeCombo.addItem(cuedeck::u8s(u8"Sequencial"), 2);
+  groupModeCombo.addItem(cuedeck::u8s(u8"Stems"), 3);
   groupModeCombo.setSelectedId(1, juce::dontSendNotification);
   groupModeCombo.setColour(juce::ComboBox::backgroundColourId, surface);
   groupModeCombo.setColour(juce::ComboBox::textColourId, text);
@@ -810,13 +830,21 @@ CueInspector::CueInspector()
   {
     if (suppressNotify || ! current.has_value() || ! onGroupModeChanged)
       return;
-    const auto mode = groupModeCombo.getSelectedId() == 2 ? juce::String("Sequential")
-                                                          : juce::String("Parallel");
+    const auto mode = groupModeFromItem(groupModeCombo.getSelectedId());
     if (current->groupMode.equalsIgnoreCase(mode))
       return;
     onGroupModeChanged(current->id, mode);
   };
   addChildComponent(groupModeCombo);
+
+  groupModeWarnLabel.setText(
+      cuedeck::u8s(u8"Stems: um cursor — ainda não ligado ao motor."),
+      juce::dontSendNotification);
+  groupModeWarnLabel.setFont(juce::FontOptions(11.0f));
+  groupModeWarnLabel.setColour(juce::Label::textColourId, tokens::warning);
+  groupModeWarnLabel.setJustificationType(juce::Justification::centredLeft);
+  groupModeWarnLabel.setMinimumHorizontalScale(0.7f);
+  addChildComponent(groupModeWarnLabel);
 
   membersLabel.setText(cuedeck::u8s(u8"Membros"), juce::dontSendNotification);
   membersLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
@@ -972,8 +1000,10 @@ void CueInspector::resized()
 
   sendsLabel.setBounds(area.removeFromTop(kSendsH));
 
+  const bool showStemsWarn = showGroupMode && groupModeCombo.getSelectedId() == 3;
   groupModeLabel.setVisible(showGroupMode);
   groupModeCombo.setVisible(showGroupMode);
+  groupModeWarnLabel.setVisible(showStemsWarn);
   membersLabel.setVisible(showGroup);
   emptyMembersLabel.setVisible(showGroup && memberRows.isEmpty());
   candidateLabel.setVisible(showGroup);
@@ -989,6 +1019,11 @@ void CueInspector::resized()
   {
     groupModeLabel.setBounds(area.removeFromTop(kLabelH));
     groupModeCombo.setBounds(area.removeFromTop(kComboH));
+    if (showStemsWarn)
+    {
+      area.removeFromTop(4);
+      groupModeWarnLabel.setBounds(area.removeFromTop(kStemsWarnH));
+    }
     area.removeFromTop(kGapM);
   }
   membersLabel.setBounds(area.removeFromTop(kLabelH));
@@ -1144,7 +1179,11 @@ int CueInspector::groupBlockHeight() const
 
   int height = kGapM + kLabelH + 4;
   if (showGroupMode)
+  {
     height += kLabelH + kComboH + kGapM;
+    if (groupModeCombo.getSelectedId() == 3)
+      height += 4 + kStemsWarnH;
+  }
   if (memberRows.isEmpty())
     height += kLabelH + 4;
   else
@@ -1176,10 +1215,8 @@ void CueInspector::rebuildGroupMembers()
 
   if (showGroupMode)
   {
-    const auto stored = current->groupMode.trim();
-    const int modeId = stored.equalsIgnoreCase("Sequential") || stored.equalsIgnoreCase("Sequencial")
-                         ? 2 : 1;
-    groupModeCombo.setSelectedId(modeId, juce::dontSendNotification);
+    groupModeCombo.setSelectedId(groupModeItemId(current->groupMode),
+                                 juce::dontSendNotification);
   }
 
   const bool playlist = current->type.trim().equalsIgnoreCase("Playlist");
