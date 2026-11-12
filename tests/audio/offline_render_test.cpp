@@ -4,7 +4,8 @@
 
 int main()
 {
-  const auto outFile = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo/sine_440.wav");
+  const juce::TemporaryFile fixture(".wav");
+  const auto outFile = fixture.getFile();
   juce::String error;
   if (! cuedeck::audio::renderSineWav(outFile, 440.0, 1.0, 48000, error))
   {

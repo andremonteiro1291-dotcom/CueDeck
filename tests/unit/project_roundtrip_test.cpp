@@ -5,6 +5,30 @@
 
 int main()
 {
+  {
+    auto project = cuedeck::persistence::ProjectStore::makeDemoProject();
+    auto& cue = project.cues.front();
+    const auto id = cue.id;
+    cue.gainDb = -6.0;
+    cue.busSends = { { "bus.pa", -6.0 }, { "bus.palco", -12.0 } };
+    project.buses.front().name = "Sala principal";
+    project.routing.front() = { "bus.pa", "dev.primary", "Interface de teste", { 2, 3 } };
+    cuedeck::persistence::ProjectStore source, copy;
+    source.setProject(project);
+    source.updateSelectedCueGainFade(id, -3.0, 0.5);
+    juce::String reason;
+    if (! copy.fromVar(source.toVar(), reason)) return 1;
+    const auto& restored = copy.getProject();
+    const auto& sends = restored.cues.front().busSends;
+    if (sends.size() != 2 || sends[0].gainDb != -3.0 || sends[1].gainDb != -9.0
+        || restored.buses.front().name != "Sala principal"
+        || restored.routing.front().deviceEndpointId != "dev.primary"
+        || restored.routing.front().channels != std::vector<int>({ 2, 3 }))
+    {
+      std::cerr << "Output configuration or independent send levels lost\n";
+      return 1;
+    }
+  }
   cuedeck::persistence::ProjectStore store;
   store.setProject(cuedeck::persistence::ProjectStore::makeDemoProject());
   store.getProjectMutable().editor.setEditMode("ripple");
