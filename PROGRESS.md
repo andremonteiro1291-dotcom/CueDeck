@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `505e98a` — Espetáculo hints em todas as vistas · atalhos · .bak · filtro · MMC/MSC · preflight · diagnóstico.
+**HEAD:** `6309bb5` — cor na lista · título sujo · Ctrl+P preflight · mapa MIDI · confirmar saída · Timeline Espetáculo.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware.
+Build Release + **32/32** CTest. Pacote portátil regenerável. MSI exit 2 sem WiX. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro · restaurar .bak · MMC/MSC recusas · preflight · avisos Espetáculo (Cues/Pads/Mixer/Routing/Inspector/Settings/Timeline) · bloquear Aplicar · gitignore · diagnóstico · Check-WindowsToolchain
+Timeline Espetáculo · Inspector cor RRGGBB · título janela * /Espetáculo · preflight nomes vazios · Ctrl+P Preflight · folha TSV com Cor · confirmar saída suja · export mapa MIDI · avisos Espetáculo · atalhos · .bak · MMC/MSC · diagnóstico
 
 ### Ainda por fazer (hardware / fase maior)
 
