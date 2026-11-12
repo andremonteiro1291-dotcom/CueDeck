@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** `148a2a9` — TimecodeClock CTest · **35/35** · keep-shipping software.
+**HEAD:** (actualizar após commit) — manual Configurações · Clique pad · TimecodeClock · **35/35** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 

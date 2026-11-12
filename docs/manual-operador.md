@@ -1,4 +1,4 @@
-﻿# Manual do operador — CueDeck (rascunho overnight)
+﻿# Manual do operador — CueDeck
 
 Versão alinhada ao build overnight. Este texto não certifica hardware.
 
@@ -28,7 +28,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 - **GO** dispara a cue em standby.
 - **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
-- O fade do **Stop All** configura-se em Definições → Áudio (`stopAllFadeSec`, omissão 100 ms).
+- O fade do **Stop All** configura-se em Configurações → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; Ctrl+. = Stop; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
 - **Wait activa**: a barra de transporte mostra o countdown (amostras do motor → UI). O AutoFollow continua a ser o motor, não o timer da interface.
 - **Vistas**: Ctrl+1 Cues · Ctrl+2 Pads · Ctrl+3 Timeline · Ctrl+4 Mixer · Ctrl+5 Routing · Ctrl+6 Configurações.
@@ -37,11 +37,11 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Filtrar lista**: Ctrl+F na vista de cues; Esc limpa o filtro. A standby e o GO continuam a usar o índice real do projecto. Enter com número exacto (ex. `01`) selecciona e arma a standby.
 - **Ir à standby**: Ctrl+J (ou Ctrl+Home) na lista; se o filtro a esconder, limpa o filtro.
 - **Entrar em Espetáculo**: corre preflight e mostra o resumo na barra de estado (bloqueios/avisos). Autosave desligado. Avisos visuais no Mixer (faders ao vivo), Routing (bloqueado), Inspector/Pads/Configurações (edição limitada / Aplicar bloqueado).
-- **OSC** ainda **não** está implementado (aviso nas Definições).
+- **OSC** ainda **não** está implementado (aviso nas Configurações).
 
 ## MIDI
 
-- Escolha a **entrada** e a **saída** nas Definições. A porta pedida não é trocada por outra em silêncio.
+- Escolha a **entrada** e a **saída** nas Configurações. A porta pedida não é trocada por outra em silêncio.
 - **MIDI Learn**: escolha GO/Stop/Panic/Pause/Armar standby e prima uma nota (ou CC, excepto Armar standby). A pressão que ensina não dispara o comando. As ligações ficam em `midiBindings` no JSON.
 - **Clock IN** mostra BPM estimado; **não comanda o áudio**.
 - **Clock OUT** está desligado por omissão. Start → FA + F8; Continue → FB (sem zerar ticks); Stop → FC. Continua a **não sincronizar o PA**.
@@ -49,7 +49,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **MSC Sound** (SysEx `F0 7F … 02 10`): GO / STOP / RESUME sintético; GO com `Q_number` ASCII arma a cue cujo número coincide e dispara. Lighting / All-types / `Q_path` / listas ≠ `1` são reconhecidos e recusados. Sem certificação de hardware.
 - Cue **Timecode**: tipo `Timecode` com `mediaPath` `HH:MM:SS:FF` posiciona o TC interno (sem lock de hardware). A barra mostra «TC interno · sem lock HW» até `setFromLtcFrame` (fixture); tick interno **não** inventa LOCK.
 - Cue **Snapshot/Recall**: `mediaPath` = id ou nome do snapshot; aplica **só gains de bus** (sem plugins nesta fase).
-- **Capturar snapshot**: Definições → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
+- **Capturar snapshot**: Configurações → Geral → «Capturar snapshot (gains)» grava os gains actuais dos buses (bloqueado em Espetáculo).
 - Em **Espetáculo**: Delete/renomear/cor/grupos/região/duração/saída/timeline/snapshots/dispositivos/media bloqueados. Faders/mute/solo ao vivo e transporte continuam **sem** marcar o projecto sujo. Autosave em background **não corre**. Ao sair de Espetáculo, gains/mute/solo vivos dos buses são gravados no projecto.
 - O título da janela mostra o nome do projecto, `*` se houver alterações por guardar, e «Espetáculo» no modo ao vivo.
 - Em **Ensaio**: clicar numa cue da lista arma a standby nessa linha (salto de secção sem gravar o projecto).

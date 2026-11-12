@@ -39,7 +39,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + `packaging/CueDeck.wxs` | `Build-CueDeckMsi.ps1` (exit 2 sem WiX) | parcial (`.wxs` escrito; MSI só com WiX; assinatura pendente) |
-| Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (rascunho overnight) |
+| Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (overnight; sem certificação HW) |
 | Lista honesta de limitações | `docs/limitacoes.md` | pacote portátil (LEIA-ME) | feito |
 | Ensaio de carga 4 h / 128 vozes | script de relatório | `Run-VoiceLoadProfile.ps1 -RunPoolTest` | pendente (modelo + pool test; sem medição 4 h) |
 | Guardar atómico + backups | `ProjectStore::saveToFile` / `restoreFromLatestBackup` | `project_roundtrip` | feito |

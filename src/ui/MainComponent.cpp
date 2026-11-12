@@ -1760,7 +1760,8 @@ void MainComponent::onImportCueMedia()
   {
     if (lastHighlightedPad < 1)
     {
-      statusBar.setText("Clica num pad e depois em Ficheiro da cue.", juce::dontSendNotification);
+      statusBar.setText(cuedeck::u8s(u8"Clique num pad e depois em Ficheiro da cue."),
+                        juce::dontSendNotification);
       return;
     }
     ok = session.importAudioForPad(lastHighlightedPad, error);
