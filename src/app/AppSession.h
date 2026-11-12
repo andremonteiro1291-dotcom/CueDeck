@@ -98,6 +98,8 @@ public:
   bool exportDiagnostic(juce::File& outFile, juce::String& error);
   /** Religar cues Audio em falta pelo nome do ficheiro sob assets/demo. Sem autoplay. */
   bool relinkMissingMedia(juce::String& error);
+  /** Captura gains actuais dos buses para um snapshot novo (só gains; sem plugins). */
+  juce::String captureBusGainsSnapshot(const juce::String& name);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

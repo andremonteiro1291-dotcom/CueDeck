@@ -3,7 +3,28 @@
 
 namespace cuedeck::control
 {
-std::optional<MscCommand> MscCommandDecoder::handleMessage(const juce::MidiMessage& message) const noexcept
+namespace
+{
+juce::String parseQNumber(const juce::uint8* data, int n, int start) noexcept
+{
+  if (data == nullptr || start >= n)
+    return {};
+  juce::String out;
+  for (int i = start; i < n; ++i)
+  {
+    const auto b = (uint8_t) data[i];
+    if (b == 0x00)
+      break; // separador Q_list / fim do Q_number
+    // Q_number MSC: ASCII imprimível (dígitos, '.', etc.). Ignorar bytes altos.
+    if (b < 0x20 || b > 0x7E)
+      break;
+    out += (juce::juce_wchar) b;
+  }
+  return out.trim();
+}
+}
+
+std::optional<MscDecoded> MscCommandDecoder::handleMessage(const juce::MidiMessage& message) const noexcept
 {
   if (! message.isSysEx())
     return std::nullopt;
@@ -22,17 +43,25 @@ std::optional<MscCommand> MscCommandDecoder::handleMessage(const juce::MidiMessa
     return std::nullopt;
 
   const auto cmd = (uint8_t) data[4];
+  MscDecoded decoded;
+  decoded.cueNumber = parseQNumber(data, n, 5);
+
   switch (cmd)
   {
     case 0x01:
-      lastStatus = cuedeck::u8s(u8"MSC Sound GO recebido (sintético).");
-      return MscCommand::Go;
+      decoded.command = MscCommand::Go;
+      lastStatus = decoded.cueNumber.isNotEmpty()
+                     ? (cuedeck::u8s(u8"MSC Sound GO Q_number=") + decoded.cueNumber)
+                     : cuedeck::u8s(u8"MSC Sound GO recebido (sintético).");
+      return decoded;
     case 0x02:
+      decoded.command = MscCommand::Stop;
       lastStatus = cuedeck::u8s(u8"MSC Sound STOP recebido (sintético).");
-      return MscCommand::Stop;
+      return decoded;
     case 0x03:
+      decoded.command = MscCommand::Resume;
       lastStatus = cuedeck::u8s(u8"MSC Sound RESUME recebido (sintético).");
-      return MscCommand::Resume;
+      return decoded;
     default:
       lastStatus = cuedeck::u8s(u8"MSC Sound: comando não mapeado 0x")
                    + juce::String::toHexString((int) cmd);

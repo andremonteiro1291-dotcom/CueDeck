@@ -545,6 +545,27 @@ bool AppSession::restoreProjectFromBackup(juce::String& error)
   return true;
 }
 
+juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    statusMessage = cuedeck::u8s(u8"Em Espetáculo não se capturam snapshots.");
+    return {};
+  }
+  // Sincroniza gains do motor (faders vivos) para o documento antes de capturar.
+  for (auto& bus : projectStore.getProjectMutable().buses)
+    bus.gainDb = audioEngine.getBusGainDb(bus.id);
+  const auto id = projectStore.captureBusGainsSnapshot({}, name);
+  if (id.isEmpty())
+  {
+    statusMessage = cuedeck::u8s(u8"Captura de snapshot falhou (nome vazio).");
+    return {};
+  }
+  statusMessage = cuedeck::u8s(u8"Snapshot capturado (só gains de bus): ") + name
+                  + " [" + id + "]";
+  return id;
+}
+
 bool AppSession::relinkMissingMedia(juce::String& error)
 {
   if (sessionMode == SessionMode::Espetaculo)
@@ -959,9 +980,31 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
 
   if (auto msc = mscDecoder.handleMessage(message))
   {
-    switch (*msc)
+    switch (msc->command)
     {
       case cuedeck::control::MscCommand::Go:
+        if (msc->cueNumber.isNotEmpty())
+        {
+          const int previous = scheduler.standbyIndex();
+          bool armed = false;
+          for (int i = 0; i < scheduler.cueCount(); ++i)
+          {
+            scheduler.armStandby(i);
+            const auto* cue = scheduler.standbyCue();
+            if (cue != nullptr && cue->number == msc->cueNumber)
+            {
+              armed = true;
+              break;
+            }
+          }
+          if (! armed)
+          {
+            scheduler.armStandby(previous);
+            statusMessage = cuedeck::u8s(u8"MSC GO: cue «") + msc->cueNumber
+                            + cuedeck::u8s(u8"» não encontrada.");
+            return;
+          }
+        }
         commands.dispatch(cuedeck::control::Command::Go);
         break;
       case cuedeck::control::MscCommand::Stop:

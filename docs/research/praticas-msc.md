@@ -1,39 +1,40 @@
 # Práticas MIDI Show Control (MSC) — CueDeck
 
-Data: 2026-11-12
+Data: 2026-11-12 (actualizado overnight)
 
-Consulta para comando MSC Sound mínimo (GO/STOP/RESUME). Base: MMA RP-002 (MSC 1.0, espelho público em richmondsounddesign.com) e [midi.org/midi-show-control](https://midi.org/midi-show-control). A versão corrente é 1.1 (obter na MMA); este texto não substitui a especificação.
+Consulta para comando MSC Sound (GO/STOP/RESUME + Q_number). Base: MMA RP-002 (MSC 1.0) e [midi.org/midi-show-control](https://midi.org/midi-show-control). Este texto não substitui a especificação.
 
 ## Estrutura
 
 SysEx Universal Real-Time:
 
-`F0 7F <device_ID> 02 <command_format> <command> [data…] F7`
+`F0 7F <device_ID> 02 <command_format> <command> [Q_number…] [00 Q_list…] F7`
 
 - Sub-ID `02` = MSC.
 - `device_ID` `7F` = all-call.
 - `command_format` Sound general = `10` hex.
-- Comandos básicos (todos os formatos): `01` GO, `02` STOP, `03` RESUME.
-- Sound acrescenta comandos `10`–`1E` (relógio/listas); **não** confundir `command` `10` (GO/JAM_CLOCK) com o `command_format` `10`.
+- Comandos básicos: `01` GO, `02` STOP, `03` RESUME.
+- `Q_number` = ASCII até `00`; CueDeck arma a standby cujo `number` coincide exactamente.
 
 ## Decisões
 
 ### Adoptar
 
-- CueDeck reconhece só Sound (`format=10`) + GO/STOP/RESUME sem Q_number (cue seguinte / tudo).
+- CueDeck reconhece Sound (`format=10`) + GO/STOP/RESUME.
+- GO sem Q_number = standby actual; com Q_number = arma cue pelo campo `number` e dispara.
 - Fixture sintético em testes; sem afirmar hardware MSC no ensaio.
 
 ### Adaptar
 
 - RESUME → `AudioEngine::resumeAll` (não é PauseAll).
 - Device ID qualquer (incl. broadcast).
+- Q_list / Q_path ainda ignorados após o primeiro `00`.
 
 ### Rejeitar
 
 - Lighting (`01`) e All-types (`7F`) neste marco.
-- Cues numeradas / cue lists / GO/JAM_CLOCK até haver mapa de Q_number no projecto.
 - Inventar respostas closed-loop (MSC 1.0 é open-loop).
 
 ## Encaminhamento
 
-Backend: `MscCommandDecoder` + despacho em `AppSession`. Tester: `msc_decoder`. Evaluator: não afirmar suporte MSC completo.
+Backend: `MscCommandDecoder` → `MscDecoded` + despacho em `AppSession`. Tester: `msc_decoder`. Evaluator: não afirmar suporte MSC completo.

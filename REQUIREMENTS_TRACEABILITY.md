@@ -18,7 +18,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Gravação de masters | `MasterRecorder` | UI Definições; não inclui preview/click | feito |
 | MIDI Note On → GO/Stop/Panic/Pause | `MidiCommandRouter`, `AppSession` | `midi_router` | feito |
 | Escolha de porta MIDI sem fallback | `AppSession`, `ProjectStore.midiInput*` | `project_roundtrip` (persistência); preflight | feito |
-| MIDI Learn / feedback / Clock / MSC | Learn + Clock IN/OUT + feedback GO + MSC Sound | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder` | parcial (MSC GO/STOP/RESUME; sem cues numeradas) |
+| MIDI Learn / feedback / Clock / MSC | Learn + Clock IN/OUT + feedback GO + MSC Sound | `midi_router`, `midi_clock`, `midi_clock_out`, `midi_loop_guard`, `msc_decoder` | parcial (MSC GO/STOP/RESUME + Q_number por `cue.number`; sem Q_list) |
 | Impedir suspensão em espetáculo | `WindowsSleepGuard` | modo Espetáculo | feito (Windows; no-op noutros) |
 | Projectos recentes | `RecentProjectsStore` | `recent_projects` | feito (preferências da máquina) |
 | Export diagnóstico local | `DiagnosticExport` | `diagnostic_export` | feito (sem telemetria) |
@@ -48,11 +48,11 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
 | Timecode cue | `CommandDispatcher` + `TimecodeClock` | `timecode_cue` | feito (posiciona TC interno; sem LTC OUT) |
 | Recall de snapshots | `ProjectStore.snapshots` + `onSnapshotRecall` | `project_roundtrip`, `snapshot_recall` | parcial (só gains de bus; sem plugins) |
+| Captura de snapshot | `ProjectStore::captureBusGainsSnapshot` + Definições | `snapshot_recall` | parcial (só gains; bloqueado em Espetáculo) |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 
 ## Próxima fatia exacta
 
-1. Captura de snapshot a partir dos buses actuais (CaptureSnapshot).
-2. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
-3. Isolamento VST fora de processo quando o host OOP existir de verdade.
-4. MSC com Q_number / cue lists; LTC/MTC físico; Stems cursor.
+1. Perfil medido no PC de referência antes de subir `CUEDECK_MAX_VOICES`.
+2. Isolamento VST fora de processo quando o host OOP existir de verdade.
+3. MSC Q_list; LTC/MTC físico; Stems cursor.

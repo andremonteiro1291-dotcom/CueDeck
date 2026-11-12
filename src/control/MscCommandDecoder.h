@@ -14,15 +14,23 @@ enum class MscCommand
   Resume
 };
 
+/** Resultado MSC: comando + Q_number opcional (ASCII até 0x00). */
+struct MscDecoded
+{
+  MscCommand command = MscCommand::Go;
+  /** Vazio = usar a standby actual. Ex.: "01", "1.5". Sem cue list nesta fase. */
+  juce::String cueNumber;
+};
+
 /**
  * Decodifica MIDI Show Control mínimo (SysEx Universal Real-Time).
- * Formato: F0 7F <device> 02 10 <cmd> … F7
+ * Formato: F0 7F <device> 02 10 <cmd> [Q_number…] [00 Q_list…] F7
  * Device 0x7F = broadcast. Não inventa hardware; fixture sintético.
  */
 class MscCommandDecoder
 {
 public:
-  std::optional<MscCommand> handleMessage(const juce::MidiMessage& message) const noexcept;
+  std::optional<MscDecoded> handleMessage(const juce::MidiMessage& message) const noexcept;
   juce::String statusText() const;
 
 private:

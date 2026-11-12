@@ -160,6 +160,31 @@ bool ProjectStore::updateCueDuration(const juce::String& cueId, double durationS
   return false;
 }
 
+juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const juce::String& name)
+{
+  if (name.isEmpty())
+    return {};
+
+  SnapshotDefinition snap;
+  snap.id = id.isNotEmpty() ? id : newId();
+  snap.name = name;
+  for (const auto& bus : project.buses)
+    snap.busGains.push_back({ bus.id, bus.gainDb });
+
+  for (auto& existing : project.snapshots)
+  {
+    if (existing.id == snap.id)
+    {
+      existing = snap;
+      dirty = true;
+      return snap.id;
+    }
+  }
+  project.snapshots.push_back(std::move(snap));
+  dirty = true;
+  return project.snapshots.back().id;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

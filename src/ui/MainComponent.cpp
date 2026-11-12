@@ -449,6 +449,15 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onCaptureSnapshot = [this]
+  {
+    const auto stamp = juce::Time::getCurrentTime().formatted("%Y-%m-%d %H:%M");
+    const auto id = session.captureBusGainsSnapshot(cuedeck::u8s(u8"Captura ") + stamp);
+    statusBar.setText(id.isNotEmpty() ? session.lastStatus()
+                                      : cuedeck::u8s(u8"Captura de snapshot falhou."),
+                      juce::dontSendNotification);
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)

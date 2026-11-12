@@ -1,5 +1,6 @@
 #include "persistence/ProjectStore.h"
 
+#include <cmath>
 #include <iostream>
 
 #include <juce_core/juce_core.h>
@@ -49,6 +50,29 @@ int main()
   if (! hasSnapshotCue)
   {
     std::cerr << "cue Snapshot de demo em falta\n";
+    return 1;
+  }
+
+  cuedeck::persistence::ProjectStore store;
+  store.setProject(std::move(project));
+  store.getProjectMutable().buses[0].gainDb = -9.5;
+  const auto capturedId = store.captureBusGainsSnapshot({}, "Capturado");
+  if (capturedId.isEmpty())
+  {
+    std::cerr << "captureBusGainsSnapshot falhou\n";
+    return 1;
+  }
+  const auto* captured = findSnapshot(store.getProject(), capturedId);
+  if (captured == nullptr || captured->busGains.empty()
+      || std::abs(captured->busGains[0].gainDb - (-9.5)) > 1.0e-9)
+  {
+    std::cerr << "capture não reflectiu gain do bus\n";
+    return 1;
+  }
+  const auto again = store.captureBusGainsSnapshot(capturedId, "Capturado 2");
+  if (again != capturedId || store.getProject().snapshots.size() < 2)
+  {
+    std::cerr << "actualização de snapshot por id falhou\n";
     return 1;
   }
 

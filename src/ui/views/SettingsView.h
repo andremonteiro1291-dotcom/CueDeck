@@ -32,6 +32,7 @@ public:
   std::function<void(const juce::String& policyId)> onPrimaryClockLossPolicyChanged;
   std::function<void()> onExportDiagnostic;
   std::function<void()> onRelinkMedia;
+  std::function<void()> onCaptureSnapshot;
   std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
@@ -86,6 +87,7 @@ private:
   juce::TextButton openRecentButton { cuedeck::u8s(u8"Abrir recente") };
   juce::TextButton exportDiagButton { cuedeck::u8s(u8"Exportar diagnóstico") };
   juce::TextButton relinkMediaButton { cuedeck::u8s(u8"Religar media") };
+  juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
   juce::StringArray recentPaths;
 
   juce::Label sampleRateCaption;

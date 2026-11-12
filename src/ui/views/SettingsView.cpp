@@ -54,6 +54,14 @@ SettingsView::SettingsView()
       onRelinkMedia();
   };
   addAndMakeVisible(relinkMediaButton);
+  captureSnapshotButton.setColour(juce::TextButton::buttonColourId, surface);
+  captureSnapshotButton.setColour(juce::TextButton::textColourOffId, text);
+  captureSnapshotButton.onClick = [this]
+  {
+    if (onCaptureSnapshot)
+      onCaptureSnapshot();
+  };
+  addAndMakeVisible(captureSnapshotButton);
   geralButton.onClick = [this] { selectSection(Section::Geral); };
   audioButton.onClick = [this] { selectSection(Section::Audio); };
 
@@ -460,6 +468,8 @@ void SettingsView::resized()
     content.removeFromTop(8);
     auto row2 = content.removeFromTop(28);
     relinkMediaButton.setBounds(row2.removeFromLeft(140));
+    row2.removeFromLeft(8);
+    captureSnapshotButton.setBounds(row2.removeFromLeft(220));
   }
 
   auto content = contentBounds.reduced(14);
@@ -854,6 +864,7 @@ void SettingsView::updateSectionVisibility()
   openRecentButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
+  captureSnapshotButton.setVisible(geral);
   sampleRateCaption.setVisible(audio);
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);
