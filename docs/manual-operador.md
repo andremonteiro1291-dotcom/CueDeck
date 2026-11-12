@@ -27,7 +27,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## Transporte
 
 - **GO** dispara a cue em standby.
-- **Stop / Pause / Panic** seguem a barra de transporte. Depois de Panic é preciso **Rearmar**.
+- **Stop** pára vozes/Wait (não é PANIC). **Pause** pausa as vozes activas sem avançar a standby. **Panic** exige **Rearmar** (R) antes do GO.
 - O fade do **Stop All** configura-se em Configurações → Áudio (`stopAllFadeSec`, omissão 100 ms).
 - Teclado: Space = GO (sem modificadores; uma descida); Escape = Panic; Ctrl+Space = Pause; Ctrl+. = Stop; com PANIC activo, R = Rearmar (nunca é GO). MIDI Note On 36=GO (mapa de fábrica).
 - **Wait activa**: a barra de transporte mostra o countdown (amostras do motor → UI). O AutoFollow continua a ser o motor, não o timer da interface.
