@@ -33,6 +33,32 @@ int main()
     return EXIT_FAILURE;
   }
 
+  // CC: mesma lógica de eco; SysEx/outros tipos não entram no anel.
+  const auto cc = juce::MidiMessage::controllerEvent(1, 7, 64);
+  if (guard.isLikelyEcho(cc, 2.0))
+  {
+    std::cerr << "CC sem outbound não é eco\n";
+    return EXIT_FAILURE;
+  }
+  guard.rememberOutbound(cc, 2.0);
+  if (! guard.isLikelyEcho(cc, 2.01))
+  {
+    std::cerr << "Eco CC imediato não detectado\n";
+    return EXIT_FAILURE;
+  }
+  if (guard.isLikelyEcho(juce::MidiMessage::controllerEvent(1, 8, 64), 2.01))
+  {
+    std::cerr << "CC diferente não é eco\n";
+    return EXIT_FAILURE;
+  }
+  const auto prog = juce::MidiMessage::programChange(1, 10);
+  guard.rememberOutbound(prog, 3.0);
+  if (guard.isLikelyEcho(prog, 3.01))
+  {
+    std::cerr << "ProgramChange não deve ser tratado como eco\n";
+    return EXIT_FAILURE;
+  }
+
   std::cout << "midi_loop_guard_ok\n";
   return EXIT_SUCCESS;
 }
