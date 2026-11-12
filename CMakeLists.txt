@@ -1,0 +1,190 @@
+cmake_minimum_required(VERSION 3.28)
+
+project(CueDeck VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(CUEDECK_BUILD_TESTS "Build CueDeck unit/integration tests" ON)
+option(CUEDECK_FETCH_JUCE "Fetch JUCE via FetchContent" ON)
+option(CUEDECK_WITH_VST3 "Enable VST3 host (requires Steinberg SDK)" OFF)
+
+set(CUEDECK_JUCE_GIT_TAG "9.0.5" CACHE STRING "Pinned JUCE git tag")
+set(CUEDECK_JUCE_GIT_COMMIT "d60b7a78030661574a615b586d9325ba7a7fa7dd" CACHE STRING "Pinned JUCE commit")
+
+include(FetchContent)
+
+if(CUEDECK_FETCH_JUCE)
+  FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG ${CUEDECK_JUCE_GIT_TAG}
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(JUCE)
+endif()
+
+juce_add_gui_app(CueDeck
+  PRODUCT_NAME "CueDeck"
+  COMPANY_NAME "CueDeck"
+  BUNDLE_ID com.cuedeck.app
+  NEEDS_WEB_BROWSER FALSE
+  NEEDS_CURL FALSE
+)
+
+juce_generate_juce_header(CueDeck)
+
+# Evitar backslashes no macro C++ (escape sequences no MSVC).
+string(REPLACE "\\" "/" CUEDECK_SOURCE_DIR_POSIX "${CMAKE_SOURCE_DIR}")
+
+target_sources(CueDeck PRIVATE
+  src/app/Main.cpp
+  src/ui/MainComponent.cpp
+  src/ui/MainComponent.h
+  src/ui/LookAndFeelTokens.h
+  src/persistence/ProjectStore.cpp
+  src/persistence/ProjectStore.h
+  src/audio/AudioEngine.cpp
+  src/audio/AudioEngine.h
+  src/audio/OfflineRenderer.cpp
+  src/audio/OfflineRenderer.h
+  src/devices/DeviceEndpointRegistry.cpp
+  src/devices/DeviceEndpointRegistry.h
+  src/cues/CueScheduler.cpp
+  src/cues/CueScheduler.h
+  src/control/CommandDispatcher.cpp
+  src/control/CommandDispatcher.h
+  src/sync/LtcRoundTrip.cpp
+  src/sync/LtcRoundTrip.h
+  src/plugins/PluginHostProbe.cpp
+  src/plugins/PluginHostProbe.h
+)
+
+target_include_directories(CueDeck PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_definitions(CueDeck PRIVATE
+  JUCE_WEB_BROWSER=0
+  JUCE_USE_CURL=0
+  JUCE_ASIO=0
+  JUCE_WASAPI=1
+  JUCE_DIRECTSOUND=1
+  JUCE_USE_FLAC=1
+  JUCE_USE_OGGVORBIS=1
+  JUCE_USE_MP3AUDIOFORMAT=1
+  JUCE_PLUGINHOST_VST3=0
+  JUCE_DISPLAY_SPLASH_SCREEN=0
+  JUCE_REPORT_APP_USAGE=0
+  JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_PRODUCT_NAME>"
+  JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}"
+  CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
+  CUEDECK_WITH_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
+)
+
+target_link_libraries(CueDeck PRIVATE
+  juce::juce_gui_extra
+  juce::juce_audio_utils
+  juce::juce_audio_formats
+  juce::juce_audio_devices
+  juce::juce_audio_basics
+  juce::juce_core
+  juce::juce_data_structures
+  juce::juce_events
+  juce::juce_graphics
+  juce::juce_gui_basics
+)
+
+if(MSVC)
+  target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
+endif()
+
+enable_testing()
+
+if(CUEDECK_BUILD_TESTS)
+  add_executable(cuedeck_smoke_test tests/unit/smoke_main.cpp)
+  add_test(NAME smoke_exit_code COMMAND cuedeck_smoke_test)
+
+  add_executable(cuedeck_ltc_test
+    tests/unit/ltc_roundtrip_test.cpp
+    src/sync/LtcRoundTrip.cpp
+  )
+  target_include_directories(cuedeck_ltc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME ltc_roundtrip COMMAND cuedeck_ltc_test)
+
+  juce_add_console_app(cuedeck_scheduler_test PRODUCT_NAME "cuedeck_scheduler_test")
+  target_sources(cuedeck_scheduler_test PRIVATE
+    tests/unit/scheduler_test.cpp
+    src/cues/CueScheduler.cpp
+    src/persistence/ProjectStore.cpp
+  )
+  target_include_directories(cuedeck_scheduler_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_scheduler_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_scheduler_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME scheduler_go COMMAND cuedeck_scheduler_test)
+
+  add_executable(cuedeck_devices_test
+    tests/unit/devices_test.cpp
+    src/devices/DeviceEndpointRegistry.cpp
+  )
+  target_include_directories(cuedeck_devices_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME devices_no_silent_fallback COMMAND cuedeck_devices_test)
+
+  add_executable(cuedeck_vst_probe_test
+    tests/unit/vst_probe_test.cpp
+    src/plugins/PluginHostProbe.cpp
+  )
+  target_include_directories(cuedeck_vst_probe_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_vst_probe_test PRIVATE CUEDECK_WITH_VST3=0)
+  add_test(NAME vst3_probe_honest COMMAND cuedeck_vst_probe_test)
+
+  juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
+  target_sources(cuedeck_project_test PRIVATE
+    tests/unit/project_roundtrip_test.cpp
+    src/persistence/ProjectStore.cpp
+  )
+  target_include_directories(cuedeck_project_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_project_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_project_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME project_roundtrip COMMAND cuedeck_project_test)
+
+  juce_add_console_app(cuedeck_audio_offline_test PRODUCT_NAME "cuedeck_audio_offline_test")
+  target_sources(cuedeck_audio_offline_test PRIVATE
+    tests/audio/offline_render_test.cpp
+    src/audio/OfflineRenderer.cpp
+  )
+  target_include_directories(cuedeck_audio_offline_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_audio_offline_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
+  )
+  target_link_libraries(cuedeck_audio_offline_test PRIVATE
+    juce::juce_audio_basics
+    juce::juce_audio_formats
+    juce::juce_core
+    juce::juce_events
+    juce::juce_data_structures
+  )
+  add_test(NAME offline_render COMMAND cuedeck_audio_offline_test)
+
+  add_test(NAME app_smoke COMMAND $<TARGET_FILE:CueDeck> --smoke)
+  set_tests_properties(app_smoke PROPERTIES TIMEOUT 180)
+
+  # scheduler_test links JUCE String via ProjectStore — use console app instead if link fails
+endif()

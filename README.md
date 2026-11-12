@@ -20,11 +20,12 @@ Num *Developer PowerShell* ou após carregar o ambiente MSVC:
 
 ```powershell
 cmake --preset windows-msvc-release
-cmake --build --preset windows-msvc-release
-ctest --preset windows-msvc-release
+cmake --build --preset windows-msvc-release --config Release
+ctest --preset windows-msvc-release --output-on-failure
 ```
 
-O executável fica em `build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe` (caminho exacto documentado em `PROGRESS.md` após o primeiro build).
+Executável: `build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe`  
+Smoke sem UI: `CueDeck.exe --smoke`
 
 ## Licença
 

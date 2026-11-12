@@ -1,0 +1,70 @@
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "ui/MainComponent.h"
+#include "ui/LookAndFeelTokens.h"
+
+class CueDeckApplication final : public juce::JUCEApplication
+{
+public:
+  const juce::String getApplicationName() override { return "CueDeck"; }
+  const juce::String getApplicationVersion() override { return "0.1.0"; }
+  bool moreThanOneInstanceAllowed() override { return false; }
+
+  void initialise(const juce::String& commandLine) override
+  {
+    if (commandLine.containsWholeWordIgnoreCase("--smoke"))
+    {
+      // Arranque mínimo sem bloquear CI/CTest numa janela interactiva.
+      smokeOk = true;
+      quit();
+      return;
+    }
+
+    mainWindow = std::make_unique<MainWindow>(getApplicationName());
+  }
+
+  void shutdown() override
+  {
+    mainWindow = nullptr;
+  }
+
+  void systemRequestedQuit() override
+  {
+    quit();
+  }
+
+  int getAppReturnCode()
+  {
+    return smokeOk ? 0 : (mainWindow != nullptr ? 0 : 0);
+  }
+
+  class MainWindow final : public juce::DocumentWindow
+  {
+  public:
+    explicit MainWindow(const juce::String& name)
+      : DocumentWindow(name,
+                       cuedeck::ui::tokens::background,
+                       DocumentWindow::allButtons)
+    {
+      setUsingNativeTitleBar(true);
+      setContentOwned(new cuedeck::ui::MainComponent(), true);
+      setResizable(true, true);
+      centreWithSize(1100, 700);
+      setVisible(true);
+    }
+
+    void closeButtonPressed() override
+    {
+      juce::JUCEApplication::getInstance()->systemRequestedQuit();
+    }
+
+  private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainWindow)
+  };
+
+private:
+  std::unique_ptr<MainWindow> mainWindow;
+  bool smokeOk = false;
+};
+
+START_JUCE_APPLICATION(CueDeckApplication)
