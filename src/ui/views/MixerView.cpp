@@ -37,6 +37,8 @@ MixerView::MixerView()
 
   liveShowNote.setText(cuedeck::u8s(u8"Espetáculo: faders/mute/solo ao vivo; sync ao sair do modo."),
                        juce::dontSendNotification);
+  liveShowNote.setTooltip(cuedeck::u8s(
+      u8"Em Espetáculo o motor muda ao vivo; o JSON só sincroniza ao sair do modo."));
   liveShowNote.setFont(segoe(11.0f));
   liveShowNote.setColour(juce::Label::textColourId, accent);
   liveShowNote.setJustificationType(juce::Justification::centredLeft);
