@@ -195,7 +195,10 @@ void CuesView::rebuildVisibleRows()
 
   if (q.isEmpty())
   {
-    titleLabel.setText(cuedeck::u8s(u8"Cues — Operação de espetáculo"), juce::dontSendNotification);
+    titleLabel.setText(liveShowHint
+                         ? cuedeck::u8s(u8"Cues — Espetáculo (edição limitada)")
+                         : cuedeck::u8s(u8"Cues — Operação de espetáculo"),
+                       juce::dontSendNotification);
   }
   else
   {
@@ -204,6 +207,14 @@ void CuesView::rebuildVisibleRows()
                          + juce::String((int) cues.size()),
                        juce::dontSendNotification);
   }
+}
+
+void CuesView::setShowLiveHint(bool liveShow)
+{
+  if (liveShowHint == liveShow)
+    return;
+  liveShowHint = liveShow;
+  rebuildVisibleRows();
 }
 
 int CuesView::cueIndexForRow(int visibleRow) const

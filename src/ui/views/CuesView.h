@@ -33,6 +33,8 @@ public:
 
   /** Linha em standby, distinta da selecção do inspector. -1 se não houver. */
   void setStandbyIndex(int index);
+  /** Em Espetáculo: título lembra operação de show (edição limitada). */
+  void setShowLiveHint(bool liveShow);
 
   std::function<void(int)> onCueSelected;
   /** Clique na célula Nº. Não selecciona a linha. */
@@ -141,6 +143,7 @@ private:
   int selectedIndex = -1;
   int standbyIndex = -1;
   bool suppressCallback = false;
+  bool liveShowHint = false;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CuesView)
 };

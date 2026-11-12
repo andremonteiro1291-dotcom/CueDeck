@@ -1132,6 +1132,7 @@ void MainComponent::refreshAll()
     transportBar.setRemainingText({});
   }
 
+  cuesView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   cuesView.refresh(project.cues, session.cues().selectedIndex(), voices);
   cuesView.setStandbyIndex(session.cues().standbyIndex());
   cueLibrary.setEntries(session.library().getEntries());
