@@ -38,6 +38,14 @@ SettingsView::SettingsView()
       onOpenRecentProject(juce::File(recentPaths[id - 1]));
   };
   addAndMakeVisible(openRecentButton);
+  clearRecentButton.setColour(juce::TextButton::buttonColourId, surface);
+  clearRecentButton.setColour(juce::TextButton::textColourOffId, text);
+  clearRecentButton.onClick = [this]
+  {
+    if (onClearRecentProjects)
+      onClearRecentProjects();
+  };
+  addAndMakeVisible(clearRecentButton);
   exportDiagButton.setColour(juce::TextButton::buttonColourId, accent);
   exportDiagButton.setColour(juce::TextButton::textColourOffId, background);
   exportDiagButton.onClick = [this]
@@ -478,9 +486,11 @@ void SettingsView::resized()
     recentBox.setBounds(content.removeFromTop(28));
     content.removeFromTop(8);
     auto row = content.removeFromTop(28);
-    openRecentButton.setBounds(row.removeFromLeft(140));
+    openRecentButton.setBounds(row.removeFromLeft(120));
     row.removeFromLeft(8);
-    exportDiagButton.setBounds(row.removeFromLeft(180));
+    clearRecentButton.setBounds(row.removeFromLeft(120));
+    row.removeFromLeft(8);
+    exportDiagButton.setBounds(row.removeFromLeft(160));
     content.removeFromTop(8);
     auto row2 = content.removeFromTop(28);
     relinkMediaButton.setBounds(row2.removeFromLeft(140));
@@ -883,6 +893,7 @@ void SettingsView::updateSectionVisibility()
   recentCaption.setVisible(geral);
   recentBox.setVisible(geral);
   openRecentButton.setVisible(geral);
+  clearRecentButton.setVisible(geral);
   exportDiagButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
   captureSnapshotButton.setVisible(geral);

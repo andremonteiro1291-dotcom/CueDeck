@@ -10,6 +10,12 @@ namespace cuedeck::app
 AppSession::AppSession() = default;
 AppSession::~AppSession() { shutdown(); }
 
+void AppSession::clearRecentProjects()
+{
+  recentStore.clear();
+  statusMessage = cuedeck::u8s(u8"Lista de recentes limpa.");
+}
+
 void AppSession::initialise()
 {
   sessionLock = std::make_unique<SessionLock>();

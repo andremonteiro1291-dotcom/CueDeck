@@ -63,4 +63,10 @@ void RecentProjectsStore::touch(const juce::File& projectFile)
     paths.resize((size_t) kMaxEntries);
   save();
 }
+
+void RecentProjectsStore::clear()
+{
+  paths.clear();
+  save();
+}
 }

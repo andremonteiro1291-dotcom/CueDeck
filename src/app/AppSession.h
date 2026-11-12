@@ -96,6 +96,7 @@ public:
   /** Carrega um caminho absoluto da lista de recentes. Sem autoplay. */
   bool loadProjectFromFile(const juce::File& file, juce::String& error);
   const cuedeck::persistence::RecentProjectsStore& recentProjects() const noexcept { return recentStore; }
+  void clearRecentProjects();
   /** Escreve diagnóstico local (sem telemetria). Devolve o caminho escrito. */
   bool exportDiagnostic(juce::File& outFile, juce::String& error);
   /** Religar cues Audio em falta pelo nome do ficheiro sob assets/demo. Sem autoplay. */

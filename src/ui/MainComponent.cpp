@@ -759,6 +759,12 @@ void MainComponent::wireCallbacks()
       statusBar.setText(error, juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onClearRecentProjects = [this]
+  {
+    session.clearRecentProjects();
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
   settingsView.onRelinkMedia = [this]
   {
     juce::String error;

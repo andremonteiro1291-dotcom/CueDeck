@@ -15,6 +15,8 @@ public:
   void load();
   void save() const;
   void touch(const juce::File& projectFile);
+  /** Esvazia a lista e grava preferências. */
+  void clear();
   const std::vector<juce::File>& entries() const noexcept { return paths; }
   juce::File preferencesFile() const;
 

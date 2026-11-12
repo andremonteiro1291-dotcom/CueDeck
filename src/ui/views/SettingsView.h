@@ -35,6 +35,7 @@ public:
   std::function<void()> onCaptureSnapshot;
   std::function<void()> onRemoveLastSnapshot;
   std::function<void()> onPruneOrphanChildren;
+  std::function<void()> onClearRecentProjects;
   std::function<void(const juce::File& file)> onOpenRecentProject;
   int getMidiLearnCommandId() const;
 
@@ -92,6 +93,7 @@ private:
   juce::TextButton captureSnapshotButton { cuedeck::u8s(u8"Capturar snapshot (gains)") };
   juce::TextButton removeLastSnapshotButton { cuedeck::u8s(u8"Remover último snapshot") };
   juce::TextButton pruneOrphansButton { cuedeck::u8s(u8"Limpar filhos órfãos") };
+  juce::TextButton clearRecentButton { cuedeck::u8s(u8"Limpar recentes") };
   juce::StringArray recentPaths;
 
   juce::Label sampleRateCaption;
