@@ -80,6 +80,12 @@ MainComponent::MainComponent()
   style(loadButton);
   style(importButton);
   style(pluginButton);
+  pluginHostNote.setText(cuedeck::u8s(u8"Plugins em processo — um crash pode derrubar o áudio."),
+                         juce::dontSendNotification);
+  pluginHostNote.setFont(juce::FontOptions(11.0f));
+  pluginHostNote.setColour(juce::Label::textColourId, tokens::warning);
+  pluginHostNote.setJustificationType(juce::Justification::centredLeft);
+  pluginHostNote.setMinimumHorizontalScale(0.55f);
   mixerToggle.setWantsKeyboardFocus(false);
   mixerToggle.setMouseClickGrabsKeyboardFocus(false);
   styleMixerToggle();
@@ -93,6 +99,7 @@ MainComponent::MainComponent()
   addAndMakeVisible(loadButton);
   addAndMakeVisible(importButton);
   addAndMakeVisible(pluginButton);
+  addAndMakeVisible(pluginHostNote);
   addAndMakeVisible(mixerToggle);
   addAndMakeVisible(statusBar);
 
@@ -370,7 +377,10 @@ void MainComponent::resized()
   importButton.setBounds(utility.removeFromLeft(130));
   utility.removeFromLeft(6);
   pluginButton.setBounds(utility.removeFromLeft(130));
-  utility.removeFromLeft(12);
+  utility.removeFromLeft(8);
+  const int noteRoom = juce::jmax(0, utility.getWidth() - 78 - 180 - 140);
+  pluginHostNote.setBounds(utility.removeFromLeft(juce::jmin(460, noteRoom)));
+  utility.removeFromLeft(8);
   masterLabel.setBounds(utility.removeFromLeft(78));
   masterSlider.setBounds(utility.removeFromLeft(180));
   utility.removeFromLeft(8);

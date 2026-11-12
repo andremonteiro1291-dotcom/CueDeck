@@ -67,6 +67,7 @@ private:
   juce::TextButton loadButton { "Reabrir" };
   juce::TextButton importButton { "Ficheiro da cue" };
   juce::TextButton pluginButton { "Editor plugin" };
+  juce::Label pluginHostNote;
   juce::Label statusBar;
   juce::Label masterLabel;
   juce::Slider masterSlider;

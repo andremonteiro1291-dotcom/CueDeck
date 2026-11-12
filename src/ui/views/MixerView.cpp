@@ -32,6 +32,14 @@ MixerView::MixerView()
   clockNote.setJustificationType(juce::Justification::centredLeft);
   clockNote.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(clockNote);
+
+  pluginNote.setText(cuedeck::u8s(u8"Plugins em processo — um crash pode derrubar o áudio."),
+                     juce::dontSendNotification);
+  pluginNote.setFont(segoe(11.0f));
+  pluginNote.setColour(juce::Label::textColourId, warning);
+  pluginNote.setJustificationType(juce::Justification::centredLeft);
+  pluginNote.setMinimumHorizontalScale(0.65f);
+  addAndMakeVisible(pluginNote);
 }
 
 void MixerView::paint(juce::Graphics& g)
@@ -47,9 +55,10 @@ void MixerView::paint(juce::Graphics& g)
 void MixerView::resized()
 {
   auto area = getLocalBounds().reduced(12);
-  titleLabel.setBounds(area.removeFromTop(22));
-  clockNote.setBounds(area.removeFromTop(18));
-  area.removeFromTop(6);
+  titleLabel.setBounds(area.removeFromTop(20));
+  clockNote.setBounds(area.removeFromTop(16));
+  pluginNote.setBounds(area.removeFromTop(16));
+  area.removeFromTop(4);
 
   if (strips.isEmpty())
     return;

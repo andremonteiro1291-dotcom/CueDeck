@@ -67,6 +67,7 @@ private:
 
   juce::Label titleLabel;
   juce::Label clockNote;
+  juce::Label pluginNote;
   juce::OwnedArray<ChannelStrip> strips;
 
   static juce::Font segoe(float height, int style = juce::Font::plain);
