@@ -104,7 +104,13 @@ int main()
     mut.setProject(b);
     const auto id = mut.getProject().cues.front().id;
     const auto before = mut.getProject().cues.size();
-    if (! mut.removeCue(id) || mut.getProject().cues.size() != before - 1)
+    const auto dupId = mut.duplicateCue(id);
+    if (dupId.isEmpty() || mut.getProject().cues.size() != before + 1)
+    {
+      std::cerr << "duplicateCue falhou\n";
+      return 1;
+    }
+    if (! mut.removeCue(id) || mut.getProject().cues.size() != before)
     {
       std::cerr << "removeCue falhou\n";
       return 1;

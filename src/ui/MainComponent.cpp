@@ -283,6 +283,21 @@ void MainComponent::wireCallbacks()
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  cuesView.onDuplicateCue = [this](int row)
+  {
+    if (row < 0 || row >= (int) session.store().getProject().cues.size())
+      return;
+    const auto cueId = session.store().getProject().cues[(size_t) row].id;
+    juce::String error;
+    if (session.duplicateCue(cueId, error).isEmpty())
+    {
+      if (error.isNotEmpty())
+        statusBar.setText(error, juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+    refreshAll();
+  };
 
   cueInspector.onNameChanged = [this](const juce::String& cueId, const juce::String& newName)
   {

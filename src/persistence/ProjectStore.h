@@ -167,6 +167,9 @@ public:
   /** Remove a cue e limpa referências em childCueIds. Devolve false se id em falta. */
   bool removeCue(const juce::String& cueId);
 
+  /** Duplica a cue (novo id/número). Devolve o novo id ou String vazia. */
+  juce::String duplicateCue(const juce::String& cueId);
+
 private:
   Project project;
   bool dirty = false;

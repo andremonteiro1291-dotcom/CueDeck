@@ -243,6 +243,33 @@ bool ProjectStore::removeCue(const juce::String& cueId)
   return true;
 }
 
+juce::String ProjectStore::duplicateCue(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return {};
+
+  int index = -1;
+  for (int i = 0; i < (int) project.cues.size(); ++i)
+  {
+    if (project.cues[(size_t) i].id == cueId)
+    {
+      index = i;
+      break;
+    }
+  }
+  if (index < 0)
+    return {};
+
+  CueDefinition copy = project.cues[(size_t) index];
+  copy.id = newId();
+  copy.number = copy.number + "b";
+  copy.name = copy.name + cuedeck::u8s(u8" (cópia)");
+  // Filhos do Group/Playlist não se duplicam em cascata nesta fase.
+  project.cues.insert(project.cues.begin() + index + 1, std::move(copy));
+  dirty = true;
+  return project.cues[(size_t) index + 1].id;
+}
+
 bool ProjectStore::updateCueOutput(const juce::String& cueId, const juce::String& busId)
 {
   for (auto& c : project.cues)

@@ -565,6 +565,28 @@ bool AppSession::removeCue(const juce::String& cueId, juce::String& error)
   return true;
 }
 
+juce::String AppSession::duplicateCue(const juce::String& cueId, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se duplicam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.duplicateCue(cueId);
+  if (id.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Cue não encontrada para duplicar.");
+    statusMessage = error;
+    return {};
+  }
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Cue duplicada.");
+  error.clear();
+  return id;
+}
+
 juce::String AppSession::captureBusGainsSnapshot(const juce::String& name)
 {
   if (sessionMode == SessionMode::Espetaculo)

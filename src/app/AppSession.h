@@ -102,6 +102,8 @@ public:
   juce::String captureBusGainsSnapshot(const juce::String& name);
   /** Apaga cue por id. Bloqueado em Espetáculo. Sem autoplay. */
   bool removeCue(const juce::String& cueId, juce::String& error);
+  /** Duplica cue. Bloqueado em Espetáculo. Sem autoplay. */
+  juce::String duplicateCue(const juce::String& cueId, juce::String& error);
   bool playMediaRelative(const juce::String& relativePath,
                          const juce::String& busId,
                          const juce::String& voiceLabel,

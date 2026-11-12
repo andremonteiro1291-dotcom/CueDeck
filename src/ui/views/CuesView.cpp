@@ -427,11 +427,16 @@ void CuesView::selectedRowsChanged(int lastRowSelected)
 
 bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
 {
-  if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
-      && selectedIndex >= 0 && selectedIndex < (int) cues.size()
-      && onDeleteCue)
+  if (selectedIndex < 0 || selectedIndex >= (int) cues.size())
+    return false;
+  if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && onDeleteCue)
   {
     onDeleteCue(selectedIndex);
+    return true;
+  }
+  if (key == juce::KeyPress('d', juce::ModifierKeys::ctrlModifier, 0) && onDuplicateCue)
+  {
+    onDuplicateCue(selectedIndex);
     return true;
   }
   return false;
