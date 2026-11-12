@@ -992,12 +992,13 @@ void MainComponent::timerCallback()
   if (session.engine().activeVoiceCount() > 0)
     timelineClockSec += kTick;
 
-  // Autosave em background: só se dirty; não toca nem reabre.
+  // Autosave em background: só se dirty; nunca em Espetáculo (show ao vivo).
   autosaveAccumSec += kTick;
   if (autosaveAccumSec >= 30.0)
   {
     autosaveAccumSec = 0.0;
-    if (session.store().isDirty())
+    if (session.store().isDirty()
+        && session.mode() != cuedeck::app::SessionMode::Espetaculo)
     {
       juce::String error;
       if (session.saveProject(error) && error.isEmpty())
