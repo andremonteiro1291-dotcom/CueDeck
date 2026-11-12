@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `4f5606e` — sync cosmético · preflight→cue · Wait countdown · religar · notas · transporte All.
+**HEAD:** `b52f1d4` — tooltip notas · sync cosmético · preflight→cue · Wait countdown · religar · notas.
 
-Build Release + **32/32** CTest. Sem certificação de hardware. MSI exit 2 sem WiX.
+Build Release + **32/32** CTest. Pacote portátil regenerado. Sem certificação de hardware. MSI exit 2 sem WiX.
 
 ### Entregue nesta continuação overnight
 
-Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · diagnóstico · Pause/Rearmar · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown · preflight→cue · sync Fonte/fps só leitura
+Timeline Espetáculo · cor · título * · Ctrl+P · TSV · saída suja · mapa MIDI · Pause/Rearmar · scroll standby · Learn Arm · notas · Stop/Pause/Resume All · religar pasta · Wait countdown · preflight→cue · sync só leitura · tooltip lista
 
 ### Ainda por fazer (hardware / fase maior)
 
