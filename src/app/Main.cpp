@@ -49,7 +49,7 @@ public:
       setUsingNativeTitleBar(true);
       setContentOwned(new cuedeck::ui::MainComponent(), true);
       setResizable(true, true);
-      centreWithSize(1100, 700);
+      centreWithSize(1440, 900);
       setVisible(true);
     }
 

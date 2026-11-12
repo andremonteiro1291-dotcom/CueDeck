@@ -3,7 +3,6 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include <optional>
 #include <vector>
 
 namespace cuedeck::persistence
@@ -21,6 +20,10 @@ struct CueDefinition
   juce::String name;
   juce::String type { "Audio" };
   juce::String mediaPath;
+  juce::String colourHex { "39BFD0" };
+  double durationSec = 30.0;
+  double gainDb = 0.0;
+  double fadeSec = 0.0;
   std::vector<BusSend> busSends;
 };
 
@@ -31,12 +34,16 @@ struct BusDefinition
   juce::String role;
   double gainDb = 0.0;
   bool muted = false;
+  bool solo = false;
+  juce::String deviceLabel { "WASAPI default" };
+  juce::String accentHex { "54C78A" };
 };
 
 struct RoutingEntry
 {
   juce::String busId;
   juce::String deviceEndpointId;
+  juce::String deviceLabel;
   std::vector<int> channels;
 };
 
@@ -46,6 +53,7 @@ struct Project
   juce::String id;
   juce::String name;
   int sampleRate = 48000;
+  int bufferSize = 256;
   std::vector<CueDefinition> cues;
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;
@@ -57,14 +65,19 @@ public:
   static Project makeDemoProject();
 
   void setProject(Project project);
+  Project& getProjectMutable() noexcept { return project; }
   const Project& getProject() const noexcept { return project; }
   bool isDirty() const noexcept { return dirty; }
+  void markDirty() noexcept { dirty = true; }
+  void clearDirty() noexcept { dirty = false; }
 
   bool saveToFile(const juce::File& file, juce::String& error);
   bool loadFromFile(const juce::File& file, juce::String& error);
 
   juce::var toVar() const;
   bool fromVar(const juce::var& root, juce::String& error);
+
+  bool updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec);
 
 private:
   Project project;

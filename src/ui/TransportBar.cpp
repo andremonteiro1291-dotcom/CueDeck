@@ -1,0 +1,131 @@
+#include "TransportBar.h"
+
+#include "ui/LookAndFeelTokens.h"
+
+namespace cuedeck::ui
+{
+namespace
+{
+constexpr int kBarHeight = 72;
+}
+
+juce::Font TransportBar::segoe(float height, int style)
+{
+  return juce::Font(juce::FontOptions("Segoe UI", height, style));
+}
+
+void TransportBar::styleButton(juce::TextButton& button, juce::Colour fill, juce::Colour textColour)
+{
+  button.setColour(juce::TextButton::buttonColourId, fill);
+  button.setColour(juce::TextButton::buttonOnColourId, fill.brighter(0.08f));
+  button.setColour(juce::TextButton::textColourOffId, textColour);
+  button.setColour(juce::TextButton::textColourOnId, textColour);
+}
+
+TransportBar::TransportBar()
+{
+  using namespace tokens;
+
+  styleButton(goButton, playing, background);
+  goButton.setButtonText("   GO");
+  goButton.onClick = [this]
+  {
+    if (onGo)
+      onGo();
+  };
+  addAndMakeVisible(goButton);
+
+  nextCueCaption.setText("PRÓXIMO CUE", juce::dontSendNotification);
+  nextCueCaption.setFont(segoe(11.0f, juce::Font::bold));
+  nextCueCaption.setColour(juce::Label::textColourId, textSecondary);
+  nextCueCaption.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(nextCueCaption);
+
+  nextCueLabel.setFont(segoe(18.0f, juce::Font::bold));
+  nextCueLabel.setColour(juce::Label::textColourId, text);
+  nextCueLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(nextCueLabel);
+
+  styleButton(pauseButton, surface, text);
+  pauseButton.onClick = [this]
+  {
+    if (onPause)
+      onPause();
+  };
+  addAndMakeVisible(pauseButton);
+
+  styleButton(stopButton, surface, text);
+  stopButton.onClick = [this]
+  {
+    if (onStop)
+      onStop();
+  };
+  addAndMakeVisible(stopButton);
+
+  styleButton(panicButton, danger, text);
+  panicButton.onClick = [this]
+  {
+    if (onPanic)
+      onPanic();
+  };
+  addAndMakeVisible(panicButton);
+
+  setNextCueText("—");
+  setSize(1280, kBarHeight);
+}
+
+void TransportBar::paint(juce::Graphics& g)
+{
+  using namespace tokens;
+
+  g.fillAll(panel);
+
+  g.setColour(border);
+  g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
+}
+
+void TransportBar::paintOverChildren(juce::Graphics& g)
+{
+  using namespace tokens;
+
+  // Triângulo play sobre o botão GO (após o TextButton pintar).
+  const auto go = goButton.getBounds().toFloat();
+  const float iconSize = 14.0f;
+  const float iconX = go.getX() + 16.0f;
+  const float iconY = go.getCentreY() - iconSize * 0.5f;
+  juce::Path triangle;
+  triangle.addTriangle(iconX, iconY,
+                       iconX, iconY + iconSize,
+                       iconX + iconSize * 0.85f, iconY + iconSize * 0.5f);
+  g.setColour(background);
+  g.fillPath(triangle);
+}
+
+void TransportBar::resized()
+{
+  auto area = getLocalBounds().reduced(12, 10);
+
+  const int goW = 120;
+  goButton.setBounds(area.removeFromLeft(goW));
+  area.removeFromLeft(16);
+
+  auto nextArea = area.removeFromLeft(juce::jmax(220, area.getWidth() / 3));
+  nextCueCaption.setBounds(nextArea.removeFromTop(18));
+  nextCueLabel.setBounds(nextArea);
+
+  const int btnW = 96;
+  const int panicW = 110;
+  const int gap = 8;
+
+  panicButton.setBounds(area.removeFromRight(panicW));
+  area.removeFromRight(gap);
+  stopButton.setBounds(area.removeFromRight(btnW));
+  area.removeFromRight(gap);
+  pauseButton.setBounds(area.removeFromRight(btnW));
+}
+
+void TransportBar::setNextCueText(const juce::String& text)
+{
+  nextCueLabel.setText(text, juce::dontSendNotification);
+}
+}

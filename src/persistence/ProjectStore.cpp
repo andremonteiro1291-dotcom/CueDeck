@@ -4,10 +4,7 @@ namespace cuedeck::persistence
 {
 namespace
 {
-juce::String newId()
-{
-  return juce::Uuid().toDashedString();
-}
+juce::String newId() { return juce::Uuid().toDashedString(); }
 }
 
 Project ProjectStore::makeDemoProject()
@@ -17,42 +14,42 @@ Project ProjectStore::makeDemoProject()
   p.id = newId();
   p.name = "Espetáculo 01";
   p.sampleRate = 48000;
+  p.bufferSize = 256;
 
-  p.buses.push_back({ "bus.pa", "PA", "PA", 0.0, false });
-  p.buses.push_back({ "bus.preview", "Preview", "Preview", -6.0, false });
-  p.buses.push_back({ "bus.palco", "PALCO", "Palco", -3.0, false });
-  p.buses.push_back({ "bus.click", "CLICK", "Click", 0.0, false });
+  p.buses.push_back({ "bus.pa", "PA", "PA", 0.0, false, false, "WASAPI default", "54C78A" });
+  p.buses.push_back({ "bus.palco", "PALCO", "Palco", -3.0, false, false, "WASAPI default", "39BFD0" });
+  p.buses.push_back({ "bus.click", "CLICK", "Click", 0.0, false, false, "WASAPI default", "A78BFA" });
+  p.buses.push_back({ "bus.broadcast", "BROADCAST", "Broadcast", 0.0, false, false, "WASAPI default", "E6B45D" });
+  p.buses.push_back({ "bus.preview", "PREVIEW", "Preview", -6.0, false, false, "Auscultadores", "A9B5C4" });
 
-  CueDefinition c1;
-  c1.id = newId();
-  c1.number = "01";
-  c1.name = "Ambiente sala";
-  c1.type = "Audio";
-  c1.mediaPath = "assets/demo/sine_440.wav";
-  c1.busSends.push_back({ "bus.pa", 0.0 });
-  p.cues.push_back(c1);
+  auto addCue = [&](const char* num, const char* name, double dur, double gain, double fade)
+  {
+    CueDefinition c;
+    c.id = newId();
+    c.number = num;
+    c.name = name;
+    c.type = "Audio";
+    c.mediaPath = "assets/demo/sine_440.wav";
+    c.durationSec = dur;
+    c.gainDb = gain;
+    c.fadeSec = fade;
+    c.colourHex = "39BFD0";
+    c.busSends.push_back({ "bus.pa", gain });
+    p.cues.push_back(c);
+  };
 
-  CueDefinition c2;
-  c2.id = newId();
-  c2.number = "02";
-  c2.name = "Abertura musical";
-  c2.type = "Audio";
-  c2.mediaPath = "assets/demo/sine_440.wav";
-  c2.busSends.push_back({ "bus.pa", -3.0 });
-  p.cues.push_back(c2);
+  addCue("01", "Ambiente sala", 45.0, 0.0, 1.0);
+  addCue("02", "Abertura musical", 120.0, -1.0, 2.0);
+  addCue("03", "Voz apresentação", 28.0, -3.0, 2.0);
+  addCue("04", "Cena 02 — Entrada", 60.0, 0.0, 0.5);
+  addCue("05", "Tema principal", 180.0, 0.0, 3.0);
+  addCue("06", "Saída de cena", 40.0, -2.0, 1.5);
 
-  CueDefinition c3;
-  c3.id = newId();
-  c3.number = "03";
-  c3.name = "Voz apresentação";
-  c3.type = "Audio";
-  c3.mediaPath = "assets/demo/sine_440.wav";
-  c3.busSends.push_back({ "bus.pa", -3.0 });
-  p.cues.push_back(c3);
-
-  p.routing.push_back({ "bus.pa", "dev.wasapi.default", { 0, 1 } });
-  p.routing.push_back({ "bus.preview", "dev.wasapi.default", { 2, 3 } });
-
+  p.routing.push_back({ "bus.pa", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.palco", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.click", "dev.wasapi.default", "WASAPI default", { 0 } });
+  p.routing.push_back({ "bus.broadcast", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.preview", "dev.wasapi.default", "Auscultadores", { 0, 1 } });
   return p;
 }
 
@@ -62,6 +59,23 @@ void ProjectStore::setProject(Project next)
   dirty = true;
 }
 
+bool ProjectStore::updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec)
+{
+  for (auto& c : project.cues)
+  {
+    if (c.id == cueId)
+    {
+      c.gainDb = gainDb;
+      c.fadeSec = fadeSec;
+      if (! c.busSends.empty())
+        c.busSends.front().gainDb = gainDb;
+      dirty = true;
+      return true;
+    }
+  }
+  return false;
+}
+
 juce::var ProjectStore::toVar() const
 {
   auto* root = new juce::DynamicObject();
@@ -69,6 +83,7 @@ juce::var ProjectStore::toVar() const
   root->setProperty("id", project.id);
   root->setProperty("name", project.name);
   root->setProperty("sampleRate", project.sampleRate);
+  root->setProperty("bufferSize", project.bufferSize);
 
   juce::Array<juce::var> cues;
   for (const auto& c : project.cues)
@@ -79,6 +94,10 @@ juce::var ProjectStore::toVar() const
     o->setProperty("name", c.name);
     o->setProperty("type", c.type);
     o->setProperty("mediaPath", c.mediaPath);
+    o->setProperty("colourHex", c.colourHex);
+    o->setProperty("durationSec", c.durationSec);
+    o->setProperty("gainDb", c.gainDb);
+    o->setProperty("fadeSec", c.fadeSec);
     juce::Array<juce::var> sends;
     for (const auto& s : c.busSends)
     {
@@ -101,6 +120,9 @@ juce::var ProjectStore::toVar() const
     o->setProperty("role", b.role);
     o->setProperty("gainDb", b.gainDb);
     o->setProperty("muted", b.muted);
+    o->setProperty("solo", b.solo);
+    o->setProperty("deviceLabel", b.deviceLabel);
+    o->setProperty("accentHex", b.accentHex);
     buses.add(juce::var(o));
   }
   root->setProperty("buses", juce::var(buses));
@@ -111,6 +133,7 @@ juce::var ProjectStore::toVar() const
     auto* o = new juce::DynamicObject();
     o->setProperty("busId", r.busId);
     o->setProperty("deviceEndpointId", r.deviceEndpointId);
+    o->setProperty("deviceLabel", r.deviceLabel);
     juce::Array<juce::var> ch;
     for (auto c : r.channels)
       ch.add(c);
@@ -118,7 +141,6 @@ juce::var ProjectStore::toVar() const
     routing.add(juce::var(o));
   }
   root->setProperty("routing", juce::var(routing));
-
   return juce::var(root);
 }
 
@@ -141,6 +163,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.id = root["id"].toString();
   next.name = root["name"].toString();
   next.sampleRate = (int) root["sampleRate"];
+  next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
   if (next.id.isEmpty() || next.name.isEmpty() || next.sampleRate <= 0)
   {
     error = "Campos obrigatórios em falta.";
@@ -157,11 +180,13 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.name = item["name"].toString();
       c.type = item["type"].toString();
       c.mediaPath = item["mediaPath"].toString();
+      c.colourHex = item.getProperty("colourHex", "39BFD0").toString();
+      c.durationSec = (double) item.getProperty("durationSec", 30.0);
+      c.gainDb = (double) item.getProperty("gainDb", 0.0);
+      c.fadeSec = (double) item.getProperty("fadeSec", 0.0);
       if (auto* sends = item["busSends"].getArray())
-      {
         for (const auto& s : *sends)
           c.busSends.push_back({ s["busId"].toString(), (double) s["gainDb"] });
-      }
       next.cues.push_back(std::move(c));
     }
   }
@@ -176,6 +201,9 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       b.role = item["role"].toString();
       b.gainDb = (double) item["gainDb"];
       b.muted = (bool) item["muted"];
+      b.solo = (bool) item.getProperty("solo", false);
+      b.deviceLabel = item.getProperty("deviceLabel", "WASAPI default").toString();
+      b.accentHex = item.getProperty("accentHex", "54C78A").toString();
       next.buses.push_back(std::move(b));
     }
   }
@@ -187,17 +215,14 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       RoutingEntry r;
       r.busId = item["busId"].toString();
       r.deviceEndpointId = item["deviceEndpointId"].toString();
+      r.deviceLabel = item.getProperty("deviceLabel", "").toString();
       if (auto* ch = item["channels"].getArray())
-      {
         for (const auto& c : *ch)
           r.channels.push_back((int) c);
-      }
       next.routing.push_back(std::move(r));
     }
   }
 
-  // Preview nunca pode herdar silenciosamente o endpoint do PA se estiver em falta:
-  // a validação exige entradas explícitas; não inventamos fallback aqui.
   project = std::move(next);
   dirty = false;
   return true;
@@ -205,8 +230,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
 
 bool ProjectStore::saveToFile(const juce::File& file, juce::String& error)
 {
-  const auto json = juce::JSON::toString(toVar(), true);
-  if (! file.replaceWithText(json))
+  if (! file.replaceWithText(juce::JSON::toString(toVar(), true)))
   {
     error = "Não foi possível escrever o ficheiro.";
     return false;
@@ -222,14 +246,12 @@ bool ProjectStore::loadFromFile(const juce::File& file, juce::String& error)
     error = "Ficheiro inexistente.";
     return false;
   }
-
   const auto parsed = juce::JSON::parse(file);
   if (parsed.isVoid())
   {
     error = "JSON inválido.";
     return false;
   }
-
   return fromVar(parsed, error);
 }
 }

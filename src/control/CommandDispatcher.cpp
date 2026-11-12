@@ -36,7 +36,7 @@ void CommandDispatcher::dispatch(Command command)
         lastGeneration = req->generation;
         const auto path = juce::File(CUEDECK_SOURCE_DIR).getChildFile(req->mediaPath);
         juce::String error;
-        engine->playFile(path, req->busId, error);
+        engine->playFile(path, req->busId, req->label.isNotEmpty() ? req->label : req->cueId, error);
       }
       break;
     }

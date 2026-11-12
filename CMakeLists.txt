@@ -40,9 +40,32 @@ string(REPLACE "\\" "/" CUEDECK_SOURCE_DIR_POSIX "${CMAKE_SOURCE_DIR}")
 
 target_sources(CueDeck PRIVATE
   src/app/Main.cpp
+  src/app/AppSession.cpp
+  src/app/AppSession.h
+  src/app/AppView.h
   src/ui/MainComponent.cpp
   src/ui/MainComponent.h
   src/ui/LookAndFeelTokens.h
+  src/ui/TopBar.cpp
+  src/ui/TopBar.h
+  src/ui/SideNav.cpp
+  src/ui/SideNav.h
+  src/ui/TransportBar.cpp
+  src/ui/TransportBar.h
+  src/ui/views/CuesView.cpp
+  src/ui/views/CuesView.h
+  src/ui/views/CueInspector.cpp
+  src/ui/views/CueInspector.h
+  src/ui/views/PadsView.cpp
+  src/ui/views/PadsView.h
+  src/ui/views/MixerView.cpp
+  src/ui/views/MixerView.h
+  src/ui/views/RoutingView.cpp
+  src/ui/views/RoutingView.h
+  src/ui/views/SettingsView.cpp
+  src/ui/views/SettingsView.h
+  src/ui/views/TimelineView.cpp
+  src/ui/views/TimelineView.h
   src/persistence/ProjectStore.cpp
   src/persistence/ProjectStore.h
   src/audio/AudioEngine.cpp
@@ -53,6 +76,8 @@ target_sources(CueDeck PRIVATE
   src/devices/DeviceEndpointRegistry.h
   src/cues/CueScheduler.cpp
   src/cues/CueScheduler.h
+  src/cues/PadBank.cpp
+  src/cues/PadBank.h
   src/control/CommandDispatcher.cpp
   src/control/CommandDispatcher.h
   src/sync/LtcRoundTrip.cpp

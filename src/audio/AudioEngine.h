@@ -8,9 +8,27 @@
 
 #include <array>
 #include <atomic>
+#include <vector>
 
 namespace cuedeck::audio
 {
+struct VoiceSnapshot
+{
+  juce::String label;
+  juce::String busId;
+  double progress = 0.0; // 0..1
+  double positionSec = 0.0;
+  double lengthSec = 0.0;
+  bool playing = false;
+};
+
+struct BusMeter
+{
+  juce::String busId;
+  float peakL = 0.0f;
+  float peakR = 0.0f;
+};
+
 class AudioEngine final : private juce::AudioIODeviceCallback
 {
 public:
@@ -23,9 +41,15 @@ public:
   void shutdown();
   void setBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
   void setBusGainDb(const juce::String& busId, double gainDb);
+  void setBusMuted(const juce::String& busId, bool muted);
+  void setBusSolo(const juce::String& busId, bool solo);
   double getBusGainDb(const juce::String& busId) const;
+  bool isBusMuted(const juce::String& busId) const;
 
-  bool playFile(const juce::File& file, const juce::String& busId, juce::String& error);
+  bool playFile(const juce::File& file,
+                const juce::String& busId,
+                const juce::String& label,
+                juce::String& error);
   void stopAllWithFade(int fadeMs);
   void stopAllImmediate();
   void pauseAll();
@@ -37,6 +61,14 @@ public:
   int maxVoices() const noexcept { return kMaxVoices; }
   juce::String deviceStatus() const;
   bool isPanicked() const noexcept { return panicked.load(); }
+  int sampleRate() const noexcept { return currentSampleRate; }
+  int bufferSize() const noexcept { return currentBlockSize; }
+
+  std::vector<VoiceSnapshot> getVoiceSnapshots() const;
+  std::vector<BusMeter> getBusMeters() const;
+  juce::StringArray getAvailableDeviceNames();
+
+  juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
 
 private:
   struct Voice
@@ -44,10 +76,12 @@ private:
     std::unique_ptr<juce::AudioFormatReaderSource> source;
     juce::AudioTransportSource transport;
     juce::String busId;
+    juce::String label;
+    double lengthSec = 0.0;
     bool inUse = false;
     bool paused = false;
     float fadeGain = 1.0f;
-    float fadeStep = 0.0f; // por amostra; <0 a fade-out
+    float fadeStep = 0.0f;
     bool stopping = false;
   };
 
@@ -62,7 +96,9 @@ private:
 
   int findFreeVoice() const;
   float busGainLinear(const juce::String& busId) const;
+  bool busAudible(const juce::String& busId) const;
   void freeVoice(Voice& v);
+  void decayMeters(int numSamples);
 
   juce::AudioDeviceManager deviceManager;
   juce::AudioFormatManager formatManager;
@@ -73,5 +109,8 @@ private:
   int currentSampleRate = 48000;
   int currentBlockSize = 256;
   juce::String status { "inicializando" };
+
+  std::array<std::atomic<float>, 8> meterPeakL {};
+  std::array<std::atomic<float>, 8> meterPeakR {};
 };
 }

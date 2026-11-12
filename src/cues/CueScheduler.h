@@ -11,6 +11,7 @@ namespace cuedeck::cues
 struct PlayRequest
 {
   juce::String cueId;
+  juce::String label;
   juce::String mediaPath;
   juce::String busId;
   std::uint64_t generation = 0;

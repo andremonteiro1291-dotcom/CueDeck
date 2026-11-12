@@ -4,33 +4,28 @@
 
 ## Checkpoint actual
 
-**Marco:** M0/M1 — **build Release do software verificada**.  
-**Próxima tarefa exacta:** M2 — multi-device real / ASRC / benchmarks; ou enriquecer vistas Pads/Timeline conforme spec.
+**Marco:** UI de operação completa (shell + 6 vistas) integrada e **Release build OK**.  
+**Próxima tarefa exacta:** M2 multi-device/ASRC; enriquecer editor timeline real; aplicar settings de buffer ao device manager.
 
-## Build do software
+## Build
 
 | Item | Valor |
 |---|---|
-| Executável | `build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe` (~6.5 MB) |
-| Config | Release / MSVC x64 / JUCE 9.0.5 |
-| Smoke | `CueDeck.exe --smoke` → exit 0 |
+| Exe | `build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe` (~6.7 MB) |
 | CTest | **9/9 Passed** |
+| Janela | 1440×900 |
 
-### Funcional nesta build
+## Funcional nesta build
 
-- UI de operação: lista de cues, masters com faders, GO / Pausa / Stop (fade 100 ms) / PANIC
-- Reprodução WAV demo, save/reabrir projecto sem autoplay
-- Host VST3 activo (`JUCE_PLUGINHOST_VST3=1`); botão **Editor plugin** abre editor de prova (e VST3 de sistema se existir)
-- 16 vozes; Preview não soma ao PA
-
-## Ambiente
-
-| Item | Estado |
-|---|---|
-| VS Build Tools 2026 / CMake 4.3.2 | OK |
-| JUCE 9.0.5 | Integrado |
-| VST3 | Host via SDK embutido JUCE |
-| ASIO SDK / hardware | Pendente |
+- Navegação: Cues, Pads, Timeline, Mixer, Routing, Configurações
+- Topo: projecto, guardado, engine, timecode LTC visual
+- Transporte fixo: GO / Pausa / Stop (fade) / PANIC
+- Cues: tabela com estados + inspector (ganho/fade/waveform)
+- Pads: grelha 4×3, páginas, now playing
+- Timeline: multi-pista visual + playhead
+- Mixer: faders, M/S, medidores peak reais
+- Routing + Settings (devices/sync)
+- Motor: 16 vozes, mute/solo, medidores, VST3 host + editor de prova
 
 ## Comandos
 
@@ -43,7 +38,7 @@ ctest --preset windows-msvc-release --output-on-failure
 
 ## Pendências
 
-- ASIO físico + multi-interface real (M2)
+- ASIO físico / multi-interface real
+- Editor não destrutivo real (M3)
 - Isolamento crash VST (M4)
-- LTC hardware / libltc referência
-- Vistas Pads/Timeline/Mixer completo
+- LTC hardware

@@ -7,12 +7,11 @@ namespace cuedeck::audio
 AudioEngine::AudioEngine()
 {
   formatManager.registerBasicFormats();
+  for (auto& m : meterPeakL) m.store(0.0f);
+  for (auto& m : meterPeakR) m.store(0.0f);
 }
 
-AudioEngine::~AudioEngine()
-{
-  shutdown();
-}
+AudioEngine::~AudioEngine() { shutdown(); }
 
 void AudioEngine::prepare(int sampleRate, int blockSize)
 {
@@ -28,7 +27,10 @@ void AudioEngine::prepare(int sampleRate, int blockSize)
   }
 
   deviceManager.addAudioCallback(this);
-  status = "WASAPI/default OK";
+  if (auto* d = deviceManager.getCurrentAudioDevice())
+    status = d->getName() + " OK";
+  else
+    status = "WASAPI/default OK";
 }
 
 void AudioEngine::shutdown()
@@ -49,22 +51,37 @@ void AudioEngine::setBusGainDb(const juce::String& busId, double gainDb)
 {
   const juce::ScopedLock sl(lock);
   for (auto& b : buses)
-  {
-    if (b.id == busId)
-    {
-      b.gainDb = gainDb;
-      return;
-    }
-  }
+    if (b.id == busId) { b.gainDb = gainDb; return; }
+}
+
+void AudioEngine::setBusMuted(const juce::String& busId, bool muted)
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& b : buses)
+    if (b.id == busId) { b.muted = muted; return; }
+}
+
+void AudioEngine::setBusSolo(const juce::String& busId, bool solo)
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& b : buses)
+    if (b.id == busId) { b.solo = solo; return; }
 }
 
 double AudioEngine::getBusGainDb(const juce::String& busId) const
 {
   const juce::ScopedLock sl(lock);
   for (const auto& b : buses)
-    if (b.id == busId)
-      return b.gainDb;
+    if (b.id == busId) return b.gainDb;
   return 0.0;
+}
+
+bool AudioEngine::isBusMuted(const juce::String& busId) const
+{
+  const juce::ScopedLock sl(lock);
+  for (const auto& b : buses)
+    if (b.id == busId) return b.muted;
+  return false;
 }
 
 void AudioEngine::freeVoice(Voice& v)
@@ -77,13 +94,18 @@ void AudioEngine::freeVoice(Voice& v)
   v.stopping = false;
   v.fadeGain = 1.0f;
   v.fadeStep = 0.0f;
+  v.label = {};
+  v.lengthSec = 0.0;
 }
 
-bool AudioEngine::playFile(const juce::File& file, const juce::String& busId, juce::String& error)
+bool AudioEngine::playFile(const juce::File& file,
+                           const juce::String& busId,
+                           const juce::String& label,
+                           juce::String& error)
 {
   if (panicked.load())
   {
-    error = "Motor em PANIC; use Clear Panic / reabrir fluxo.";
+    error = "Motor em PANIC; rearme necessário.";
     return false;
   }
 
@@ -93,6 +115,8 @@ bool AudioEngine::playFile(const juce::File& file, const juce::String& busId, ju
     error = "Não foi possível ler o ficheiro de áudio.";
     return false;
   }
+
+  const double lengthSec = reader->lengthInSamples / juce::jmax(1.0, reader->sampleRate);
 
   const juce::ScopedLock sl(lock);
   const int idx = findFreeVoice();
@@ -107,6 +131,8 @@ bool AudioEngine::playFile(const juce::File& file, const juce::String& busId, ju
   v.source = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
   v.transport.setSource(v.source.get(), 0, nullptr, v.source->getAudioFormatReader()->sampleRate);
   v.busId = busId;
+  v.label = label;
+  v.lengthSec = lengthSec;
   v.inUse = true;
   v.paused = false;
   v.stopping = false;
@@ -123,50 +149,29 @@ void AudioEngine::stopAllWithFade(int fadeMs)
   const juce::ScopedLock sl(lock);
   const float samples = (float) currentSampleRate * ((float) ms / 1000.0f);
   const float step = samples > 0.0f ? (-1.0f / samples) : -1.0f;
-
   for (auto& v : voices)
-  {
-    if (! v.inUse)
-      continue;
-    v.stopping = true;
-    v.fadeStep = step;
-  }
+    if (v.inUse) { v.stopping = true; v.fadeStep = step; }
 }
 
 void AudioEngine::stopAllImmediate()
 {
   const juce::ScopedLock sl(lock);
-  for (auto& v : voices)
-    freeVoice(v);
+  for (auto& v : voices) freeVoice(v);
 }
 
 void AudioEngine::pauseAll()
 {
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
-  {
-    if (v.inUse && v.transport.isPlaying())
-    {
-      v.transport.stop();
-      v.paused = true;
-    }
-  }
+    if (v.inUse && v.transport.isPlaying()) { v.transport.stop(); v.paused = true; }
 }
 
 void AudioEngine::resumeAll()
 {
-  if (panicked.load())
-    return;
-
+  if (panicked.load()) return;
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
-  {
-    if (v.inUse && v.paused)
-    {
-      v.transport.start();
-      v.paused = false;
-    }
-  }
+    if (v.inUse && v.paused) { v.transport.start(); v.paused = false; }
 }
 
 void AudioEngine::panic()
@@ -179,44 +184,109 @@ void AudioEngine::panic()
 void AudioEngine::clearPanic()
 {
   panicked.store(false);
-  status = "WASAPI/default OK";
+  if (auto* d = deviceManager.getCurrentAudioDevice())
+    status = d->getName() + " OK";
+  else
+    status = "WASAPI/default OK";
 }
 
 int AudioEngine::activeVoiceCount() const
 {
   const juce::ScopedLock sl(lock);
   int n = 0;
-  for (const auto& v : voices)
-    if (v.inUse)
-      ++n;
+  for (const auto& v : voices) if (v.inUse) ++n;
   return n;
 }
 
-juce::String AudioEngine::deviceStatus() const
+juce::String AudioEngine::deviceStatus() const { return status; }
+
+std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
 {
-  return status;
+  const juce::ScopedLock sl(lock);
+  std::vector<VoiceSnapshot> out;
+  for (const auto& v : voices)
+  {
+    if (! v.inUse) continue;
+    VoiceSnapshot s;
+    s.label = v.label;
+    s.busId = v.busId;
+    s.lengthSec = v.lengthSec;
+    s.positionSec = v.transport.getCurrentPosition();
+    s.progress = v.lengthSec > 0.0 ? juce::jlimit(0.0, 1.0, s.positionSec / v.lengthSec) : 0.0;
+    s.playing = v.transport.isPlaying() && ! v.paused;
+    out.push_back(s);
+  }
+  return out;
+}
+
+std::vector<BusMeter> AudioEngine::getBusMeters() const
+{
+  std::vector<BusMeter> out;
+  const juce::ScopedLock sl(lock);
+  for (size_t i = 0; i < buses.size() && i < meterPeakL.size(); ++i)
+  {
+    BusMeter m;
+    m.busId = buses[i].id;
+    m.peakL = meterPeakL[i].load();
+    m.peakR = meterPeakR[i].load();
+    out.push_back(m);
+  }
+  return out;
+}
+
+juce::StringArray AudioEngine::getAvailableDeviceNames()
+{
+  juce::StringArray names;
+  for (auto* t : deviceManager.getAvailableDeviceTypes())
+  {
+    t->scanForDevices();
+    names.addArray(t->getDeviceNames(false));
+  }
+  names.removeDuplicates(false);
+  return names;
 }
 
 int AudioEngine::findFreeVoice() const
 {
   for (int i = 0; i < kMaxVoices; ++i)
-    if (! voices[(size_t) i].inUse)
-      return i;
+    if (! voices[(size_t) i].inUse) return i;
   return -1;
 }
 
 float AudioEngine::busGainLinear(const juce::String& busId) const
 {
   for (const auto& b : buses)
-  {
     if (b.id == busId)
     {
-      if (b.muted)
-        return 0.0f;
+      if (! busAudible(busId)) return 0.0f;
       return (float) std::pow(10.0, b.gainDb / 20.0);
     }
-  }
   return 1.0f;
+}
+
+bool AudioEngine::busAudible(const juce::String& busId) const
+{
+  bool anySolo = false;
+  for (const auto& b : buses) if (b.solo) anySolo = true;
+
+  for (const auto& b : buses)
+  {
+    if (b.id != busId) continue;
+    if (b.muted) return false;
+    if (anySolo && ! b.solo) return false;
+    return true;
+  }
+  return true;
+}
+
+void AudioEngine::decayMeters(int numSamples)
+{
+  const float decay = std::pow(0.5f, (float) numSamples / (float) juce::jmax(1, currentSampleRate / 4));
+  for (size_t i = 0; i < meterPeakL.size(); ++i)
+  {
+    meterPeakL[i].store(meterPeakL[i].load() * decay);
+    meterPeakR[i].store(meterPeakR[i].load() * decay);
+  }
 }
 
 void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
@@ -231,8 +301,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 void AudioEngine::audioDeviceStopped()
 {
   const juce::ScopedLock sl(lock);
-  for (auto& v : voices)
-    v.transport.releaseResources();
+  for (auto& v : voices) v.transport.releaseResources();
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
@@ -247,15 +316,18 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       juce::FloatVectorOperations::clear(outputChannelData[ch], numSamples);
 
   if (panicked.load())
+  {
+    decayMeters(numSamples);
     return;
+  }
 
   juce::AudioBuffer<float> temp(2, numSamples);
   const juce::ScopedLock sl(lock);
+  decayMeters(numSamples);
 
   for (auto& v : voices)
   {
-    if (! v.inUse || v.paused)
-      continue;
+    if (! v.inUse || v.paused) continue;
 
     temp.clear();
     juce::AudioSourceChannelInfo info(&temp, 0, numSamples);
@@ -266,44 +338,43 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
       if (v.stopping)
       {
         v.fadeGain += v.fadeStep;
-        if (v.fadeGain <= 0.0f)
-        {
-          v.fadeGain = 0.0f;
-          // Liberta no fim do bloco para manter RT simples.
-        }
+        if (v.fadeGain <= 0.0f) v.fadeGain = 0.0f;
       }
-
       const float g = v.fadeGain;
       for (int ch = 0; ch < temp.getNumChannels(); ++ch)
         temp.getWritePointer(ch)[i] *= g;
     }
 
-    if (v.stopping && v.fadeGain <= 0.0f)
-    {
-      freeVoice(v);
-      continue;
-    }
-
-    if (v.transport.hasStreamFinished())
-    {
-      freeVoice(v);
-      continue;
-    }
-
-    // Preview nunca soma ao PA neste motor.
-    if (v.busId == "bus.preview")
-      continue;
+    if (v.stopping && v.fadeGain <= 0.0f) { freeVoice(v); continue; }
+    if (v.transport.hasStreamFinished()) { freeVoice(v); continue; }
+    if (v.busId == "bus.preview") continue;
 
     const float gain = busGainLinear(v.busId);
     const int outCh = juce::jmin(2, numOutputChannels);
+
+    size_t busIndex = 0;
+    for (size_t bi = 0; bi < buses.size(); ++bi)
+      if (buses[bi].id == v.busId) { busIndex = bi; break; }
+
+    float peakL = 0.0f, peakR = 0.0f;
     for (int ch = 0; ch < outCh; ++ch)
     {
-      if (outputChannelData[ch] == nullptr)
-        continue;
+      if (outputChannelData[ch] == nullptr) continue;
       const float* src = temp.getReadPointer(juce::jmin(ch, temp.getNumChannels() - 1));
       float* dst = outputChannelData[ch];
       for (int i = 0; i < numSamples; ++i)
-        dst[i] += src[i] * gain;
+      {
+        const float s = src[i] * gain;
+        dst[i] += s;
+        if (ch == 0) peakL = juce::jmax(peakL, std::abs(s));
+        else peakR = juce::jmax(peakR, std::abs(s));
+      }
+    }
+
+    if (busIndex < meterPeakL.size())
+    {
+      meterPeakL[busIndex].store(juce::jmax(meterPeakL[busIndex].load(), peakL));
+      meterPeakR[busIndex].store(juce::jmax(meterPeakR[busIndex].load(), peakR));
     }
   }
 }

@@ -1,0 +1,326 @@
+#include "ui/views/SettingsView.h"
+
+#include "ui/LookAndFeelTokens.h"
+
+namespace cuedeck::ui
+{
+juce::Font SettingsView::segoe(float height, int style)
+{
+  return juce::Font(juce::FontOptions("Segoe UI", height, style));
+}
+
+SettingsView::SettingsView()
+{
+  using namespace tokens;
+
+  titleLabel.setText("Configurações", juce::dontSendNotification);
+  titleLabel.setFont(segoe(14.0f, juce::Font::bold));
+  titleLabel.setColour(juce::Label::textColourId, accent);
+  addAndMakeVisible(titleLabel);
+
+  addAndMakeVisible(geralButton);
+  addAndMakeVisible(audioButton);
+  geralButton.onClick = [this] { selectSection(Section::Geral); };
+  audioButton.onClick = [this] { selectSection(Section::Audio); };
+
+  sampleRateCaption.setText("Taxa de amostragem", juce::dontSendNotification);
+  sampleRateCaption.setFont(segoe(12.0f));
+  sampleRateCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(sampleRateCaption);
+
+  sampleRateBox.addItem("44.1 kHz", 44100);
+  sampleRateBox.addItem("48 kHz", 48000);
+  sampleRateBox.addItem("96 kHz", 96000);
+  sampleRateBox.setSelectedId(48000, juce::dontSendNotification);
+  addAndMakeVisible(sampleRateBox);
+
+  bufferCaption.setText("Buffer (latência)", juce::dontSendNotification);
+  bufferCaption.setFont(segoe(12.0f));
+  bufferCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(bufferCaption);
+
+  bufferBox.addItem("64 samples", 64);
+  bufferBox.addItem("128 samples", 128);
+  bufferBox.addItem("256 samples", 256);
+  bufferBox.addItem("512 samples", 512);
+  bufferBox.addItem("1024 samples", 1024);
+  bufferBox.setSelectedId(256, juce::dontSendNotification);
+  addAndMakeVisible(bufferBox);
+
+  devicesCaption.setText("Dispositivos de áudio disponíveis", juce::dontSendNotification);
+  devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
+  devicesCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(devicesCaption);
+
+  deviceList.setModel(&deviceModel);
+  deviceList.setColour(juce::ListBox::backgroundColourId, surface);
+  deviceList.setColour(juce::ListBox::outlineColourId, border);
+  deviceList.setRowHeight(28);
+  addAndMakeVisible(deviceList);
+
+  syncCaption.setText("Sincronização", juce::dontSendNotification);
+  syncCaption.setFont(segoe(12.0f, juce::Font::bold));
+  syncCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(syncCaption);
+
+  syncSourceCaption.setText("Fonte", juce::dontSendNotification);
+  syncSourceCaption.setFont(segoe(11.0f));
+  syncSourceCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(syncSourceCaption);
+
+  syncSourceBox.addItem("LTC", 1);
+  syncSourceBox.addItem("MTC", 2);
+  syncSourceBox.addItem("Interno", 3);
+  syncSourceBox.setSelectedId(1, juce::dontSendNotification);
+  addAndMakeVisible(syncSourceBox);
+
+  frameRateCaption.setText("Taxa de frames", juce::dontSendNotification);
+  frameRateCaption.setFont(segoe(11.0f));
+  frameRateCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(frameRateCaption);
+
+  frameRateBox.addItem("24 fps", 24);
+  frameRateBox.addItem("25 fps", 25);
+  frameRateBox.addItem("29.97 fps", 2997);
+  frameRateBox.addItem("30 fps", 30);
+  frameRateBox.setSelectedId(25, juce::dontSendNotification);
+  addAndMakeVisible(frameRateBox);
+
+  lockStatusLabel.setFont(segoe(12.0f, juce::Font::bold));
+  lockStatusLabel.setJustificationType(juce::Justification::centred);
+  addAndMakeVisible(lockStatusLabel);
+  setSyncLocked(true);
+
+  cancelButton.setColour(juce::TextButton::buttonColourId, surface);
+  cancelButton.setColour(juce::TextButton::textColourOffId, text);
+  applyButton.setColour(juce::TextButton::buttonColourId, accent);
+  applyButton.setColour(juce::TextButton::textColourOffId, background);
+  addAndMakeVisible(cancelButton);
+  addAndMakeVisible(applyButton);
+
+  cancelButton.onClick = [this]
+  {
+    if (onCancel)
+      onCancel();
+  };
+
+  applyButton.onClick = [this]
+  {
+    if (onApply)
+      onApply(getDraftSampleRate(), getDraftBufferSize());
+  };
+
+  selectSection(Section::Audio);
+}
+
+void SettingsView::paint(juce::Graphics& g)
+{
+  using namespace tokens;
+
+  g.fillAll(background);
+  g.setColour(panel);
+  g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f);
+  g.setColour(border);
+  g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f, 1.0f);
+
+  if (! navBounds.isEmpty())
+  {
+    g.setColour(surface);
+    g.fillRoundedRectangle(navBounds.toFloat(), 8.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(navBounds.toFloat(), 8.0f, 1.0f);
+  }
+
+  if (! contentBounds.isEmpty())
+  {
+    g.setColour(surface);
+    g.fillRoundedRectangle(contentBounds.toFloat(), 8.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(contentBounds.toFloat(), 8.0f, 1.0f);
+  }
+
+  if (section == Section::Audio && ! syncBounds.isEmpty())
+  {
+    g.setColour(panel);
+    g.fillRoundedRectangle(syncBounds.toFloat(), 8.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(syncBounds.toFloat(), 8.0f, 1.0f);
+  }
+
+  if (section == Section::Geral && ! contentBounds.isEmpty())
+  {
+    g.setColour(textSecondary);
+    g.setFont(segoe(13.0f));
+    g.drawFittedText("Preferências gerais do projecto (nome, idioma da UI e arranque) "
+                     "ficam disponíveis nas próximas iterações.",
+                     contentBounds.reduced(16),
+                     juce::Justification::topLeft, 4);
+  }
+}
+
+void SettingsView::resized()
+{
+  auto area = getLocalBounds().reduced(14);
+  titleLabel.setBounds(area.removeFromTop(26));
+  area.removeFromTop(8);
+
+  auto footer = area.removeFromBottom(40);
+  applyButton.setBounds(footer.removeFromRight(110));
+  footer.removeFromRight(8);
+  cancelButton.setBounds(footer.removeFromRight(110));
+
+  area.removeFromBottom(10);
+
+  navBounds = area.removeFromLeft(160);
+  area.removeFromLeft(12);
+  contentBounds = area;
+
+  {
+    auto nav = navBounds.reduced(10);
+    geralButton.setBounds(nav.removeFromTop(34));
+    nav.removeFromTop(8);
+    audioButton.setBounds(nav.removeFromTop(34));
+  }
+
+  auto content = contentBounds.reduced(14);
+  if (section == Section::Audio)
+  {
+    sampleRateCaption.setBounds(content.removeFromTop(18));
+    sampleRateBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
+    content.removeFromTop(10);
+    bufferCaption.setBounds(content.removeFromTop(18));
+    bufferBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
+    content.removeFromTop(14);
+    devicesCaption.setBounds(content.removeFromTop(20));
+    deviceList.setBounds(content.removeFromTop(juce::jmin(120, content.getHeight() / 2)));
+    content.removeFromTop(12);
+
+    syncBounds = content.removeFromTop(120);
+    auto sync = syncBounds.reduced(12);
+    syncCaption.setBounds(sync.removeFromTop(20));
+    auto row = sync.removeFromTop(28);
+    syncSourceCaption.setBounds(row.removeFromLeft(48));
+    syncSourceBox.setBounds(row.removeFromLeft(100));
+    row.removeFromLeft(16);
+    frameRateCaption.setBounds(row.removeFromLeft(100));
+    frameRateBox.setBounds(row.removeFromLeft(110));
+    sync.removeFromTop(10);
+    lockStatusLabel.setBounds(sync.removeFromTop(28).removeFromLeft(220));
+  }
+  else
+  {
+    syncBounds = {};
+  }
+}
+
+void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames)
+{
+  auto ensureItem = [](juce::ComboBox& box, int itemId, const juce::String& label)
+  {
+    bool found = false;
+    for (int i = 0; i < box.getNumItems(); ++i)
+    {
+      if (box.getItemId(i) == itemId)
+      {
+        found = true;
+        break;
+      }
+    }
+    if (! found)
+      box.addItem(label, itemId);
+    box.setSelectedId(itemId, juce::dontSendNotification);
+  };
+
+  ensureItem(sampleRateBox, sampleRate,
+             sampleRate >= 1000 ? juce::String(sampleRate / 1000.0, 1) + " kHz"
+                                : juce::String(sampleRate) + " Hz");
+  ensureItem(bufferBox, bufferSize, juce::String(bufferSize) + " samples");
+
+  devices = deviceNames;
+  if (devices.isEmpty())
+    devices.add("(nenhum dispositivo detectado)");
+
+  deviceList.updateContent();
+  deviceList.repaint();
+  repaint();
+}
+
+void SettingsView::setSyncLocked(bool locked)
+{
+  using namespace tokens;
+  syncLocked = locked;
+  lockStatusLabel.setText(locked ? "Bloqueado (LTC, 25 fps)" : "Desbloqueado",
+                          juce::dontSendNotification);
+  lockStatusLabel.setColour(juce::Label::textColourId, locked ? playing : warning);
+  lockStatusLabel.setColour(juce::Label::backgroundColourId,
+                            locked ? playing.withAlpha(0.18f) : warning.withAlpha(0.18f));
+  repaint();
+}
+
+int SettingsView::getDraftSampleRate() const
+{
+  return sampleRateBox.getSelectedId();
+}
+
+int SettingsView::getDraftBufferSize() const
+{
+  return bufferBox.getSelectedId();
+}
+
+void SettingsView::selectSection(Section next)
+{
+  section = next;
+  styleNavButton(geralButton, section == Section::Geral);
+  styleNavButton(audioButton, section == Section::Audio);
+  updateSectionVisibility();
+  resized();
+  repaint();
+}
+
+void SettingsView::updateSectionVisibility()
+{
+  const bool audio = section == Section::Audio;
+  sampleRateCaption.setVisible(audio);
+  sampleRateBox.setVisible(audio);
+  bufferCaption.setVisible(audio);
+  bufferBox.setVisible(audio);
+  devicesCaption.setVisible(audio);
+  deviceList.setVisible(audio);
+  syncCaption.setVisible(audio);
+  syncSourceCaption.setVisible(audio);
+  syncSourceBox.setVisible(audio);
+  frameRateCaption.setVisible(audio);
+  frameRateBox.setVisible(audio);
+  lockStatusLabel.setVisible(audio);
+}
+
+void SettingsView::styleNavButton(juce::TextButton& button, bool active)
+{
+  using namespace tokens;
+  button.setColour(juce::TextButton::buttonColourId, active ? accent : surface);
+  button.setColour(juce::TextButton::textColourOffId, active ? background : text);
+}
+
+int SettingsView::DeviceListModel::getNumRows()
+{
+  return owner.devices.size();
+}
+
+void SettingsView::DeviceListModel::paintListBoxItem(int rowNumber, juce::Graphics& g,
+                                                    int width, int height, bool rowIsSelected)
+{
+  using namespace tokens;
+  if (! juce::isPositiveAndBelow(rowNumber, owner.devices.size()))
+    return;
+
+  if (rowIsSelected)
+  {
+    g.setColour(accent.withAlpha(0.25f));
+    g.fillRect(0, 0, width, height);
+  }
+
+  g.setColour(text);
+  g.setFont(SettingsView::segoe(12.0f));
+  g.drawText(owner.devices[rowNumber], 10, 0, width - 20, height, juce::Justification::centredLeft);
+}
+}
