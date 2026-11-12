@@ -258,8 +258,79 @@ bool AppSession::applyAudioSettings(int sampleRate, int bufferSize,
   projectStore.getProjectMutable().bufferSize = bufferSize;
   projectStore.markDirty();
   audioEngine.setBuses(projectStore.getProject().buses);
+
+  const auto& project = projectStore.getProject();
+  juce::String paLabel;
+  juce::String clickLabel;
+  for (const auto& entry : project.routing)
+  {
+    if (entry.busId == "bus.pa" && paLabel.isEmpty())
+      paLabel = entry.deviceLabel;
+    if (entry.busId == "bus.click" && clickLabel.isEmpty())
+      clickLabel = entry.deviceLabel;
+  }
+  for (const auto& bus : project.buses)
+  {
+    if (bus.id == "bus.pa" && paLabel.isEmpty())
+      paLabel = bus.deviceLabel;
+    if ((bus.id == "bus.click" || bus.role.equalsIgnoreCase("Click")) && clickLabel.isEmpty())
+      clickLabel = bus.deviceLabel;
+  }
+
+  if (clickLabel.isNotEmpty() && ! clickLabel.equalsIgnoreCase(paLabel))
+  {
+    juce::String secondaryError;
+    if (! audioEngine.openSecondaryOutput(clickLabel, sampleRate, bufferSize, secondaryError))
+    {
+      statusMessage = cuedeck::u8s(u8"PA aplicado. A saída do click ficou em silêncio: ") + secondaryError;
+      return true;
+    }
+
+    statusMessage = cuedeck::u8s(u8"Áudio aplicado: ") + juce::String(sampleRate) + " Hz, buffer "
+                    + juce::String(bufferSize)
+                    + cuedeck::u8s(u8". Click na saída secundária, sem sincronismo de amostra com o PA.");
+    return true;
+  }
+
+  audioEngine.closeSecondaryOutput();
   statusMessage = cuedeck::u8s(u8"Áudio aplicado: ") + juce::String(sampleRate) + " Hz, buffer "
                   + juce::String(bufferSize);
   return true;
+}
+
+bool AppSession::startMasterRecording(juce::String& error)
+{
+  const auto directory = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                           .getChildFile("CueDeck")
+                           .getChildFile("Recordings");
+  if (! audioEngine.startMasterRecording(directory, {}, 24, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+  statusMessage = audioEngine.masterRecordingStatus();
+  return true;
+}
+
+void AppSession::stopMasterRecording()
+{
+  audioEngine.stopMasterRecording();
+  statusMessage = audioEngine.masterRecordingStatus();
+}
+
+void AppSession::cancelMasterRecording()
+{
+  audioEngine.cancelMasterRecording();
+  statusMessage = audioEngine.masterRecordingStatus();
+}
+
+bool AppSession::isMasterRecording() const noexcept
+{
+  return audioEngine.isMasterRecording();
+}
+
+juce::String AppSession::masterRecordingStatus() const
+{
+  return audioEngine.masterRecordingStatus();
 }
 }

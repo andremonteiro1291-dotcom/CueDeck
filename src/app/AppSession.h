@@ -67,6 +67,14 @@ public:
   bool importAudioForPad(int padNumber, juce::String& error);
   bool applyAudioSettings(int sampleRate, int bufferSize,
                           const juce::String& deviceName, juce::String& error);
+
+  /** Grava só o master PA por omissão. Não inclui LTC, click nem preview. */
+  bool startMasterRecording(juce::String& error);
+  void stopMasterRecording();
+  void cancelMasterRecording();
+  bool isMasterRecording() const noexcept;
+  juce::String masterRecordingStatus() const;
+
   void tick(double deltaSec);
 
 private:

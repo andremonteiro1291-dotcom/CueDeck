@@ -56,6 +56,50 @@ SettingsView::SettingsView()
   clockNote.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(clockNote);
 
+  secondaryStatusLabel.setFont(segoe(12.0f));
+  secondaryStatusLabel.setColour(juce::Label::textColourId, text);
+  secondaryStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  secondaryStatusLabel.setMinimumHorizontalScale(0.65f);
+  secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: sem estado."), juce::dontSendNotification);
+  addAndMakeVisible(secondaryStatusLabel);
+
+  masterRecordCaption.setText(cuedeck::u8s(u8"Gravação do master (PA)"), juce::dontSendNotification);
+  masterRecordCaption.setFont(segoe(12.0f, juce::Font::bold));
+  masterRecordCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(masterRecordCaption);
+
+  masterRecordStatusLabel.setFont(segoe(12.0f));
+  masterRecordStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  masterRecordStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  masterRecordStatusLabel.setMinimumHorizontalScale(0.65f);
+  masterRecordStatusLabel.setText(cuedeck::u8s(u8"Sem gravação."), juce::dontSendNotification);
+  addAndMakeVisible(masterRecordStatusLabel);
+
+  startMasterRecordButton.setColour(juce::TextButton::buttonColourId, surface);
+  startMasterRecordButton.setColour(juce::TextButton::textColourOffId, text);
+  stopMasterRecordButton.setColour(juce::TextButton::buttonColourId, surface);
+  stopMasterRecordButton.setColour(juce::TextButton::textColourOffId, text);
+  cancelMasterRecordButton.setColour(juce::TextButton::buttonColourId, surface);
+  cancelMasterRecordButton.setColour(juce::TextButton::textColourOffId, text);
+  addAndMakeVisible(startMasterRecordButton);
+  addAndMakeVisible(stopMasterRecordButton);
+  addAndMakeVisible(cancelMasterRecordButton);
+  startMasterRecordButton.onClick = [this]
+  {
+    if (onStartMasterRecording)
+      onStartMasterRecording();
+  };
+  stopMasterRecordButton.onClick = [this]
+  {
+    if (onStopMasterRecording)
+      onStopMasterRecording();
+  };
+  cancelMasterRecordButton.onClick = [this]
+  {
+    if (onCancelMasterRecording)
+      onCancelMasterRecording();
+  };
+
   devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio disponíveis"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
   devicesCaption.setColour(juce::Label::textColourId, text);
@@ -203,7 +247,19 @@ void SettingsView::resized()
     devicesCaption.setBounds(content.removeFromTop(20));
     deviceList.setBounds(content.removeFromTop(juce::jmin(100, content.getHeight() / 3)));
     content.removeFromTop(6);
-    clockNote.setBounds(content.removeFromTop(32));
+    clockNote.setBounds(content.removeFromTop(28));
+    content.removeFromTop(4);
+    secondaryStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(8);
+    masterRecordCaption.setBounds(content.removeFromTop(20));
+    masterRecordStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
+    auto recordRow = content.removeFromTop(28);
+    startMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
+    recordRow.removeFromLeft(8);
+    stopMasterRecordButton.setBounds(recordRow.removeFromLeft(80));
+    recordRow.removeFromLeft(8);
+    cancelMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
     content.removeFromTop(8);
 
     syncBounds = content.removeFromTop(120);
@@ -256,6 +312,22 @@ void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArr
   repaint();
 }
 
+void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
+{
+  const auto value = status.isNotEmpty() ? status : cuedeck::u8s(u8"sem estado.");
+  secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: ") + value,
+                               juce::dontSendNotification);
+}
+
+void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
+{
+  masterRecordStatusLabel.setText(status.isNotEmpty() ? status : cuedeck::u8s(u8"Sem gravação."),
+                                  juce::dontSendNotification);
+  startMasterRecordButton.setEnabled(! recording);
+  stopMasterRecordButton.setEnabled(recording);
+  cancelMasterRecordButton.setEnabled(recording);
+}
+
 void SettingsView::setSyncLocked(bool locked)
 {
   using namespace tokens;
@@ -306,6 +378,12 @@ void SettingsView::updateSectionVisibility()
   devicesCaption.setVisible(audio);
   deviceList.setVisible(audio);
   clockNote.setVisible(audio);
+  secondaryStatusLabel.setVisible(audio);
+  masterRecordCaption.setVisible(audio);
+  masterRecordStatusLabel.setVisible(audio);
+  startMasterRecordButton.setVisible(audio);
+  stopMasterRecordButton.setVisible(audio);
+  cancelMasterRecordButton.setVisible(audio);
   syncCaption.setVisible(audio);
   syncSourceCaption.setVisible(audio);
   syncSourceBox.setVisible(audio);

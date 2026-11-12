@@ -176,7 +176,8 @@ void MainComponent::wireCallbacks()
   {
     session.cues().selectByIndex(row);
     if (const auto* cue = session.cues().selectedCue())
-      if (! cue->type.trim().equalsIgnoreCase("Group"))
+      if (! cue->type.trim().equalsIgnoreCase("Group")
+          && ! cue->type.trim().equalsIgnoreCase("Playlist"))
         groupCandidateId = cue->id;
     refreshAll();
   };
@@ -191,20 +192,8 @@ void MainComponent::wireCallbacks()
   };
   cueInspector.onDurationChanged = [this](const juce::String& cueId, double durationSec)
   {
-    // updateCueDuration ainda não existe. Grava durationSec no projecto mutável.
-    bool found = false;
-    for (auto& cue : session.store().getProjectMutable().cues)
-    {
-      if (cue.id != cueId)
-        continue;
-      cue.durationSec = juce::jmax(0.0, durationSec);
-      found = true;
-      break;
-    }
-    if (! found)
+    if (! session.store().updateCueDuration(cueId, durationSec))
       return;
-
-    session.store().markDirty();
     session.cues().setCues(session.store().getProject().cues);
     session.cues().selectById(cueId);
     refreshAll();
@@ -325,6 +314,22 @@ void MainComponent::wireCallbacks()
   };
 
   settingsView.onCancel = [this] { refreshAll(); };
+  settingsView.onStartMasterRecording = [this]
+  {
+    juce::String error;
+    session.startMasterRecording(error);
+    refreshAll();
+  };
+  settingsView.onStopMasterRecording = [this]
+  {
+    session.stopMasterRecording();
+    refreshAll();
+  };
+  settingsView.onCancelMasterRecording = [this]
+  {
+    session.cancelMasterRecording();
+    refreshAll();
+  };
 }
 
 void MainComponent::paint(juce::Graphics& g)
@@ -479,7 +484,9 @@ void MainComponent::refreshAll()
   topBar.setSaved(! session.store().isDirty());
   topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + cuedeck::u8s(u8" Hz · ")
                        + juce::String(session.engine().bufferSize()) + cuedeck::u8s(u8" · ")
-                       + session.engine().deviceStatus());
+                       + session.engine().deviceStatus()
+                       + cuedeck::u8s(u8" · ")
+                       + session.engine().secondaryStatus());
   topBar.setTimecode(juce::String(session.timecode().getDisplayString()));
 
   if (const auto* next = session.cues().standbyCue())
@@ -555,6 +562,9 @@ void MainComponent::refreshAll()
   settingsView.refresh(project.sampleRate, project.bufferSize,
                        session.engine().getAvailableDeviceNames());
   settingsView.setSyncLocked(session.timecode().isLocked());
+  settingsView.setSecondaryDeviceStatus(session.engine().secondaryStatus());
+  settingsView.setMasterRecordingStatus(session.masterRecordingStatus(),
+                                        session.isMasterRecording());
   if (auto* rearm = rearmButton(*this))
   {
     const bool panicked = session.engine().isPanicked();

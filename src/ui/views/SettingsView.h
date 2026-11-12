@@ -20,9 +20,14 @@ public:
 
   std::function<void(int sampleRate, int bufferSize)> onApply;
   std::function<void()> onCancel;
+  std::function<void()> onStartMasterRecording;
+  std::function<void()> onStopMasterRecording;
+  std::function<void()> onCancelMasterRecording;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
   void setSyncLocked(bool locked);
+  void setSecondaryDeviceStatus(const juce::String& status);
+  void setMasterRecordingStatus(const juce::String& status, bool recording);
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
@@ -50,6 +55,12 @@ private:
   juce::Label devicesCaption;
   juce::ListBox deviceList { "Dispositivos" };
   juce::Label clockNote;
+  juce::Label secondaryStatusLabel;
+  juce::Label masterRecordCaption;
+  juce::Label masterRecordStatusLabel;
+  juce::TextButton startMasterRecordButton { cuedeck::u8s(u8"Gravar master") };
+  juce::TextButton stopMasterRecordButton { cuedeck::u8s(u8"Parar") };
+  juce::TextButton cancelMasterRecordButton { cuedeck::u8s(u8"Cancelar toma") };
 
   juce::Label syncCaption;
   juce::Label syncSourceCaption;
