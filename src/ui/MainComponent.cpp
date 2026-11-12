@@ -1026,6 +1026,9 @@ void MainComponent::refreshAll()
   topBar.setSaved(! session.store().isDirty());
   topBar.setEngineInfo(juce::String(session.engine().sampleRate()) + cuedeck::u8s(u8" Hz · ")
                        + juce::String(session.engine().bufferSize()) + cuedeck::u8s(u8" · ")
+                       + juce::String((int) project.cues.size()) + cuedeck::u8s(u8" cues · ")
+                       + juce::String(session.engine().activeVoiceCount()) + cuedeck::u8s(u8"/")
+                       + juce::String(cuedeck::audio::AudioEngine::kMaxVoices) + cuedeck::u8s(u8" · ")
                        + session.engine().deviceStatus()
                        + cuedeck::u8s(u8" · ")
                        + session.engine().secondaryStatus());
