@@ -50,12 +50,13 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Cue Fade de bus | `AudioEngine::fadeBusGainDb` + dispatcher | demo cue 10; `fade_stop_math` (stop) | parcial (rampa linear por bloco; sem curva dB) |
 | Reabertura após falha parada | `SessionLock` | aviso status; sem autoplay | feito |
 | Stream Deck / Companion | `praticas-stream-deck.md` | expansão | pendente (atalhos/MIDI entretanto) |
-| MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/cc path; sem SysEx arbitrário) |
+| MIDI Send cue | `MidiSendParser` + `CommandDispatcher` | `midi_send_cue` | feito (note/noteoff/cc/pc/pb/cp/kp; sem SysEx arbitrário) |
 | Timecode cue | `CommandDispatcher` + `TimecodeClock` | `timecode_cue` | feito (posiciona TC interno; sem LTC OUT) |
 | Recall de snapshots | `ProjectStore.snapshots` + `onSnapshotRecall` | `project_roundtrip`, `snapshot_recall` | parcial (só gains de bus; sem plugins) |
 | Captura de snapshot | `ProjectStore::captureBusGainsSnapshot` + Definições | `snapshot_recall` | parcial (só gains; bloqueado em Espetáculo) |
 | Remover snapshot | `removeLastSnapshot` + Definições | UI; limpa mediaPath de cues Snapshot | feito |
-| Preflight números/grupos | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child` | feito |
+| Preflight números/grupos/paths | `PreflightService` | `cue.duplicate-number`, `group.empty`, `group.orphan-child`, `midisend.invalid`, `timecode.invalid` | feito |
+| Guardar como / Reabrir ficheiro | `MainComponent` FileChooser + `saveProjectToFile` | UI; bloqueado em Espetáculo | feito |
 | Cue MidiSend NoteOff path | `MidiSendParser` | `midi_send_cue` | feito |
 
 ## Próxima fatia exacta
