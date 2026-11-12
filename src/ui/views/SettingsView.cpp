@@ -446,6 +446,8 @@ SettingsView::SettingsView()
   syncSourceBox.addItem("MTC", 2);
   syncSourceBox.addItem("Interno", 3);
   syncSourceBox.setSelectedId(1, juce::dontSendNotification);
+  // Cosmético neste marco: sem bus TC / hardware — não altera o motor.
+  syncSourceBox.setEnabled(false);
   addAndMakeVisible(syncSourceBox);
 
   frameRateCaption.setText("Taxa de frames", juce::dontSendNotification);
@@ -458,7 +460,15 @@ SettingsView::SettingsView()
   frameRateBox.addItem("29.97 fps", 2997);
   frameRateBox.addItem("30 fps", 30);
   frameRateBox.setSelectedId(25, juce::dontSendNotification);
+  frameRateBox.setEnabled(false);
   addAndMakeVisible(frameRateBox);
+
+  syncCosmeticNote.setText(cuedeck::u8s(u8"Fonte/fps: só leitura neste marco (sem LTC/MTC físico nem bus TC)."),
+                           juce::dontSendNotification);
+  syncCosmeticNote.setFont(segoe(11.0f));
+  syncCosmeticNote.setColour(juce::Label::textColourId, warning);
+  syncCosmeticNote.setMinimumHorizontalScale(0.65f);
+  addAndMakeVisible(syncCosmeticNote);
 
   lockStatusLabel.setFont(segoe(12.0f, juce::Font::bold));
   lockStatusLabel.setJustificationType(juce::Justification::centred);
@@ -694,7 +704,7 @@ void SettingsView::resized()
     cancelMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
     content.removeFromTop(8);
 
-    syncBounds = content.removeFromTop(120);
+    syncBounds = content.removeFromTop(140);
     auto sync = syncBounds.reduced(12);
     syncCaption.setBounds(sync.removeFromTop(20));
     auto row = sync.removeFromTop(28);
@@ -703,7 +713,9 @@ void SettingsView::resized()
     row.removeFromLeft(16);
     frameRateCaption.setBounds(row.removeFromLeft(100));
     frameRateBox.setBounds(row.removeFromLeft(110));
-    sync.removeFromTop(10);
+    sync.removeFromTop(4);
+    syncCosmeticNote.setBounds(sync.removeFromTop(18));
+    sync.removeFromTop(6);
     lockStatusLabel.setBounds(sync.removeFromTop(28).removeFromLeft(220));
     sync.removeFromTop(6);
     auto lossRow = sync.removeFromTop(28);
@@ -1103,6 +1115,7 @@ void SettingsView::updateSectionVisibility()
   syncSourceBox.setVisible(audio);
   frameRateCaption.setVisible(audio);
   frameRateBox.setVisible(audio);
+  syncCosmeticNote.setVisible(audio);
   lockStatusLabel.setVisible(audio);
   clockLossCaption.setVisible(audio);
   clockLossPolicyBox.setVisible(audio);

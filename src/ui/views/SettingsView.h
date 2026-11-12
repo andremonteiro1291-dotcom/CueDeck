@@ -173,6 +173,7 @@ private:
   juce::ComboBox syncSourceBox;
   juce::Label frameRateCaption;
   juce::ComboBox frameRateBox;
+  juce::Label syncCosmeticNote;
   juce::Label lockStatusLabel;
   juce::Label clockLossCaption;
   juce::ComboBox clockLossPolicyBox;
