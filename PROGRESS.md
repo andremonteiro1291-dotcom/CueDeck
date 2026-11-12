@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-**HEAD:** (actualizar após commit) — manual Configurações · Clique pad · TimecodeClock · **35/35** CTest.
+**HEAD:** `e645d14` — manual Configurações · Clique pad · TimecodeClock · **35/35** CTest.
 
 Build Release. Sem certificação de hardware. MSI exit 2 sem WiX.
 
