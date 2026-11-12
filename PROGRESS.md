@@ -4,13 +4,13 @@
 
 ## Checkpoint
 
-**HEAD:** `a7b4a1d` — Espetáculo hints (Pads/Settings/Inspector/Mixer/Routing) · atalhos · .bak · filtro · MMC/MSC · preflight.
+**HEAD:** `505e98a` — Espetáculo hints em todas as vistas · atalhos · .bak · filtro · MMC/MSC · preflight · diagnóstico.
 
-Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware. Coordenador a solo.
+Build Release + **32/32** CTest. Pacote portátil regenerado. MSI exit 2 sem WiX. Sem certificação de hardware.
 
 ### Entregue nesta continuação overnight
 
-Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro · restaurar .bak · MMC/MSC recusas · preflight · avisos Espetáculo em Mixer/Routing/Inspector/Pads/Settings · bloquear Aplicar · gitignore · diagnóstico · Check-WindowsToolchain
+Ctrl+1…6 · Ctrl+E/Ctrl+Shift+D · filtro · restaurar .bak · MMC/MSC recusas · preflight · avisos Espetáculo (Cues/Pads/Mixer/Routing/Inspector/Settings/Timeline) · bloquear Aplicar · gitignore · diagnóstico · Check-WindowsToolchain
 
 ### Ainda por fazer (hardware / fase maior)
 
