@@ -774,6 +774,13 @@ void MainComponent::wireCallbacks()
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onCopyProjectPath = [this]
+  {
+    const auto path = session.demoProjectPath().getFullPathName();
+    juce::SystemClipboard::copyTextToClipboard(path);
+    statusBar.setText(cuedeck::u8s(u8"Caminho do projecto na área de transferência: ") + path,
+                      juce::dontSendNotification);
+  };
   settingsView.onOpenRecentProject = [this](const juce::File& file)
   {
     juce::String error;
