@@ -881,6 +881,18 @@ juce::var ProjectStore::toVar() const
     o->setProperty("solo", b.solo);
     o->setProperty("deviceLabel", b.deviceLabel);
     o->setProperty("accentHex", b.accentHex);
+    juce::Array<juce::var> plugins;
+    for (const auto& plugin : b.pluginChain.plugins)
+    {
+      auto* entry = new juce::DynamicObject();
+      entry->setProperty("id", plugin.id);
+      entry->setProperty("name", plugin.name);
+      entry->setProperty("pluginIdentifier", plugin.pluginIdentifier);
+      entry->setProperty("stateXml", plugin.stateXml);
+      entry->setProperty("enabled", plugin.enabled);
+      plugins.add(juce::var(entry));
+    }
+    o->setProperty("pluginChain", juce::var(plugins));
     buses.add(juce::var(o));
   }
   root->setProperty("buses", juce::var(buses));
@@ -1011,6 +1023,25 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
         if (mode.isNotEmpty())
           c.groupMode = mode;
       }
+      // Restaurar a ordem, o estado e o bypass sem carregar código externo.
+      if (auto* plugins = item["pluginChain"].getArray())
+      {
+        for (const auto& entry : *plugins)
+        {
+          if (! entry.isObject())
+          {
+            error = cuedeck::u8s(u8"Entrada inválida na cadeia de plugins.");
+            return false;
+          }
+          PluginDefinition plugin;
+          plugin.id = entry.getProperty("id", {}).toString();
+          plugin.name = entry.getProperty("name", {}).toString();
+          plugin.pluginIdentifier = entry.getProperty("pluginIdentifier", {}).toString();
+          plugin.stateXml = entry.getProperty("stateXml", {}).toString();
+          plugin.enabled = (bool) entry.getProperty("enabled", true);
+          c.pluginChain.plugins.push_back(std::move(plugin));
+        }
+      }
       next.cues.push_back(std::move(c));
     }
   }
@@ -1028,6 +1059,24 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       b.solo = (bool) item.getProperty("solo", false);
       b.deviceLabel = item.getProperty("deviceLabel", "WASAPI default").toString();
       b.accentHex = item.getProperty("accentHex", "54C78A").toString();
+      if (auto* plugins = item["pluginChain"].getArray())
+      {
+        for (const auto& entry : *plugins)
+        {
+          if (! entry.isObject())
+          {
+            error = cuedeck::u8s(u8"Entrada inválida na cadeia de plugins da saída.");
+            return false;
+          }
+          PluginDefinition plugin;
+          plugin.id = entry.getProperty("id", {}).toString();
+          plugin.name = entry.getProperty("name", {}).toString();
+          plugin.pluginIdentifier = entry.getProperty("pluginIdentifier", {}).toString();
+          plugin.stateXml = entry.getProperty("stateXml", {}).toString();
+          plugin.enabled = (bool) entry.getProperty("enabled", true);
+          b.pluginChain.plugins.push_back(std::move(plugin));
+        }
+      }
       next.buses.push_back(std::move(b));
     }
   }

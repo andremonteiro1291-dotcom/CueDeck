@@ -56,7 +56,7 @@ struct CueDefinition
   juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
   /** Plugin chain para esta cue. */
-  struct PluginChain { std::vector<PluginDefinition> plugins; } pluginChain;
+  PluginChain pluginChain;
   /** Filhos de um Group, na ordem do grupo. Ausente no JSON = vazio. */
   std::vector<juce::String> childCueIds;
   /** Parallel dispara os filhos juntos. Sequential dispara o primeiro e encadeia o resto. Ausente no JSON = Parallel. */
@@ -73,6 +73,8 @@ struct BusDefinition
   bool solo = false;
   juce::String deviceLabel { "WASAPI default" };
   juce::String accentHex { "54C78A" };
+  /** Cadeia de efeitos desta saída, pela ordem de processamento. */
+  PluginChain pluginChain;
 };
 
 struct RoutingEntry

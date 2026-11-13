@@ -9,9 +9,14 @@ int main()
     auto project = cuedeck::persistence::ProjectStore::makeDemoProject();
     auto& cue = project.cues.front();
     const auto id = cue.id;
+    cue.pluginChain.plugins = {
+      { "plugin-a", "Equalizador", "VST3:test.eq", "estado-A", false },
+      { "plugin-b", "Compressor", "VST3:test.comp", "estado-B", true }
+    };
     cue.gainDb = -6.0;
     cue.busSends = { { "bus.pa", -6.0 }, { "bus.palco", -12.0 } };
     project.buses.front().name = "Sala principal";
+    project.buses.front().pluginChain.plugins = cue.pluginChain.plugins;
     project.routing.front() = { "bus.pa", "dev.primary", "Interface de teste", { 2, 3 } };
     cuedeck::persistence::ProjectStore source, copy;
     source.setProject(project);
@@ -19,6 +24,22 @@ int main()
     juce::String reason;
     if (! copy.fromVar(source.toVar(), reason)) return 1;
     const auto& restored = copy.getProject();
+    const auto& plugins = restored.cues.front().pluginChain.plugins;
+    if (plugins.size() != 2 || plugins[0].id != "plugin-a"
+        || plugins[0].pluginIdentifier != "VST3:test.eq"
+        || plugins[0].stateXml != "estado-A" || plugins[0].enabled
+        || plugins[1].id != "plugin-b" || ! plugins[1].enabled)
+    {
+      std::cerr << "Plugin chain state or order lost\n";
+      return 1;
+    }
+    const auto& outputPlugins = restored.buses.front().pluginChain.plugins;
+    if (outputPlugins.size() != 2 || outputPlugins[0].id != "plugin-a"
+        || outputPlugins[0].enabled || outputPlugins[1].stateXml != "estado-B")
+    {
+      std::cerr << "Output plugin chain lost\n";
+      return 1;
+    }
     const auto& sends = restored.cues.front().busSends;
     if (sends.size() != 2 || sends[0].gainDb != -3.0 || sends[1].gainDb != -9.0
         || restored.buses.front().name != "Sala principal"
