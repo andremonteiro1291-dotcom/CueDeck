@@ -15,6 +15,26 @@ struct BusSend
   double gainDb = 0.0;
 };
 
+struct PluginParameter
+{
+  juce::String paramId;
+  juce::String value;
+};
+
+struct PluginDefinition
+{
+  juce::String id;
+  juce::String name;
+  juce::String pluginIdentifier;
+  juce::String stateXml;
+  bool enabled = true;
+};
+
+struct PluginChain
+{
+  std::vector<PluginDefinition> plugins;
+};
+
 struct CueDefinition
 {
   juce::String id;
@@ -35,6 +55,8 @@ struct CueDefinition
   bool loop = false;
   juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
+  /** Plugin chain para esta cue. */
+  struct PluginChain { std::vector<PluginDefinition> plugins; } pluginChain;
   /** Filhos de um Group, na ordem do grupo. Ausente no JSON = vazio. */
   std::vector<juce::String> childCueIds;
   /** Parallel dispara os filhos juntos. Sequential dispara o primeiro e encadeia o resto. Ausente no JSON = Parallel. */

@@ -1,0 +1,4 @@
+CueInspector: tooltips typeHint, sendsLabel
+
+- typeHintLabel: aviso do tipo seleccionado (Stems/OSC/etc.) — limitações honestas
+- sendsLabel: envios busSends do JSON — só leitura; altere pela Saída (bloqueado em Espetáculo)
