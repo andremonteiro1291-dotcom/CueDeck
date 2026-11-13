@@ -852,6 +852,19 @@ juce::var ProjectStore::toVar() const
       childIds.add(childId);
     o->setProperty("childCueIds", juce::var(childIds));
     o->setProperty("groupMode", c.groupMode.isNotEmpty() ? c.groupMode : juce::String("Parallel"));
+    // Serialize pluginChain
+    juce::Array<juce::var> pluginChainArray;
+    for (const auto& plugin : c.pluginChain.plugins)
+    {
+      auto* po = new juce::DynamicObject();
+      po->setProperty("id", plugin.id);
+      po->setProperty("name", plugin.name);
+      po->setProperty("pluginIdentifier", plugin.pluginIdentifier);
+      po->setProperty("stateXml", plugin.stateXml);
+      po->setProperty("enabled", plugin.enabled);
+      pluginChainArray.add(juce::var(po));
+    }
+    o->setProperty("pluginChain", juce::var(pluginChainArray));
     cues.add(juce::var(o));
   }
   root->setProperty("cues", juce::var(cues));
