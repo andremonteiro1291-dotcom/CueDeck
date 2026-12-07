@@ -2,8 +2,11 @@
 #include "audio/OfflineRenderer.h"
 #include "control/CommandDispatcher.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <iostream>
+#include <thread>
 
 namespace cuedeck::audio
 {
@@ -15,18 +18,33 @@ struct AudioEngineTestAccess
     engine.audioDeviceIOCallbackWithContext(nullptr, 0, output.getArrayOfWritePointers(),
                                             output.getNumChannels(), output.getNumSamples(), {});
   }
+  static juce::CriticalSection& engineLock(AudioEngine& engine) { return engine.lock; }
 };
 
 } // namespace cuedeck::audio
 
+void openTestPrimaryDevice(cuedeck::audio::AudioEngine& engine)
+{
+  cuedeck::audio::AudioEngineTestAccess::initialise(engine);
+}
+
+void renderTestBlock(cuedeck::audio::AudioEngine& engine, juce::AudioBuffer<float>& output)
+{
+  cuedeck::audio::AudioEngineTestAccess::render(engine, output);
+}
+
 int runCueInteractionChecks();
 int runPadsInspectorChecks();
+int runMainComponentChecks();
+int runVst3OutputChainChecks();
 int runOutputRoutingTests();
 
 int runAllTests(int argc, char** argv)
 {
   if (argc > 1 && juce::String(argv[1]) == "--ui") return runCueInteractionChecks();
   if (argc > 1 && juce::String(argv[1]) == "--pads") return runPadsInspectorChecks();
+  if (argc > 1 && juce::String(argv[1]) == "--maincomp") return runMainComponentChecks();
+  if (argc > 1 && juce::String(argv[1]) == "--vst3") return runVst3OutputChainChecks();
   return runOutputRoutingTests();
 }
 
@@ -47,8 +65,8 @@ int runOutputRoutingTests()
   auto project = cuedeck::persistence::ProjectStore::makeBlankProject();
   for (auto& bus : project.buses) bus.gainDb = 0.0;
   engine.setBuses(project.buses);
-  engine.setRouting({ { "bus.pa", "dev.primary", "Test", { 0, 1 } },
-                      { "bus.palco", "dev.primary", "Test", { 2, 3 } } });
+  engine.setRouting({ { "bus.pa", "dev.slot.0", "Test", { 0, 1 } },
+                      { "bus.palco", "dev.slot.0", "Test", { 2, 3 } } });
   cuedeck::audio::PlayRegion region;
   region.startSec = 0.1;
   region.endSec = 0.2;
@@ -82,6 +100,56 @@ int runOutputRoutingTests()
   if (engine.playFileToOutputs(fixture.getFile(), { { "bus.preview", 0.0 } },
                                "Missing output", 0.0, "cue-b", {}, error)
       || ! engine.getVoiceSnapshots().empty()) return 10;
+
+  // PREVIEW por role (id diferente de bus.preview) nunca pode vazar para o PA.
+  {
+    auto previewProject = cuedeck::persistence::ProjectStore::makeBlankProject();
+    for (auto& bus : previewProject.buses) bus.gainDb = 0.0;
+    cuedeck::persistence::BusDefinition headphones;
+    headphones.id = "bus.headphones";
+    headphones.name = "Auscultadores";
+    headphones.role = "Preview";
+    headphones.gainDb = 0.0;
+    previewProject.buses.push_back(headphones);
+    engine.setBuses(previewProject.buses);
+    engine.setRouting({});
+    if (! engine.playFileToOutputs(fixture.getFile(), { { "bus.headphones", 0.0 } },
+                                   "Preview role", 0.0, "cue-preview-role", {}, error))
+      return 16;
+    juce::AudioBuffer<float> previewOut(4, 256);
+    cuedeck::audio::AudioEngineTestAccess::render(engine, previewOut);
+    if (previewOut.getMagnitude(0, 256) != 0.0f || previewOut.getMagnitude(1, 256) != 0.0f)
+      return 17;
+    engine.stopCue("cue-preview-role");
+    for (int block = 0; block < 24; ++block)
+      cuedeck::audio::AudioEngineTestAccess::render(engine, previewOut);
+    engine.setRouting({ { "bus.headphones", "dev.wasapi.default", "Auscultadores", { 0, 1 } } });
+    if (engine.playFileToOutputs(fixture.getFile(), { { "bus.headphones", 0.0 } },
+                                 "Preview wasapi", 0.0, "cue-preview-wasapi", {}, error)
+        || ! engine.getVoiceSnapshots().empty())
+      return 18;
+  }
+  engine.setBuses(project.buses);
+  engine.setRouting({ { "bus.pa", "dev.slot.0", "Test", { 0, 1 } },
+                      { "bus.palco", "dev.slot.0", "Test", { 2, 3 } } });
+
+  // Migração legada no motor: dev.primary continua a resolver para o master.
+  {
+    engine.setRouting({ { "bus.pa", "dev.primary", "Test", { 0, 1 } } });
+    if (! engine.playFileToOutputs(fixture.getFile(), { { "bus.pa", 0.0 } },
+                                   "Legacy primary", 0.0, "cue-legacy", {}, error))
+      return 21;
+    juce::AudioBuffer<float> legacyOut(2, 256);
+    cuedeck::audio::AudioEngineTestAccess::render(engine, legacyOut);
+    if (legacyOut.getMagnitude(0, 256) < 0.1f)
+      return 22;
+    engine.stopCue("cue-legacy");
+    for (int block = 0; block < 24; ++block)
+      cuedeck::audio::AudioEngineTestAccess::render(engine, legacyOut);
+  }
+
+  engine.setRouting({ { "bus.pa", "dev.slot.0", "Test", { 0, 1 } },
+                      { "bus.palco", "dev.slot.0", "Test", { 2, 3 } } });
 
   cuedeck::persistence::CueDefinition tc;
   tc.id = "suspended";
@@ -146,6 +214,39 @@ int runOutputRoutingTests()
   dispatcher.onTimecodeCue = [&](const auto&) { called = true; };
   dispatcher.dispatch(cuedeck::control::Command::Go);
   if (called || dispatcher.getLastError().isEmpty() || scheduler.standbyIndex() != 0) return 11;
+
+  // AUDIO-04: o callback não espera se a UI detém o lock — silêncio + miss.
+  {
+    const auto missesBefore = engine.getAudioLockMissCount();
+    std::atomic<bool> lockHeld { false };
+    std::atomic<bool> releaseLock { false };
+    std::thread holder([&engine, &lockHeld, &releaseLock]
+    {
+      const juce::ScopedLock sl(cuedeck::audio::AudioEngineTestAccess::engineLock(engine));
+      lockHeld.store(true, std::memory_order_release);
+      while (! releaseLock.load(std::memory_order_acquire))
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+    while (! lockHeld.load(std::memory_order_acquire))
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    juce::AudioBuffer<float> lockedOut(4, 256);
+    cuedeck::audio::AudioEngineTestAccess::render(engine, lockedOut);
+    if (engine.getAudioLockMissCount() <= missesBefore)
+    {
+      releaseLock.store(true, std::memory_order_release);
+      holder.join();
+      return 19;
+    }
+    if (lockedOut.getMagnitude(0, 256) != 0.0f)
+    {
+      releaseLock.store(true, std::memory_order_release);
+      holder.join();
+      return 20;
+    }
+    releaseLock.store(true, std::memory_order_release);
+    holder.join();
+  }
+
   std::cout << "output_routing_ok\n";
   return 0;
 }

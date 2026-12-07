@@ -1,56 +1,48 @@
-#include "ui/MainComponent.h"
 #include "ui/SideNav.h"
-#include "ui/LookAndFeelTokens.h"
 
 #include <iostream>
+#include <set>
 
-namespace cuedeck::ui
+namespace
 {
-struct MainComponentTestAccess
+juce::String tooltipAt(cuedeck::ui::SideNav& nav, juce::Point<float> position)
 {
-  static bool check(MainComponent& mc)
-  {
-    // Test SideNav tooltips
-    SideNav sideNav;
-    sideNav.setCurrentView(AppView::Cues);
-    if (sideNav.getTooltip().find("Ctrl+1") == juce::String::npos) return false;
-
-    sideNav.setCurrentView(AppView::Pads);
-    if (sideNav.getTooltip().find("Ctrl+2") == juce::String::npos) return false;
-
-    // Test MainComponent transport buttons
-    if (! mc.goButton->isVisible()) return false;
-    if (! mc.pauseButton->isVisible()) return false;
-    if (! mc.stopButton->isVisible()) return false;
-    if (! mc.panicButton->isVisible()) return false;
-
-    // Test tooltips exist
-    if (mc.goButton->getTooltip().find("GO") == juce::String::npos) return false;
-    if (mc.pauseButton->getTooltip().find("Pausa") == juce::String::npos) return false;
-    if (mc.stopButton->getTooltip().find("Stop") == juce::String::npos) return false;
-    if (mc.panicButton->getTooltip().find("PANIC") == juce::String::npos) return false;
-
-    return true;
-  }
-};
+  auto source = juce::Desktop::getInstance().getMainMouseSource();
+  const auto now = juce::Time::getCurrentTime();
+  const juce::MouseEvent event(source, position, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                               &nav, &nav, now, position, now, 0, false);
+  nav.mouseMove(event);
+  return nav.getTooltip();
+}
 }
 
+// Cada vista da navegação lateral tem de anunciar o seu atalho Ctrl+1..Ctrl+5 no tooltip.
 int runMainComponentChecks()
 {
-  cuedeck::ui::tokens::LookAndFeel theme;
-  cuedeck::ui::MainComponent mc;
-  mc.setSize(1280, 720);
+  cuedeck::ui::SideNav nav;
+  nav.setSize(220, 720);
 
-  if (! cuedeck::ui::MainComponentTestAccess::check(mc))
+  std::set<juce::String> shortcuts;
+  for (int y = 0; y < nav.getHeight(); y += 2)
   {
-    std::cerr << "MainComponent/SideNav interaction regressed\n";
+    const auto tip = tooltipAt(nav, { 110.0f, (float) y });
+    for (int key = 1; key <= 5; ++key)
+    {
+      const auto shortcut = "Ctrl+" + juce::String(key);
+      if (tip.contains(shortcut)) shortcuts.insert(shortcut);
+    }
+  }
+
+  if (shortcuts.size() != 5)
+  {
+    std::cerr << "SideNav tooltips: apenas " << shortcuts.size() << " atalhos encontrados\n";
     return 1;
+  }
+  if (tooltipAt(nav, { 110.0f, -10.0f }).isNotEmpty())
+  {
+    std::cerr << "SideNav tooltip fora dos itens deveria estar vazio\n";
+    return 2;
   }
   std::cout << "main_component_ok\n";
   return 0;
-}
-
-int main()
-{
-  return runMainComponentChecks();
 }

@@ -47,6 +47,7 @@ private:
                         bool rowIsSelected) override;
   void listBoxItemClicked(int row, const juce::MouseEvent& event) override;
   void selectedRowsChanged(int lastRowSelected) override;
+  juce::var getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe) override;
 
   void applyFilter();
   void syncSelection();

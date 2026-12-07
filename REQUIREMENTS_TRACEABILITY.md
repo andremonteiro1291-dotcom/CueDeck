@@ -1,5 +1,7 @@
 # REQUIREMENTS_TRACEABILITY — CueDeck
 
+> **Baseline (2026-12-07):** `ctest -C Release` → **40/40** com binários recompilados. Contagens anteriores neste ficheiro ("39/39", etc.) são históricas. VST3 host por master bus: IAudioProcessor + teste real; IComponent state/bypass host feitos; falta compensação de latency entre buses e host OOP. PREVIEW/CLICK: id+role no motor.
+
 **Revisão UX:** lista uniforme, preparação GO explícita, seleção persistente por ID, inspetor com separadores e confirmação síncrona de texto. Evidência: `cue_interaction`, `scheduler_standby` e captura inspecionada em `build/ui-preview/cues-workspace.png`. Build Release e 37/37 CTests aprovados; janela completa por validar interativamente. LTC/MTC mantêm-se suspensos.
 
 ## Atualização Codex — 2026-11-12
@@ -53,7 +55,7 @@ Mapa requisito → módulo → teste → estado → evidência. Actualizado na s
 | Falha do dispositivo PA sem fallback | `AudioEngine.audioDeviceStopped` | preflight `device.primary-down` | parcial (isolado; sem ensaio de hardware) |
 | LTC ciclo sintético | `TimecodeClock` / fixtures | `ltc_roundtrip`, `ltc_rates` | parcial (sintético; hardware pendente) |
 | MTC / LTC físico IN/OUT | `MtcQuarterFrameDecoder` + `renderLtcAudioFrame` | `mtc_quarter_frame`, `ltc_roundtrip` | parcial (IN sintético; OUT = fixture áudio; hardware/bus TC pendente) |
-| VST3 probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (em processo; isolamento OOP pendente) |
+| VST3 host probe honesto | `PluginHostController` / `PluginHostProbe` | `vst3_probe_honest` (`outOfProcessHosting=false`) | parcial (host em processo; IConnectionPoint OOP pendente) |
 | Stems cursor comum | dispatcher recusa Stems no GO | mensagem de erro | parcial (recusa honesta; cursor real pendente) |
 | Instalador / portátil Windows | `Package-CueDeckPortable.ps1` + `packaging/CueDeck.wxs` | `Build-CueDeckMsi.ps1` (exit 2 sem WiX) | parcial (`.wxs` escrito; MSI só com WiX; assinatura pendente) |
 | Manual do operador | `docs/manual-operador.md` | pacote portátil | parcial (overnight; sem certificação HW) |

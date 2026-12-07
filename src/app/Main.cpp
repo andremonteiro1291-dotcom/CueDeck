@@ -1,6 +1,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "BrandData.h"
+#include "app/UpdateService.h"
 #include "ui/MainComponent.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -8,7 +9,10 @@ class CueDeckApplication final : public juce::JUCEApplication
 {
 public:
   const juce::String getApplicationName() override { return "CueDeck"; }
-  const juce::String getApplicationVersion() override { return "0.1.0"; }
+  const juce::String getApplicationVersion() override
+  {
+    return cuedeck::app::UpdateService::currentVersion();
+  }
   bool moreThanOneInstanceAllowed() override { return false; }
 
   void initialise(const juce::String& commandLine) override

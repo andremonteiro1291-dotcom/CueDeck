@@ -7,7 +7,9 @@
 
 namespace cuedeck::app
 {
-/** Grau de uma linha de preflight. Bloqueio não escolhe outro dispositivo. */
+/** Severity of one app preflight-check line (startup / show readiness).
+    Not a VST3 concept — plug-in validation uses host/IComponent terms separately.
+    Block does not silently pick another device. */
 enum class PreflightSeverity
 {
   Block,
@@ -29,7 +31,9 @@ struct PreflightResult
   juce::String status;
 };
 
-/** Lê o projecto e o motor. Não abre dispositivos, não troca o routing e não mostra diálogo. */
+/** App preflight check: read project + engine state before show / Espetáculo.
+    Does not open devices, change routing, or show a dialog. Not part of the VST3
+    plug-in API (IComponent / IAudioProcessor / IEditController). */
 class PreflightService
 {
 public:

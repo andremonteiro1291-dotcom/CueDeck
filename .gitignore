@@ -52,6 +52,9 @@ Desktop.ini
 *.key
 secrets/
 
+# Referencias locais de sessoes de agentes (nao versionar)
+docs/office/session-local.json
+
 # Generated media cache (regenerable)
 cache/
 *.cuedeck-cache/

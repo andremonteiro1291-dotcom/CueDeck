@@ -56,12 +56,13 @@ TopBar::TopBar()
     button.onClick = [this, mode] { applyMode(mode, true); };
     addAndMakeVisible(button);
   };
-  setupMode(preparacaoButton, cuedeck::u8s(u8"Preparação"), 0);
+  // Dois modos (padrão show-control): Ensaio = editar/ensaiar; Espetáculo = operação bloqueada.
+  setupMode(ensaioButton, "Ensaio", 0);
   setupMode(espetaculoButton, cuedeck::u8s(u8"Espetáculo"), 1);
-  setupMode(ensaioButton, cuedeck::u8s(u8"Ensaio"), 2);
-  preparacaoButton.setTooltip(cuedeck::u8s(u8"Preparação — edição livre do projecto"));
-  espetaculoButton.setTooltip(cuedeck::u8s(u8"Espetáculo — estrutura bloqueada; faders/mute/solo ao vivo"));
-  ensaioButton.setTooltip(cuedeck::u8s(u8"Ensaio — preparar e testar cues sem alterar a programação"));
+  ensaioButton.setTooltip(cuedeck::u8s(
+      u8"Ensaio — programar e testar o projecto (edição livre; saltos de secção só nesta sessão)"));
+  espetaculoButton.setTooltip(cuedeck::u8s(
+      u8"Espetáculo — estrutura bloqueada; faders/mute/solo e transporte ao vivo"));
   applyMode(0, false);
 
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
@@ -133,38 +134,31 @@ void TopBar::resized()
 {
   auto area = getLocalBounds().reduced(12, 6);
 
-  // Marca (espaço para o símbolo).
   brandLabel.setBounds(area.removeFromLeft(128).withTrimmedLeft(36));
   area.removeFromLeft(16);
 
-  // Projecto + estado.
   projectLabel.setBounds(area.removeFromLeft(160));
   area.removeFromLeft(8);
   savedLabel.setBounds(area.removeFromLeft(80).withTrimmedLeft(12));
   area.removeFromLeft(16);
 
-  // Engine.
   engineLabel.setBounds(area.removeFromLeft(72));
   area.removeFromLeft(12);
 
-  // Timecode à direita.
   auto right = area.removeFromRight(0);
   timecodeLabel.setBounds(right.removeFromTop(right.getHeight() / 2 + 4));
   timecodeMetaLabel.setBounds(right.withTrimmedRight(12));
   area.removeFromRight(12);
 
-  // Preparação, Espetáculo, Ensaio — um só activo.
   const int gap = 4;
   int buttonW = 120;
-  if (area.getWidth() < buttonW * 3 + gap * 2)
-    buttonW = juce::jmax(64, (area.getWidth() - gap * 2) / 3);
-  const int used = buttonW * 3 + gap * 2;
+  if (area.getWidth() < buttonW * 2 + gap)
+    buttonW = juce::jmax(72, (area.getWidth() - gap) / 2);
+  const int used = buttonW * 2 + gap;
   auto modes = area.withSizeKeepingCentre(juce::jmin(used, area.getWidth()), area.getHeight());
-  preparacaoButton.setBounds(modes.removeFromLeft(buttonW));
+  ensaioButton.setBounds(modes.removeFromLeft(buttonW));
   modes.removeFromLeft(juce::jmin(gap, modes.getWidth()));
-  espetaculoButton.setBounds(modes.removeFromLeft(juce::jmin(buttonW, modes.getWidth())));
-  modes.removeFromLeft(juce::jmin(gap, modes.getWidth()));
-  ensaioButton.setBounds(modes);
+  espetaculoButton.setBounds(modes);
 }
 
 void TopBar::styleModeButton(juce::TextButton& button)
@@ -179,12 +173,12 @@ void TopBar::styleModeButton(juce::TextButton& button)
 
 void TopBar::applyMode(int mode, bool notify)
 {
-  mode = juce::jlimit(0, 2, mode);
+  mode = juce::jlimit(0, 1, mode);
   const bool changed = mode != selectedMode;
   selectedMode = mode;
 
-  juce::TextButton* buttons[] = { &preparacaoButton, &espetaculoButton, &ensaioButton };
-  for (int i = 0; i < 3; ++i)
+  juce::TextButton* buttons[] = { &ensaioButton, &espetaculoButton };
+  for (int i = 0; i < 2; ++i)
   {
     buttons[i]->setToggleState(i == mode, juce::dontSendNotification);
     styleModeButton(*buttons[i]);
@@ -192,6 +186,11 @@ void TopBar::applyMode(int mode, bool notify)
 
   if (notify && changed && onModeChanged)
     onModeChanged(mode);
+}
+
+void TopBar::setMode(int mode)
+{
+  applyMode(mode, false);
 }
 
 void TopBar::setProjectName(const juce::String& name)
@@ -203,7 +202,8 @@ void TopBar::setSaved(bool saved)
 {
   isSaved = saved;
   using namespace tokens;
-  savedLabel.setText(saved ? "Guardado" : "Por guardar", juce::dontSendNotification);
+  savedLabel.setText(saved ? cuedeck::u8s(u8"Guardado") : cuedeck::u8s(u8"Por guardar"),
+                     juce::dontSendNotification);
   savedLabel.setColour(juce::Label::textColourId, saved ? playing : warning);
   repaint();
 }
@@ -227,6 +227,5 @@ void TopBar::setTimecodeMeta(int frameRate, bool locked)
   timecodeMetaLabel.setText("Desativados", juce::dontSendNotification);
   timecodeLabel.setVisible(false);
   timecodeMetaLabel.setVisible(false);
-
 }
 }

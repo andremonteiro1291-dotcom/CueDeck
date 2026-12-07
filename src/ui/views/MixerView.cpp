@@ -2,12 +2,15 @@
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
+#include "ui/UiRefreshGuard.h"
 
 namespace cuedeck::ui
 {
 namespace
 {
 constexpr float kMeterFloorDb = -60.0f;
+constexpr int kFxPanelPreferredHeight = 280;
+constexpr int kStripMinHeight = 120;
 }
 
 juce::Font MixerView::segoe(float height, int style)
@@ -15,11 +18,28 @@ juce::Font MixerView::segoe(float height, int style)
   return juce::Font(juce::FontOptions("Segoe UI", height, style));
 }
 
+MixerView::FxFloatWindow::FxFloatWindow(MixerView& ownerIn)
+  : DocumentWindow(cuedeck::u8s(u8"CueDeck — Configuração VST3"),
+                   juce::Colours::darkgrey,
+                   juce::DocumentWindow::closeButton),
+    owner(ownerIn)
+{
+  setUsingNativeTitleBar(true);
+  setResizable(true, false);
+  setAlwaysOnTop(false);
+}
+
+void MixerView::FxFloatWindow::closeButtonPressed()
+{
+  owner.dockFxPanel();
+}
+
 MixerView::MixerView()
+  : fxPanel(pluginCatalog)
 {
   using namespace tokens;
 
-  titleLabel.setText(cuedeck::u8s(u8"Mixer — Saídas principais"), juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Mixer — gains e inserts VST3"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -45,12 +65,74 @@ MixerView::MixerView()
   liveShowNote.setMinimumHorizontalScale(0.65f);
   liveShowNote.setVisible(false);
   addChildComponent(liveShowNote);
+
+  fxDockPlaceholder.setText(cuedeck::u8s(u8"Configuração VST3 destacada (único sítio de inserts)."),
+                            juce::dontSendNotification);
+  fxDockPlaceholder.setFont(segoe(12.0f));
+  fxDockPlaceholder.setColour(juce::Label::textColourId, textSecondary);
+  fxDockPlaceholder.setJustificationType(juce::Justification::centredLeft);
+  fxDockPlaceholder.setVisible(false);
+  addChildComponent(fxDockPlaceholder);
+
+  fxDockButton.setButtonText(cuedeck::u8s(u8"Acoplar configuração VST3"));
+  fxDockButton.setTooltip(cuedeck::u8s(u8"Voltar a colocar o painel VST3 dentro do Mixer"));
+  fxDockButton.onClick = [this] { dockFxPanel(); };
+  fxDockButton.setVisible(false);
+  addChildComponent(fxDockButton);
+
+  addAndMakeVisible(fxPanel);
+  wireFxPanelCallbacks();
+}
+
+MixerView::~MixerView()
+{
+  if (fxFloatWindow != nullptr)
+  {
+    fxFloatWindow->clearContentComponent();
+    fxFloatWindow.reset();
+  }
+}
+
+void MixerView::wireFxPanelCallbacks()
+{
+  fxPanel.onAddEffect = [this](const juce::String& busId, const juce::String& path, const juce::String& name)
+  {
+    if (onAddEffect)
+      onAddEffect(busId, path, name);
+  };
+  fxPanel.onRemoveEffect = [this](const juce::String& busId, int index)
+  {
+    if (onRemoveEffect)
+      onRemoveEffect(busId, index);
+  };
+  fxPanel.onOpenEffect = [this](const juce::String& busId, int index)
+  {
+    if (onOpenEffect)
+      onOpenEffect(busId, index);
+  };
+  fxPanel.onBypassEffect = [this](const juce::String& busId, int index, bool enabled)
+  {
+    if (onBypassEffect)
+      onBypassEffect(busId, index, enabled);
+  };
+  fxPanel.onMoveEffect = [this](const juce::String& busId, int index, int delta)
+  {
+    if (onMoveEffect)
+      onMoveEffect(busId, index, delta);
+  };
+  fxPanel.onToggleFloat = [this] { toggleFxFloat(); };
 }
 
 void MixerView::setLiveShowHint(bool liveShow)
 {
   liveShowNote.setVisible(liveShow);
   resized();
+}
+
+void MixerView::setEffectsLocked(bool locked)
+{
+  effectsLocked = locked;
+  fxPanel.setEffectsLocked(locked);
 }
 
 void MixerView::paint(juce::Graphics& g)
@@ -72,10 +154,37 @@ void MixerView::resized()
     liveShowNote.setBounds(area.removeFromTop(16));
   area.removeFromTop(4);
 
+  const int fxBudget = juce::jmax(0, area.getHeight() - kStripMinHeight - 6);
+  const int fxHeight = fxFloating ? juce::jmin(48, fxBudget)
+                                  : juce::jmin(kFxPanelPreferredHeight, fxBudget);
+  auto fxArea = area.removeFromBottom(fxHeight);
+  if (fxHeight > 0)
+    area.removeFromBottom(6);
+
+  if (fxFloating)
+  {
+    // Não chamar setBounds no fxPanel aqui: pertence à janela flutuante.
+    // setBounds({}) colapsava a janela destacada e deixava-a inutilizável.
+    fxDockPlaceholder.setVisible(true);
+    fxDockButton.setVisible(true);
+    auto dockRow = fxArea;
+    fxDockButton.setBounds(dockRow.removeFromRight(160).reduced(2));
+    fxDockPlaceholder.setBounds(dockRow.reduced(4, 0));
+  }
+  else
+  {
+    fxDockPlaceholder.setVisible(false);
+    fxDockPlaceholder.setBounds({});
+    fxDockButton.setVisible(false);
+    fxDockButton.setBounds({});
+    if (fxPanel.getParentComponent() == this)
+      fxPanel.setBounds(fxArea);
+  }
+
   if (strips.isEmpty())
     return;
 
-  const int stripW = juce::jmax(96, area.getWidth() / strips.size());
+  const int stripW = juce::jmax(96, area.getWidth() / juce::jmax(1, strips.size()));
   for (auto* strip : strips)
     strip->setBounds(area.removeFromLeft(stripW).reduced(4, 0));
 }
@@ -83,6 +192,8 @@ void MixerView::resized()
 void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& buses,
                         const std::vector<cuedeck::audio::BusMeter>& meters)
 {
+  outputBuses = buses;
+
   const bool countChanged = strips.size() != (int) buses.size();
   while (strips.size() > (int) buses.size())
     strips.removeLast();
@@ -93,6 +204,7 @@ void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& 
     addAndMakeVisible(strip);
   }
 
+  bool selectionStillValid = false;
   for (int i = 0; i < strips.size(); ++i)
   {
     const auto& bus = buses[(size_t) i];
@@ -108,11 +220,106 @@ void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& 
       }
     }
     strips[i]->apply(bus, peakL, peakR);
+    const bool isSelected = bus.id == selectedBusId;
+    strips[i]->setSelected(isSelected);
+    if (isSelected)
+      selectionStillValid = true;
+  }
+
+  if (! selectionStillValid)
+  {
+    if (! buses.empty())
+      selectBus(buses.front().id);
+    else
+    {
+      selectedBusId.clear();
+      refreshFxPanel();
+    }
+  }
+  else
+  {
+    refreshFxPanel();
   }
 
   if (countChanged)
     resized();
   repaint();
+}
+
+void MixerView::selectBus(const juce::String& busId)
+{
+  selectedBusId = busId;
+  for (auto* strip : strips)
+    strip->setSelected(strip->busId == selectedBusId);
+  refreshFxPanel();
+  repaint();
+}
+
+void MixerView::refreshFxPanel()
+{
+  const int index = selectedBusIndex();
+  if (juce::isPositiveAndBelow(index, (int) outputBuses.size()))
+    fxPanel.setBus(&outputBuses[(size_t) index]);
+  else
+    fxPanel.setBus(nullptr);
+}
+
+int MixerView::selectedBusIndex() const
+{
+  for (int i = 0; i < (int) outputBuses.size(); ++i)
+    if (outputBuses[(size_t) i].id == selectedBusId)
+      return i;
+  return -1;
+}
+
+void MixerView::toggleFxFloat()
+{
+  if (fxFloating)
+    dockFxPanel();
+  else
+    floatFxPanel();
+}
+
+void MixerView::floatFxPanel()
+{
+  if (fxFloating)
+    return;
+  fxFloating = true;
+  fxPanel.setFloating(true);
+  if (fxFloatWindow == nullptr)
+    fxFloatWindow = std::make_unique<FxFloatWindow>(*this);
+
+  removeChildComponent(&fxPanel);
+  // false = a DocumentWindow gere o tamanho do conteúdo ao redimensionar.
+  fxFloatWindow->setContentNonOwned(&fxPanel, false);
+  fxFloatWindow->setVisible(true);
+  if (fxFloatWindow->getWidth() < 200 || fxFloatWindow->getHeight() < 200)
+    fxFloatWindow->centreWithSize(760, 520);
+  fxPanel.setVisible(true);
+  fxFloatWindow->toFront(true);
+  resized();
+}
+
+void MixerView::dockFxPanel()
+{
+  if (! fxFloating)
+    return;
+  fxFloating = false;
+  fxPanel.setFloating(false);
+  if (fxFloatWindow != nullptr)
+  {
+    // Remover conteúdo sem destruir o painel (non-owned).
+    fxFloatWindow->clearContentComponent();
+    fxFloatWindow->setVisible(false);
+  }
+  addAndMakeVisible(fxPanel);
+  fxPanel.setVisible(true);
+  resized();
+}
+
+void MixerView::restoreFxPanelLayout()
+{
+  dockFxPanel();
 }
 
 //==============================================================================
@@ -124,16 +331,25 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
   nameLabel.setFont(MixerView::segoe(13.0f, juce::Font::bold));
   nameLabel.setColour(juce::Label::textColourId, text);
   nameLabel.setJustificationType(juce::Justification::centredLeft);
+  nameLabel.setInterceptsMouseClicks(false, false);
   addAndMakeVisible(nameLabel);
 
   deviceLabel.setFont(MixerView::segoe(11.0f));
   deviceLabel.setColour(juce::Label::textColourId, textSecondary);
   deviceLabel.setJustificationType(juce::Justification::centredLeft);
+  deviceLabel.setInterceptsMouseClicks(false, false);
   addAndMakeVisible(deviceLabel);
+
+  fxCountLabel.setFont(MixerView::segoe(11.0f));
+  fxCountLabel.setColour(juce::Label::textColourId, textSecondary);
+  fxCountLabel.setJustificationType(juce::Justification::centredLeft);
+  fxCountLabel.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(fxCountLabel);
 
   gainLabel.setFont(MixerView::segoe(11.0f));
   gainLabel.setColour(juce::Label::textColourId, textSecondary);
   gainLabel.setJustificationType(juce::Justification::centred);
+  gainLabel.setInterceptsMouseClicks(false, false);
   addAndMakeVisible(gainLabel);
 
   fader.setSliderStyle(juce::Slider::LinearVertical);
@@ -159,6 +375,16 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
   soloButton.setClickingTogglesState(true);
   addAndMakeVisible(muteButton);
   addAndMakeVisible(soloButton);
+
+  fxButton.setButtonText("FX");
+  fxButton.setTooltip(cuedeck::u8s(u8"Seleccionar este master para a configuração VST3 (painel abaixo)"));
+  fxButton.onClick = [this]
+  {
+    owner.selectBus(busId);
+    if (! owner.fxFloating)
+      owner.floatFxPanel();
+  };
+  addAndMakeVisible(fxButton);
 
   muteButton.onClick = [this]
   {
@@ -186,6 +412,22 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
   styleToggle(soloButton, false, tokens::warning);
 }
 
+void MixerView::ChannelStrip::setSelected(bool shouldBeSelected)
+{
+  if (selected == shouldBeSelected)
+    return;
+  selected = shouldBeSelected;
+  using namespace tokens;
+  fxButton.setColour(juce::TextButton::buttonColourId, selected ? accent : surface);
+  fxButton.setColour(juce::TextButton::textColourOffId, selected ? background : textSecondary);
+  repaint();
+}
+
+void MixerView::ChannelStrip::mouseDown(const juce::MouseEvent&)
+{
+  owner.selectBus(busId);
+}
+
 void MixerView::ChannelStrip::styleToggle(juce::TextButton& button, bool active, juce::Colour activeColour)
 {
   using namespace tokens;
@@ -203,6 +445,28 @@ float MixerView::ChannelStrip::linearToMeterNorm(float peakLinear)
   return juce::jlimit(0.0f, 1.0f, (db - kMeterFloorDb) / -kMeterFloorDb);
 }
 
+juce::String MixerView::ChannelStrip::formatChainLabel(const cuedeck::persistence::BusDefinition& bus)
+{
+  const auto& effects = bus.pluginChain.plugins;
+  if (effects.empty())
+    return cuedeck::u8s(u8"FX: —");
+
+  juce::StringArray names;
+  for (const auto& effect : effects)
+  {
+    auto label = effect.name.isNotEmpty()
+                   ? effect.name
+                   : juce::File(effect.pluginIdentifier).getFileNameWithoutExtension();
+    if (! effect.enabled)
+      label += "*";
+    names.add(label);
+  }
+  auto joined = names.joinIntoString(cuedeck::u8s(u8" → "));
+  if (joined.length() > 42)
+    joined = joined.substring(0, 39) + "...";
+  return joined;
+}
+
 void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& bus,
                                     float peakLLinear,
                                     float peakRLinear)
@@ -212,16 +476,15 @@ void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& b
   accent = tokens::fromHex(bus.accentHex);
   nameLabel.setText(bus.name, juce::dontSendNotification);
   deviceLabel.setText(cuedeck::u8s(u8"Saída: ") + bus.deviceLabel, juce::dontSendNotification);
-  if (! fader.isMouseButtonDown())
-  {
-    fader.setValue(bus.gainDb, juce::dontSendNotification);
+  fxCountLabel.setText(formatChainLabel(bus), juce::dontSendNotification);
+  fxCountLabel.setTooltip(formatChainLabel(bus));
+  if (cuedeck::ui::refresh::syncSliderFromModel(fader, bus.gainDb))
     gainLabel.setText(juce::String(bus.gainDb, 1) + " dB", juce::dontSendNotification);
-  }
 
   muted = bus.muted;
   solo = bus.solo;
-  muteButton.setToggleState(muted, juce::dontSendNotification);
-  soloButton.setToggleState(solo, juce::dontSendNotification);
+  cuedeck::ui::refresh::syncToggleFromModel(muteButton, muted);
+  cuedeck::ui::refresh::syncToggleFromModel(soloButton, solo);
   styleToggle(muteButton, muted, tokens::danger);
   styleToggle(soloButton, solo, tokens::warning);
 
@@ -236,17 +499,15 @@ void MixerView::ChannelStrip::paint(juce::Graphics& g)
   using namespace tokens;
 
   auto bounds = getLocalBounds().toFloat();
-  g.setColour(surface);
+  g.setColour(selected ? surface.brighter(0.08f) : surface);
   g.fillRoundedRectangle(bounds, 8.0f);
-  g.setColour(border);
-  g.drawRoundedRectangle(bounds, 8.0f, 1.0f);
+  g.setColour(selected ? accent : border);
+  g.drawRoundedRectangle(bounds, 8.0f, selected ? 2.0f : 1.0f);
 
-  // Barra de acento no topo do strip.
   auto accentBar = bounds.removeFromTop(3.0f).reduced(6.0f, 0.0f);
   g.setColour(accent);
   g.fillRoundedRectangle(accentBar, 1.5f);
 
-  // Medidores de pico (stereo) à esquerda do fader.
   auto meterArea = juce::Rectangle<float>((float) fader.getX() - 22.0f,
                                           (float) fader.getY(),
                                           16.0f,
@@ -281,18 +542,20 @@ void MixerView::ChannelStrip::resized()
   auto header = area.removeFromTop(22);
   nameLabel.setBounds(header);
 
-  deviceLabel.setBounds(area.removeFromTop(18));
-  area.removeFromTop(4);
+  deviceLabel.setBounds(area.removeFromTop(16));
+  fxCountLabel.setBounds(area.removeFromTop(16));
+  area.removeFromTop(2);
 
   auto toggles = area.removeFromRight(28);
-  muteButton.setBounds(toggles.removeFromTop(28));
-  toggles.removeFromTop(6);
-  soloButton.setBounds(toggles.removeFromTop(28));
+  muteButton.setBounds(toggles.removeFromTop(26));
+  toggles.removeFromTop(4);
+  soloButton.setBounds(toggles.removeFromTop(26));
+  toggles.removeFromTop(4);
+  fxButton.setBounds(toggles.removeFromTop(26));
 
   gainLabel.setBounds(area.removeFromBottom(20));
   area.removeFromBottom(4);
 
-  // Espaço para medidores à esquerda do fader.
   area.removeFromLeft(24);
   fader.setBounds(area.reduced(4, 0));
 }

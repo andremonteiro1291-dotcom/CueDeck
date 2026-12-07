@@ -15,15 +15,17 @@ struct PluginHostProbeResult
 {
   Vst3HostState state = Vst3HostState::NotConfigured;
   std::string detail;
+  /** True when the host can open an edit-controller view (IPlugView). */
   bool canOpenEditorWindow = false;
-  /** Sempre falso até existir processo isolado medido (ADR / M4). */
+  /** Always false until measured out-of-process hosting exists (ADR / M4). */
   bool outOfProcessHosting = false;
 };
 
 /**
- * Prova M0: reporta se o host VST3 está configurado.
- * Com CUEDECK_WITH_VST3=0 (defeito), o estado é NotConfigured — honesto, sem UI falsa.
- * Quando o SDK estiver pinado, este probe passa a HostReady e a app pode abrir o editor.
+ * M0 probe: reports whether this build is configured as a VST3 host
+ * (IComponent / IAudioProcessor / IEditController via JUCE).
+ * With CUEDECK_WITH_VST3=0, state is NotConfigured — honest, no fake UI.
+ * When the SDK is pinned, state becomes HostReady and the host may open the edit controller.
  */
 PluginHostProbeResult probeVst3Host();
 }

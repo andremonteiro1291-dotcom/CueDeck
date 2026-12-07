@@ -6,10 +6,11 @@
   Gerar só quando o WiX estiver no PATH (ver scripts/Build-CueDeckMsi.ps1).
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- Version via -d ProductVersion=… (Build-CueDeckMsi.ps1 lê CMakeLists.txt). -->
   <Product Id="*"
            Name="CueDeck"
            Language="2070"
-           Version="0.1.0"
+           Version="$(var.ProductVersion)"
            Manufacturer="CueDeck"
            UpgradeCode="A7C3E91B-4D2F-4A8E-9B1C-6E5D4F3A2B10">
     <Package InstallerVersion="500"

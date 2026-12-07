@@ -25,4 +25,4 @@ Consulta para passar do folder portátil a um MSI. Base: `praticas-instalador-wi
 
 ## Encaminhamento
 
-QA: sem WiX → exit 2 + mensagem; com WiX → MSI em `dist/CueDeck-0.1.0-x64.msi`. Validar numa VM limpa antes de qualquer load-in.
+QA: sem WiX → exit 2 + mensagem; com WiX → MSI em `dist/CueDeck-<versão>-x64.msi` (versão lida do `CMakeLists.txt`). Validar numa VM limpa antes de qualquer load-in.

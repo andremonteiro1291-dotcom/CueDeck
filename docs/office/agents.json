@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Registo do escritório de agentes do CueDeck. Estado por especialista. Nao guardar credenciais, tokens nem transcricoes.",
+  "project": "CueDeck",
+  "repository": "C:/Users/andre/Desktop/CueDeck",
+  "updatedAt": "2026-11-13T01:53:00Z",
+  "updatedBy": "COORD",
+  "baseline": {
+    "branch": "main",
+    "head": "e2036dc2ce31e9a11dc9d5c84aa1039a7f361c57",
+    "headSubject": "feat: persistir cadeia de plugins por saida (ProjectStore)",
+    "aheadOfOrigin": 2,
+    "workingTreeClean": true,
+    "buildPreset": "windows-msvc-release",
+    "executable": "build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe",
+    "tests": {
+      "suite": "CTest",
+      "registered": 39,
+      "reportedPassed": 39,
+      "actuallyCompiling": 35,
+      "failingToCompile": 4,
+      "fakeGreenWarning": "O binario cuedeck_output_routing_test.exe e de 2026-11-12 22:53:13 e o fonte tests/ui/main_component_test.cpp e de 23:02:29. O CTest corria codigo anterior ao commit 1892226 que quebrou o teste. Recompilar da 26 erros. Serve 4 testes: output_routing, cue_interaction, pads_inspector, main_component_check.",
+      "ranAt": "2026-11-13T02:20:00Z",
+      "command": "ctest --preset windows-msvc-release --output-on-failure"
+    }
+  },
+  "sessionCapabilities": {
+    "subagentResumeAcrossSessions": false,
+    "evidence": "Task(resume=<id>) devolveu 'Subagent b82368c8-a39c-4263-b6bb-d2de7c0e5718 not found'. A retoma so funciona dentro da mesma sessao do agente principal que criou o subagente.",
+    "resumeArgumentSupported": true,
+    "resumeScope": "Apenas agentes vivos ou terminados na sessao actual do agente principal.",
+    "consequence": "A continuidade entre sessoes depende de docs/office/agents.json + docs/office/agents/<ID>.md. Estes ficheiros sao recuperacao de contexto, NAO sao o mesmo chat.",
+    "substitutions": []
+  },
+  "conventions": {
+    "singleWriterPerFile": true,
+    "coordinatorOwns": [
+      "CMakeLists.txt",
+      "CMakePresets.json",
+      "src/app/AppSession.*",
+      "src/app/Main.cpp",
+      "src/ui/MainComponent.*",
+      "PROGRESS.md",
+      "REQUIREMENTS_TRACEABILITY.md",
+      "docs/office/**"
+    ],
+    "noGitWithoutAuthorization": true,
+    "noRemotePublishWithoutAuthorization": true,
+    "textLanguage": "pt-PT",
+    "uiStringsHelper": "cuedeck::u8s(u8\"...\")"
+  },
+  "agents": [
+    {
+      "id": "COORD",
+      "role": "Coordenador",
+      "state": "em-curso",
+      "responsibility": "Visao global, prioridades, criterios de aceitacao, propriedade de ficheiros, integracao e estado do projeto.",
+      "ownsPaths": [
+        "CMakeLists.txt",
+        "CMakePresets.json",
+        "src/app/AppSession.*",
+        "src/app/Main.cpp",
+        "src/ui/MainComponent.*",
+        "PROGRESS.md",
+        "REQUIREMENTS_TRACEABILITY.md",
+        "docs/office/**"
+      ],
+      "conversationRef": null,
+      "conversationRefNote": "Este chat. Nao ha identificador persistente fornecido pela ferramenta.",
+      "lastTask": "Arranque do escritorio: verificar capacidades reais, inventariar estado e criar estrutura de continuidade.",
+      "nextAction": "Entregar a tarefa AUDIO-01 ao especialista AUDIO e registar o resultado.",
+      "stateFile": "docs/office/agents/COORD.md"
+    },
+    {
+      "id": "AUDIO",
+      "role": "Motor de audio e dispositivos",
+      "state": "em-curso",
+      "responsibility": "Reproducao simultanea e sequencial, seguranca em tempo real, buffers, vozes, backends (WASAPI/ASIO), multiplas interfaces, routing, masters, PREVIEW, CLICK, fades e gravacao.",
+      "ownsPaths": [
+        "src/audio/**",
+        "src/devices/**",
+        "tests/audio/**",
+        "tests/unit/asrc_*",
+        "tests/unit/voice_*",
+        "tests/unit/fade_stop_*"
+      ],
+      "conversationRef": null,
+      "lastTask": "AUDIO-01 (parcial, 2026-11-13): alocacao de heap removida do callback com ensureScratchCapacity + voiceScratch. Aplicacao compila 0 erros 0 avisos. Alerta: auto temp = voiceScratch alocava (construtor de copia); corrigido para auto&.",
+      "nextAction": "Terminar AUDIO-01: retirar do callback a dependencia do lock para ler buses, outputRouting e voices (exige snapshot preparado fora do callback). Depois AUDIO-02: processar a cadeia de plugins.",
+      "stateFile": "docs/office/agents/AUDIO.md"
+    },
+    {
+      "id": "SHOW",
+      "role": "Cues e operacao de espetaculo",
+      "state": "inativo",
+      "responsibility": "GO, standby, grupos, playlists, AutoFollow, stems, Stop/Pause/Resume, PANIC com rearme explicito, modos Preparacao/Ensaio/Espetaculo.",
+      "ownsPaths": [
+        "src/cues/**",
+        "src/control/CommandDispatcher.*",
+        "tests/unit/scheduler_*"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao. Herdado: grupos, playlists, wait/auto-continua e PANIC+rearme implementados; Stems recusado honestamente.",
+      "nextAction": "Aguarda decisao do coordenador. Candidato: semantica de Stop/Pause/Resume por cue alvo.",
+      "stateFile": "docs/office/agents/SHOW.md"
+    },
+    {
+      "id": "SYNC",
+      "role": "MIDI e timecode",
+      "state": "bloqueado",
+      "responsibility": "MIDI IN/OUT, Learn, feedback, MIDI Clock, MSC, MMC; LTC/MTC IN/OUT; trigger-only, chase, perda de sinal; separacao entre simulacao e hardware real.",
+      "ownsPaths": [
+        "src/control/Midi*",
+        "src/control/Msc*",
+        "src/control/Mmc*",
+        "src/control/Mtc*",
+        "src/control/TimecodeClock.*",
+        "src/control/PrimaryClockLossPolicy.h",
+        "src/sync/**",
+        "tests/unit/midi_*",
+        "tests/unit/msc_*",
+        "tests/unit/mmc_*",
+        "tests/unit/mtc_*",
+        "tests/unit/ltc_*"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao.",
+      "nextAction": "Bloqueado por decisao do utilizador (2026-11-12): LTC/MTC suspensos ate pedido explicito. Nao retomar sem autorizacao.",
+      "blocker": "LTC/MTC suspensos por decisao do utilizador. Codigo e dados preservados.",
+      "stateFile": "docs/office/agents/SYNC.md"
+    },
+    {
+      "id": "PLUGINS",
+      "role": "VST3",
+      "state": "inativo",
+      "responsibility": "Descoberta e validacao de plugins, processamento real em cues/pistas/masters, cadeias, bypass, estados, latencia e compensacao, isolamento de falhas.",
+      "ownsPaths": [
+        "src/plugins/**",
+        "tests/unit/vst_*"
+      ],
+      "conversationRef": null,
+      "lastTask": "Sessao anterior (b82368c8, 2026-11-13 01:46) nao concluiu: o transcript termina sem accao apos a leitura inicial. Nao ha alteracoes suas no repositorio.",
+      "nextAction": "Nao reabrir enquanto AUDIO-01 estiver activo: ambos tocariam em src/plugins e src/audio.",
+      "stateFile": "docs/office/agents/PLUGINS.md"
+    },
+    {
+      "id": "EDITOR",
+      "role": "Edicao de audio",
+      "state": "inativo",
+      "responsibility": "Formas de onda reais, trim, split, cortes, copia/colagem/juncao, silencio, ganho, fades, crossfades, normalizacao, exportacao, undo/redo, edicao nao destrutiva.",
+      "ownsPaths": [
+        "src/media/ClipRegion.*",
+        "src/media/EditDocument.*",
+        "src/ui/views/TimelineView.*",
+        "tests/unit/clip_region_test.cpp",
+        "tests/unit/edit_document_test.cpp"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao. Herdado: split no playhead funciona; forma de onda e ilustrativa (stub).",
+      "nextAction": "Aguarda. Candidato forte: formas de onda reais a partir dos peaks do ficheiro (hoje o desenho e ficticio e a UI di-lo).",
+      "stateFile": "docs/office/agents/EDITOR.md"
+    },
+    {
+      "id": "UI",
+      "role": "Interface e experiencia",
+      "state": "inativo",
+      "responsibility": "Identidade CueDeck, interface pt-PT, varios ecras e DPI, toque, paineis redimensionaveis/ocultaveis/encaixaveis/destacaveis, layouts guardados, centro de configuracoes.",
+      "ownsPaths": [
+        "src/ui/views/CuesView.*",
+        "src/ui/views/CueInspector.*",
+        "src/ui/views/CueLibraryPanel.*",
+        "src/ui/views/PadsView.*",
+        "src/ui/views/MixerView.*",
+        "src/ui/views/RoutingView.*",
+        "src/ui/views/SettingsView.*",
+        "src/ui/TopBar.*",
+        "src/ui/SideNav.*",
+        "src/ui/TransportBar.*",
+        "src/ui/LookAndFeelTokens.h",
+        "tests/ui/**"
+      ],
+      "conversationRef": null,
+      "lastTask": "Sessao anterior (8c723292, 2026-11-13 01:46) nao concluiu a cadeia de plugins na RoutingView: o transcript termina apos a leitura inicial. RoutingView nao tem codigo de plugins.",
+      "nextAction": "Aguarda. A UI da cadeia de plugins so faz sentido depois de AUDIO-01 definir o contrato de processamento.",
+      "stateFile": "docs/office/agents/UI.md"
+    },
+    {
+      "id": "PROJECT",
+      "role": "Projetos e persistencia",
+      "state": "inativo",
+      "responsibility": "Guardar/abrir/Guardar como, recentes, media portatil, ficheiros em falta, autosave, backups, recuperacao, versionamento e migracao do formato.",
+      "ownsPaths": [
+        "src/persistence/**",
+        "src/app/SessionLock.*",
+        "src/app/PreflightService.*",
+        "tests/unit/project_roundtrip_test.cpp",
+        "tests/unit/recent_projects_test.cpp",
+        "tests/unit/path_safety_test.cpp",
+        "tests/unit/media_relinker_test.cpp"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao. Herdado: gravacao atomica, backups .bak1-.bak3, autosave ~30 s (desligado em Espetaculo), schemaVersion 1 com recusa explicita de outras versoes.",
+      "nextAction": "Aguarda. Candidato: migracao de schemaVersion com teste de ida e volta entre versoes.",
+      "stateFile": "docs/office/agents/PROJECT.md"
+    },
+    {
+      "id": "QA",
+      "role": "Qualidade e validacao",
+      "state": "bloqueado",
+      "responsibility": "Testes proporcionais a cada alteracao, regressoes, integracao, desempenho e estabilidade; verificar requisitos; distinguir testes de modelos, de aplicacao e ensaios com hardware.",
+      "ownsPaths": [
+        "tests/**",
+        "scripts/Run-VoiceLoadProfile.ps1"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao. O COORD detectou e provou que o baseline 39/39 era falso: binario de teste obsoleto desde 1892226, 4 testes servidos por cuedeck_output_routing_test nao recompilam (26 erros).",
+      "nextAction": "QA-01: corrigir tests/ui/main_component_test.cpp para a estrutura TransportBar actual, recompilar e repor um baseline verdadeiro. Prioridade sobre qualquer funcionalidade nova.",
+      "blocker": "Teste desactualizado esconde regressoes. Ate ser corrigido, nenhuma contagem de testes do CueDeck e fiavel.",
+      "stateFile": "docs/office/agents/QA.md"
+    },
+    {
+      "id": "BUILD",
+      "role": "Compilacao e distribuicao",
+      "state": "inativo",
+      "responsibility": "CMake, dependencias, builds Windows, CI, pacotes portateis e instalador, recursos de marca e versoes, licencas e reprodutibilidade.",
+      "ownsPaths": [
+        "packaging/**",
+        "scripts/Build-CueDeckMsi.ps1",
+        "scripts/Package-CueDeckPortable.ps1",
+        "scripts/Check-WindowsToolchain.ps1",
+        "scripts/Write-ReproSourceManifest.ps1",
+        "scripts/Write-PortableMediaReport.ps1"
+      ],
+      "conversationRef": null,
+      "lastTask": "Nenhuma tarefa nesta sessao. Herdado: pacote portatil funcional; MSI bloqueado por ausencia de WiX no PATH (exit 2, sem MSI inventado).",
+      "nextAction": "Aguarda. Nao ha bloqueio de software; MSI exige decisao do utilizador sobre instalar WiX.",
+      "blocker": "MSI requer WiX Toolset instalado. Sem isso, o caminho suportado e o pacote portatil.",
+      "stateFile": "docs/office/agents/BUILD.md"
+    }
+  ]
+}

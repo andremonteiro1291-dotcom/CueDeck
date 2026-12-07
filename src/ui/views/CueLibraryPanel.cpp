@@ -193,6 +193,16 @@ void CueLibraryPanel::listBoxItemClicked(int /*row*/, const juce::MouseEvent&)
   // A selecção fica em selectedRowsChanged. O clique não reproduz áudio nem atribui a cue.
 }
 
+juce::var CueLibraryPanel::getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe)
+{
+  if (showLocked || rowsToDescribe.size() == 0)
+    return {};
+  const int row = rowsToDescribe[0];
+  if (! juce::isPositiveAndBelow(row, (int) visible.size()))
+    return {};
+  return juce::var("cuedeck-media:" + visible[(size_t) row].relativePath);
+}
+
 void CueLibraryPanel::selectedRowsChanged(int lastRowSelected)
 {
   if (suppressSelection)
@@ -276,7 +286,8 @@ void CueLibraryPanel::updateEmptyState()
 
   emptyLabel.setVisible(true);
   if (entries.empty())
-    emptyLabel.setText("Sem ficheiros na biblioteca — use Importar áudio... para adicionar", juce::dontSendNotification);
+    emptyLabel.setText(cuedeck::u8s(u8"Sem ficheiros na biblioteca — use Importar áudio... para adicionar"),
+                       juce::dontSendNotification);
   else
     emptyLabel.setText(cuedeck::u8s(u8"Nenhum ficheiro corresponde à pesquisa (Esc limpa)"),
                        juce::dontSendNotification);
@@ -292,7 +303,7 @@ void CueLibraryPanel::setShowLockedHint(bool locked)
                        : "Biblioteca",
                      juce::dontSendNotification);
   assignButton.setTooltip(locked
-                            ? cuedeck::u8s(u8"Bloqueado em Espetáculo — atribuir só em Preparação/Ensaio")
+                            ? cuedeck::u8s(u8"Bloqueado em Espetáculo — atribuir só em Ensaio")
                             : cuedeck::u8s(u8"Atribui o ficheiro seleccionado à cue activa"));
   updateAssignEnabled();
 }

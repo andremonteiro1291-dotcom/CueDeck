@@ -3,8 +3,6 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
-#include "media/EditDocument.h"
-
 #include <vector>
 
 namespace cuedeck::persistence
@@ -15,21 +13,24 @@ struct BusSend
   double gainDb = 0.0;
 };
 
+/** Host-side snapshot of an IEditController parameter (paramId / value). */
 struct PluginParameter
 {
   juce::String paramId;
   juce::String value;
 };
 
+/** One VST3 insert on a CueDeck master bus (host view of IComponent + IAudioProcessor). */
 struct PluginDefinition
 {
   juce::String id;
   juce::String name;
-  juce::String pluginIdentifier;
-  juce::String stateXml;
-  bool enabled = true;
+  juce::String pluginIdentifier; // absolute .vst3 path (host module path)
+  juce::String stateXml;         // Base64 IComponent state
+  bool enabled = true;           // host insert bypass (not the plug-in kIsBypass parameter)
 };
 
+/** Ordered host insert chain for a bus or cue. */
 struct PluginChain
 {
   std::vector<PluginDefinition> plugins;
@@ -55,7 +56,7 @@ struct CueDefinition
   bool loop = false;
   juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
-  /** Plugin chain para esta cue. */
+  /** Cadeia VST3 persistida nesta cue (host inserts; processamento por cue ainda não aplicado). */
   PluginChain pluginChain;
   /** Filhos de um Group, na ordem do grupo. Ausente no JSON = vazio. */
   std::vector<juce::String> childCueIds;
@@ -73,7 +74,7 @@ struct BusDefinition
   bool solo = false;
   juce::String deviceLabel { "WASAPI default" };
   juce::String accentHex { "54C78A" };
-  /** Cadeia de efeitos desta saída, pela ordem de processamento. */
+  /** Host insert chain (VST3 IAudioProcessor order) for this master bus. */
   PluginChain pluginChain;
 };
 
@@ -84,6 +85,28 @@ struct RoutingEntry
   juce::String deviceLabel;
   std::vector<int> channels;
 };
+
+/** Slot de dispositivo físico (até 4). Exactamente um deve ter isMasterClock. */
+struct DeviceSlotDefinition
+{
+  juce::String id; // "dev.slot.0" … "dev.slot.3"
+  juce::String deviceName;
+  bool enabled = false;
+  bool isMasterClock = false;
+  /** Canais de saída a pedir na abertura (0 = usar todos os reportados / omissão). */
+  int openChannelCount = 0;
+};
+
+/** Tecto de produto: 4 placas. */
+inline constexpr int kMaxDeviceSlots = 4;
+
+inline juce::String deviceSlotId(int index)
+{
+  return "dev.slot." + juce::String(index);
+}
+
+/** Normaliza IDs legados para slots. masterSlotIndex tipicamente 0. */
+juce::String migrateEndpointId(const juce::String& endpointId, int masterSlotIndex = 0);
 
 /** Ligação MIDI persistida. kind: note | cc | armStandby. command: Go|StopAll|Panic|PauseAll. */
 struct MidiBinding
@@ -110,11 +133,13 @@ struct SnapshotDefinition
 
 struct Project
 {
-  int schemaVersion = 1;
+  int schemaVersion = 2;
   juce::String id;
   juce::String name;
   int sampleRate = 48000;
   int bufferSize = 256;
+  /** Até 4 slots; o master clock é o relógio do motor. */
+  std::vector<DeviceSlotDefinition> deviceSlots;
   /** Fade de omissão do Stop All (segundos). 0 = ~100 ms no dispatcher. */
   double stopAllFadeSec = 0.1;
   /** Preferência de perfil: identificador JUCE da entrada MIDI. Vazio = sem preferência gravada. */
@@ -138,8 +163,6 @@ struct Project
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;
   std::vector<SnapshotDefinition> snapshots;
-  /** Edição não destrutiva. O GO não lê este documento. */
-  cuedeck::media::EditDocument editor;
 };
 
 class ProjectStore
@@ -225,6 +248,8 @@ public:
 
   /** Reordena a cue um passo (−1 sobe, +1 desce). Devolve false se não mexeu. */
   bool moveCue(const juce::String& cueId, int delta);
+  /** Move a cue para o índice absoluto (0…N-1). Devolve false se não mexeu. */
+  bool moveCueToIndex(const juce::String& cueId, int newIndex);
 
   /** Insere Marcador/Note após a selecção. Devolve o novo id. */
   juce::String insertMarkerCue(int afterIndex);

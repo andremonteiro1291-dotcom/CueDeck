@@ -7,13 +7,17 @@
 
 #include "audio/AsrcLinearResampler.h"
 #include "audio/AsrcOccupancyController.h"
+#include "audio/DeviceSlotEndpoint.h"
 #include "audio/MasterRecorder.h"
+#include "audio/PluginChain.h"
 #include "persistence/ProjectStore.h"
 
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <memory>
 #include <vector>
 
 namespace cuedeck::audio
@@ -80,7 +84,24 @@ public:
 
   void prepare(int sampleRate, int blockSize);
   void shutdown();
+  /** Message thread: rebuild VST3 host insert chains and close edit-controller views.
+      CueDeck "bus" here is a master mix bus — not a VST3 IComponent BusInfo. */
   void setBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses);
+  /** Open the edit controller view (IPlugView) for an insert. Message thread only.
+      Window owned by the engine; destroyed when the chain is rebuilt. */
+  bool showBusPluginEditor(const juce::String& busId, int index, juce::String& error);
+  /** Close edit-controller views; message thread only. */
+  bool closeBusPluginEditors(juce::String& error);
+  /** Last load/prepare error for the bus insert chain (IAudioProcessor setup); empty if OK. */
+  juce::String getBusPluginChainError(const juce::String& busId) const;
+  /** True when the bus has VST3 processors loaded and prepared (sample rate / block size). */
+  bool isBusPluginChainActive(const juce::String& busId) const;
+  /** Capture IComponent state (Base64) for a loaded insert; false if no instance. */
+  bool getBusPluginStateXml(const juce::String& busId, int effectIndex, juce::String& outState) const;
+  /** Write IComponent state of all loaded inserts back into bus definitions. */
+  void capturePluginStatesInto(std::vector<cuedeck::persistence::BusDefinition>& buses) const;
+  /** Message thread: user closed a VST3 edit-controller view. */
+  std::function<void()> onPluginEditorClosed;
   void setRouting(const std::vector<cuedeck::persistence::RoutingEntry>& routing);
   bool playFileToOutputs(const juce::File& file,
                          const std::vector<cuedeck::persistence::BusSend>& sends,
@@ -124,6 +145,9 @@ public:
 
   /** Altera o ganho de uma cue que já está a tocar, sem a reiniciar. */
   void setLiveCueGainDb(const juce::String& cueId, double gainDb);
+  /** Actualiza os envios de uma voz em reprodução (níveis da aba Saídas do inspetor). */
+  void setLiveCueSends(const juce::String& cueId,
+                       const std::vector<cuedeck::persistence::BusSend>& sends);
 
   /** Chamado na thread de mensagens quando uma voz chega ao fim da região sozinha.
       Stop e Panic não disparam. O handler não corre com o lock do callback. */
@@ -138,24 +162,28 @@ public:
                         const juce::String& preferredDeviceName,
                         juce::String& error);
 
-  /** Abre um segundo dispositivo. Não troca para as colunas de omissão se o nome falhar. */
+  /** Aplica até 4 slots: master → deviceManager; satélites → FIFO/ASRC. Sem fallback silencioso. */
+  bool applyDeviceSlots(const std::vector<cuedeck::persistence::DeviceSlotDefinition>& slots,
+                        int sampleRate,
+                        int bufferSize,
+                        juce::String& error);
+  int masterSlotIndex() const noexcept { return masterSlot; }
+  bool isSlotOpen(int slotIndex) const noexcept;
+  juce::String slotStatus(int slotIndex) const;
+  int getSlotOutputChannelCount(int slotIndex) const;
+  juce::StringArray getSlotOutputChannelNames(int slotIndex) const;
+  juce::String getSlotDeviceName(int slotIndex) const;
+
+  /** Compat: abre satélite no primeiro slot não-mestre (tipicamente slot 1). */
   bool openSecondaryOutput(const juce::String& deviceName,
                            int sampleRate,
                            int bufferSize,
                            juce::String& error);
   void closeSecondaryOutput();
   juce::String secondaryStatus() const;
-  bool hasSecondaryOpen() const noexcept { return secondaryOpen.load(); }
-  /** Frames descartados no push PA→FIFO (overflow). Sem ASRC adaptativo ainda. */
-  std::uint64_t secondaryOverflowFrames() const noexcept
-  {
-    return secondaryOverflowFramesCount.load(std::memory_order_relaxed);
-  }
-  /** Blocos do dispositivo secundário sem amostras suficientes (underflow). */
-  std::uint64_t secondaryUnderflowBlocks() const noexcept
-  {
-    return secondaryUnderflowBlocksCount.load(std::memory_order_relaxed);
-  }
+  bool hasSecondaryOpen() const noexcept;
+  std::uint64_t secondaryOverflowFrames() const noexcept;
+  std::uint64_t secondaryUnderflowBlocks() const noexcept;
 
   bool startMasterRecording(const juce::File& directory,
                             const juce::StringArray& busIds,
@@ -180,6 +208,8 @@ public:
   /** Falso se o callback do PA parou ou a abertura falhou. Sem auto-fallback. */
   bool isPrimaryDeviceOpen() const noexcept { return primaryDeviceOpen.load(); }
   bool isPanicked() const noexcept { return panicked.load(); }
+  /** Blocos em que o callback não obteve o lock (emitiu silêncio em vez de esperar). */
+  std::uint64_t getAudioLockMissCount() const noexcept { return audioLockMissCount.load(std::memory_order_relaxed); }
   int sampleRate() const noexcept { return currentSampleRate; }
   int bufferSize() const noexcept { return currentBlockSize; }
 
@@ -188,6 +218,12 @@ public:
   std::vector<WaitSnapshot> getActiveWaits() const;
   std::vector<BusMeter> getBusMeters() const;
   juce::StringArray getAvailableDeviceNames();
+  /** Nome do dispositivo principal (master clock) aberto; vazio se fechado. */
+  juce::String getPrimaryDeviceName() const;
+  /** Número de saídas físicas reportadas pelo master clock (0 se fechado). */
+  int getPrimaryOutputChannelCount() const;
+  /** Nomes dos canais de saída do master (índice 0 = canal físico 1 na UI). */
+  juce::StringArray getPrimaryOutputChannelNames() const;
 
   juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
 
@@ -231,6 +267,14 @@ private:
   void audioDeviceStopped() override;
   void handleAsyncUpdate() override;
 
+  /** Garante que os buffers de trabalho têm capacidade para blockSize amostras.
+      Chamado fora do callback; nunca dentro dele. */
+  void ensureScratchCapacity(int blockSize, int sampleRate);
+
+  /** Buffer de trabalho por voz, pré-alocado. O callback só o redimensiona sem realocar. */
+  juce::AudioBuffer<float> voiceScratch;
+  bool scratchReady = false;
+
   void queueNaturalEnd(const juce::String& cueId);
   void tickWaits(int numSamples);
 
@@ -258,47 +302,16 @@ private:
   bool rewindToRegionStart(Voice& v);
   float regionEnvelope(const Voice& voice, double filePos) const noexcept;
   bool isClickBus(const juce::String& busId) const;
-  void pushSecondaryFrames(const float* interleaved, int numFrames) noexcept;
-  void renderSecondaryOutput(float* const* outputChannelData, int numOutputChannels, int numSamples) noexcept;
-  void setSecondaryStatus(const juce::String& text);
+  /** PREVIEW nunca pode ser somado ao PA por omissão: protege por id e por role. */
+  bool isPreviewBus(const juce::String& busId) const;
+  int resolveSlotIndex(const juce::String& endpointId) const noexcept;
+  int firstSatelliteIndex() const noexcept;
 
-  class SecondaryOutputCallback final : public juce::AudioIODeviceCallback
-  {
-  public:
-    explicit SecondaryOutputCallback(AudioEngine& engineIn) noexcept : engine(engineIn) {}
-
-    void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
-                                          int numInputChannels,
-                                          float* const* outputChannelData,
-                                          int numOutputChannels,
-                                          int numSamples,
-                                          const juce::AudioIODeviceCallbackContext& context) override;
-    void audioDeviceAboutToStart(juce::AudioIODevice*) override {}
-    /** O dispositivo secundário parou. Só fecha o feed e o estado; não toca nas vozes do PA. */
-    void audioDeviceStopped() override;
-
-  private:
-    AudioEngine& engine;
-  };
-
-  static constexpr int kSecondaryFifoFrames = 8192;
-
-  SecondaryOutputCallback secondaryCallback;
-  juce::AudioDeviceManager secondaryDeviceManager;
-  juce::AbstractFifo secondaryFifo { kSecondaryFifoFrames };
-  std::vector<float> secondaryFifoData;
-  std::vector<float> clickToSecondary;
+  std::array<std::unique_ptr<DeviceSlotEndpoint>, cuedeck::persistence::kMaxDeviceSlots> satelliteSlots {};
+  std::array<std::vector<float>, cuedeck::persistence::kMaxDeviceSlots> satelliteMixBuffers {};
+  int masterSlot = 0;
   std::vector<float> masterToRecord;
-  AsrcOccupancyController secondaryAsrc;
-  std::vector<float> secondaryAsrcIn;
-  std::vector<float> secondaryAsrcOut;
   MasterRecorder masterRecorder;
-  std::atomic<bool> secondaryOpen { false };
-  std::atomic<bool> secondaryFeed { false };
-  std::atomic<std::uint64_t> secondaryOverflowFramesCount { 0 };
-  std::atomic<std::uint64_t> secondaryUnderflowBlocksCount { 0 };
-  mutable juce::CriticalSection secondaryStatusLock;
-  juce::String secondaryStatusText;
 
   juce::AudioDeviceManager deviceManager;
   juce::AudioFormatManager formatManager;
@@ -306,12 +319,21 @@ private:
   std::vector<cuedeck::persistence::BusDefinition> buses;
   std::vector<cuedeck::persistence::RoutingEntry> outputRouting;
   std::vector<BusFadeState> busFades;
+  // Um buffer estéreo por bus, criado fora do callback e protegido por lock.
+  std::vector<std::unique_ptr<juce::AudioBuffer<float>>> busScratch;
+  int busScratchCapacity = 0;
+
+  // Host insert chains per CueDeck master bus (VST3 IComponent + IAudioProcessor via JUCE).
+  std::map<juce::String, std::unique_ptr<PluginChain>> busPluginChains;
+  bool pluginEditorOperation = false; // Apenas na message thread.
+
   mutable juce::CriticalSection lock;
   std::function<void(const juce::String& cueId)> naturalEndHandler;
   std::vector<juce::String> pendingNaturalEnds;
   std::vector<WaitArm> activeWaits;
   std::atomic<bool> panicked { false };
   std::atomic<bool> primaryDeviceOpen { false };
+  std::atomic<std::uint64_t> audioLockMissCount { 0 };
   int currentSampleRate = 48000;
   int currentBlockSize = 256;
   juce::String status { "inicializando" };

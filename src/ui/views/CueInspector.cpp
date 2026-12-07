@@ -590,6 +590,17 @@ void CueInspector::WaveformPanel::run()
   }
 }
 
+void CueInspector::WaveformPanel::mouseDoubleClick(const juce::MouseEvent&)
+{
+  bool ask = false;
+  {
+    const juce::ScopedLock sl(lock);
+    ask = active && missing;
+  }
+  if (ask && onActivateMissingFile)
+    onActivateMissingFile();
+}
+
 void CueInspector::WaveformPanel::paint(juce::Graphics& g)
 {
   std::vector<float> mins;
@@ -621,7 +632,13 @@ void CueInspector::WaveformPanel::paint(juce::Graphics& g)
     g.setColour(tokens::danger);
     g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     g.drawText(cuedeck::u8s(u8"ficheiro em falta"),
-               r.toNearestInt(),
+               r.withTrimmedBottom(18).toNearestInt(),
+               juce::Justification::centred,
+               false);
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(11.0f));
+    g.drawText(cuedeck::u8s(u8"Duplo clique ou arraste da Biblioteca"),
+               r.withTrimmedTop((int) r.getHeight() - 22).toNearestInt(),
                juce::Justification::centred,
                false);
     return;
@@ -751,6 +768,11 @@ CueInspector::CueInspector()
   addChildComponent(mediaPathEditor);
 
   addAndMakeVisible(waveform);
+  waveform.onActivateMissingFile = [this]
+  {
+    if (onRequestAssignMedia)
+      onRequestAssignMedia();
+  };
 
   auto styleLabel = [](juce::Label& label, const juce::String& title)
   {
@@ -1126,6 +1148,19 @@ void CueInspector::filesDropped(const juce::StringArray& files, int, int)
   if (files.isEmpty() || ! onFileDropped)
     return;
   onFileDropped(juce::File(files[0]));
+}
+
+bool CueInspector::isInterestedInDragSource(const SourceDetails& dragSourceDetails)
+{
+  return dragSourceDetails.description.toString().startsWith("cuedeck-media:");
+}
+
+void CueInspector::itemDropped(const SourceDetails& dragSourceDetails)
+{
+  const auto desc = dragSourceDetails.description.toString();
+  if (! desc.startsWith("cuedeck-media:") || onLibraryPathDropped == nullptr)
+    return;
+  onLibraryPathDropped(desc.fromFirstOccurrenceOf(":", false, false));
 }
 
 int CueInspector::preferredContentHeight() const
@@ -1609,7 +1644,9 @@ void CueInspector::setOutputBuses(const std::vector<cuedeck::persistence::BusDef
     gain->setTextValueSuffix(" dB");
     gain->setColour(juce::Slider::trackColourId, tokens::accent);
     gain->setColour(juce::Slider::thumbColourId, tokens::text);
-    gain->setTooltip(cuedeck::u8s(u8"Nível deste envio no próximo disparo da cue"));
+    gain->setTooltip(cuedeck::u8s(u8"Nível deste envio (aplica-se já se a cue estiver a tocar)"));
+    gain->onDragStart = [this] { sliderHeld = true; };
+    gain->onDragEnd = [this] { sliderHeld = false; };
     gain->onValueChange = [this] { commitSends(); };
     addAndMakeVisible(gain);
   }
@@ -1867,10 +1904,15 @@ juce::String CueInspector::transitionKey() const
 
 bool CueInspector::dragInProgress() const
 {
-  return sliderHeld
+  if (sliderHeld
       || gainSlider.isMouseButtonDown()
       || fadeSlider.isMouseButtonDown()
-      || fadeInSlider.isMouseButtonDown();
+      || fadeInSlider.isMouseButtonDown())
+    return true;
+  for (auto* gain : sendGains)
+    if (gain != nullptr && gain->isMouseButtonDown())
+      return true;
+  return false;
 }
 
 juce::String CueInspector::formatDuration(double sec)

@@ -5,6 +5,7 @@
 #include <functional>
 
 #include "app/AppSession.h"
+#include "app/UpdateService.h"
 #include "ui/SideNav.h"
 #include "ui/LookAndFeelTokens.h"
 #include "ui/TopBar.h"
@@ -16,11 +17,14 @@
 #include "ui/views/PadsView.h"
 #include "ui/views/RoutingView.h"
 #include "ui/views/SettingsView.h"
-#include "ui/views/TimelineView.h"
+#include "ui/views/StartupWelcomePanel.h"
 
 namespace cuedeck::ui
 {
-class MainComponent final : public juce::Component, private juce::Timer
+class MainComponent final : public juce::Component,
+                            public juce::MenuBarModel,
+                            public juce::DragAndDropContainer,
+                            private juce::Timer
 {
 public:
   MainComponent();
@@ -32,6 +36,10 @@ public:
 
   /** true = pode sair já; false = diálogo assíncrono em curso (callback chama quit). */
   bool requestQuit(std::function<void()> onConfirmed);
+
+  juce::StringArray getMenuBarNames() override;
+  juce::PopupMenu getMenuForIndex(int topLevelIndex, const juce::String& menuName) override;
+  void menuItemSelected(int menuItemID, int topLevelIndex) override;
 
 private:
   class WorkspaceDivider final : public juce::Component
@@ -58,6 +66,9 @@ private:
   void wireCallbacks();
   void layoutCuesWorkspace(juce::Rectangle<int> area);
   void styleMixerToggle();
+  void applyLibraryMediaPath(const juce::String& path);
+  void openLibraryAndAssignMedia();
+  void onNewProject();
 
   void onGo();
   void onPause();
@@ -67,12 +78,44 @@ private:
   void onSaveAs();
   void onLoad();
   void onOpenPlugin();
+  juce::String effectChainStatus(const juce::String& busId);
   void onImportCueMedia();
+  void onHelpManual();
+  void onHelpAbout();
+  void onHelpCheckUpdates();
+  void showStartupWelcome();
+  void dismissStartupWelcome();
+  void completeQuitAfterSaveChoice(std::function<void()> onConfirmed, bool shouldSave);
+
+  enum MenuCommand : int
+  {
+    cmdFileNew = 1,
+    cmdFileOpen,
+    cmdFileSave,
+    cmdFileSaveAs,
+    cmdFileImport,
+    cmdFileQuit,
+    cmdViewCues,
+    cmdViewPads,
+    cmdViewMixer,
+    cmdViewRouting,
+    cmdViewSettings,
+    cmdPanelLibrary,
+    cmdPanelInspector,
+    cmdPanelMixer,
+    cmdPanelPlayback,
+    cmdPanelReset,
+    cmdHelpManual,
+    cmdHelpCheckUpdates,
+    cmdHelpAbout
+  };
 
   tokens::LookAndFeel lookAndFeel;
   cuedeck::app::AppSession session;
+  cuedeck::app::UpdateService updateService;
 
   TopBar topBar;
+  juce::MenuBarComponent menuBar { this };
   SideNav sideNav;
   TransportBar transportBar;
 
@@ -80,7 +123,6 @@ private:
   CueInspector cueInspector;
   CueLibraryPanel cueLibrary;
   juce::Viewport cueInspectorViewport;
-  juce::TextButton workspaceButton { juce::String::fromUTF8("Painéis") };
   juce::TextButton mixerToggle { "Mixer" };
   juce::TextButton libraryToggle { "Biblioteca" }, inspectorToggle { "Inspetor" };
   juce::TextButton playbackToggle { juce::String::fromUTF8("Em reprodução") };
@@ -96,17 +138,12 @@ private:
   bool cuesMixerOpen = false;
 
   PadsView padsView;
-  TimelineView timelineView;
   MixerView mixerView;
   RoutingView routingView;
   SettingsView settingsView;
+  StartupWelcomePanel startupWelcome;
+  bool startupWelcomeVisible { true };
 
-  juce::TextButton saveButton { "Guardar" };
-  juce::TextButton saveAsButton { "Guardar como..." };
-  juce::TextButton loadButton { "Abrir projeto..." };
-  juce::TextButton importButton { "Importar audio..." };
-  juce::TextButton pluginButton { "Plugins..." };
-  juce::Label pluginHostNote;
   juce::Label statusBar;
   juce::Label masterLabel;
   juce::Slider masterSlider;
@@ -114,7 +151,6 @@ private:
 
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
-  double timelineClockSec { 0.0 };
   double autosaveAccumSec { 0.0 };
   int lastHighlightedPad { -1 };
   bool quitDialogOpen { false };

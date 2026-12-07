@@ -291,17 +291,30 @@ void CuesView::resized()
 
 void CuesView::showCueMenu()
 {
-  if (! juce::isPositiveAndBelow(selectedIndex, (int) cues.size())) return;
-  const auto id = cues[(size_t) selectedIndex].id;
+  showCueMenuForIndex(selectedIndex, &moreButton);
+}
+
+void CuesView::showCueMenuForIndex(int cueIndex, juce::Component* anchor)
+{
+  if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size())) return;
+  const auto id = cues[(size_t) cueIndex].id;
   juce::PopupMenu menu;
   menu.addItem(1, "Renomear", ! liveShowHint);
   menu.addItem(2, "Duplicar", ! liveShowHint);
   menu.addSeparator();
-  menu.addItem(3, "Mover para cima", ! liveShowHint && selectedIndex > 0);
-  menu.addItem(4, "Mover para baixo", ! liveShowHint && selectedIndex + 1 < (int) cues.size());
+  menu.addItem(3, "Mover para cima", ! liveShowHint && cueIndex > 0);
+  menu.addItem(4, "Mover para baixo", ! liveShowHint && cueIndex + 1 < (int) cues.size());
   menu.addSeparator();
   menu.addItem(5, "Eliminar cue", ! liveShowHint);
-  menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&moreButton),
+  if (! liveShowHint && fileWarningFor(cues[(size_t) cueIndex]).isNotEmpty())
+  {
+    menu.addSeparator();
+    menu.addItem(6, cuedeck::u8s(u8"Atribuir ficheiro…"), true);
+  }
+  auto options = juce::PopupMenu::Options();
+  if (anchor != nullptr)
+    options = options.withTargetComponent(anchor);
+  menu.showMenuAsync(options,
     [safe = juce::Component::SafePointer<CuesView>(this), id](int result)
     {
       if (safe == nullptr || safe->liveShowHint) return;
@@ -314,6 +327,7 @@ void CuesView::showCueMenu()
       if (result == 3 && safe->onMoveCue) safe->onMoveCue(index, -1);
       if (result == 4 && safe->onMoveCue) safe->onMoveCue(index, 1);
       if (result == 5 && safe->onDeleteCue) safe->onDeleteCue(index);
+      if (result == 6 && safe->onAssignMedia) safe->onAssignMedia(index);
     });
 }
 
@@ -449,7 +463,12 @@ juce::String CuesView::getTooltipForRow(int row)
   tip += "\n" + cuedeck::u8s(u8"Saídas: ") + outputLabelFor(cue);
   const auto warn = fileWarningFor(cue);
   if (warn.isNotEmpty())
+  {
     tip += "\n(" + warn + ")";
+    if (! liveShowHint)
+      tip += "\n" + cuedeck::u8s(u8"Clique no aviso ou botão direito → Atribuir ficheiro…");
+  }
+  tip += "\n" + cuedeck::u8s(u8"Botão direito: editar, duplicar, eliminar…");
   return tip;
 }
 
@@ -677,10 +696,36 @@ void CuesView::paintListBoxItem(int rowNumber,
              juce::Justification::centredLeft, true);
 }
 
-void CuesView::listBoxItemClicked(int /*row*/, const juce::MouseEvent&)
+void CuesView::listBoxItemClicked(int row, const juce::MouseEvent& e)
 {
-  // O clique na linha só selecciona (selectedRowsChanged). Não dispara áudio.
+  const int cueIndex = cueIndexForRow(row);
+  if (cueIndex < 0)
+    return;
 
+  if (e.mods.isPopupMenu())
+  {
+    if (selectedIndex != cueIndex)
+    {
+      selectedIndex = cueIndex;
+      suppressCallback = true;
+      list.selectRow(row, false, false);
+      suppressCallback = false;
+      updateActionState();
+      if (onCueSelected)
+        onCueSelected(cueIndex);
+    }
+    showCueMenuForIndex(cueIndex, nullptr);
+    return;
+  }
+
+  // Clique no aviso «sem ficheiro» / «ficheiro em falta» → atribuir média.
+  if (! liveShowHint && onAssignMedia
+      && fileWarningFor(cues[(size_t) cueIndex]).isNotEmpty())
+  {
+    const auto cols = layoutColumns(list.getWidth());
+    if (e.x >= cols.stateX && e.x < cols.stateX + cols.stateW)
+      onAssignMedia(cueIndex);
+  }
 }
 
 void CuesView::selectedRowsChanged(int lastRowSelected)

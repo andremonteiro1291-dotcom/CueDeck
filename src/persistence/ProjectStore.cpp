@@ -8,16 +8,97 @@ namespace cuedeck::persistence
 namespace
 {
 juce::String newId() { return juce::Uuid().toDashedString(); }
+
+std::vector<DeviceSlotDefinition> makeDefaultDeviceSlots()
+{
+  std::vector<DeviceSlotDefinition> slots;
+  for (int i = 0; i < kMaxDeviceSlots; ++i)
+  {
+    DeviceSlotDefinition slot;
+    slot.id = deviceSlotId(i);
+    slot.enabled = (i == 0);
+    slot.isMasterClock = (i == 0);
+    slot.deviceName.clear();
+    slot.openChannelCount = 0;
+    slots.push_back(std::move(slot));
+  }
+  return slots;
+}
+
+void ensureDeviceSlots(Project& p)
+{
+  if (p.deviceSlots.size() == (size_t) kMaxDeviceSlots)
+  {
+    int masters = 0;
+    for (const auto& s : p.deviceSlots)
+      if (s.isMasterClock)
+        ++masters;
+    if (masters == 1)
+      return;
+  }
+  p.deviceSlots = makeDefaultDeviceSlots();
+}
+
+void migrateRoutingEndpoints(Project& p)
+{
+  int masterIndex = 0;
+  for (int i = 0; i < (int) p.deviceSlots.size(); ++i)
+    if (p.deviceSlots[(size_t) i].isMasterClock)
+    {
+      masterIndex = i;
+      break;
+    }
+  const int satelliteIndex = masterIndex == 0 ? 1 : 0;
+  juce::String masterLabel;
+  juce::String satelliteLabel;
+  for (const auto& route : p.routing)
+  {
+    if ((route.deviceEndpointId == "dev.primary" || route.deviceEndpointId == "dev.wasapi.default")
+        && masterLabel.isEmpty())
+      masterLabel = route.deviceLabel;
+    if (route.deviceEndpointId == "dev.secondary" && satelliteLabel.isEmpty())
+      satelliteLabel = route.deviceLabel;
+  }
+  for (auto& route : p.routing)
+    route.deviceEndpointId = migrateEndpointId(route.deviceEndpointId, masterIndex);
+
+  if (juce::isPositiveAndBelow(masterIndex, (int) p.deviceSlots.size()) && masterLabel.isNotEmpty()
+      && p.deviceSlots[(size_t) masterIndex].deviceName.isEmpty())
+  {
+    p.deviceSlots[(size_t) masterIndex].deviceName = masterLabel;
+    p.deviceSlots[(size_t) masterIndex].enabled = true;
+  }
+  if (juce::isPositiveAndBelow(satelliteIndex, (int) p.deviceSlots.size()) && satelliteLabel.isNotEmpty()
+      && p.deviceSlots[(size_t) satelliteIndex].deviceName.isEmpty())
+  {
+    p.deviceSlots[(size_t) satelliteIndex].deviceName = satelliteLabel;
+    p.deviceSlots[(size_t) satelliteIndex].enabled = true;
+  }
+}
+}
+
+juce::String migrateEndpointId(const juce::String& endpointId, int masterSlotIndex)
+{
+  const int master = juce::jlimit(0, kMaxDeviceSlots - 1, masterSlotIndex);
+  const int satellite = juce::jlimit(0, kMaxDeviceSlots - 1, master == 0 ? 1 : 0);
+  if (endpointId == "dev.primary" || endpointId == "dev.wasapi.default" || endpointId.isEmpty())
+    return deviceSlotId(master);
+  if (endpointId == "dev.secondary")
+    return deviceSlotId(satellite);
+  if (endpointId.startsWith("dev.slot."))
+    return endpointId;
+  return deviceSlotId(master);
 }
 
 Project ProjectStore::makeBlankProject()
 {
   Project p;
-  p.schemaVersion = 1;
+  p.schemaVersion = 2;
   p.id = newId();
   p.name = cuedeck::u8s(u8"Projecto novo");
   p.sampleRate = 48000;
   p.bufferSize = 256;
+  p.deviceSlots = makeDefaultDeviceSlots();
 
   p.buses.push_back({ "bus.pa", "PA", "PA", 0.0, false, false, "WASAPI default", "54C78A" });
   p.buses.push_back({ "bus.palco", "PALCO", "Palco", -3.0, false, false, "WASAPI default", "39BFD0" });
@@ -25,11 +106,12 @@ Project ProjectStore::makeBlankProject()
   p.buses.push_back({ "bus.broadcast", "BROADCAST", "Broadcast", 0.0, false, false, "WASAPI default", "E6B45D" });
   p.buses.push_back({ "bus.preview", "PREVIEW", "Preview", -6.0, false, false, "Auscultadores", "A9B5C4" });
 
-  p.routing.push_back({ "bus.pa", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.palco", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.click", "dev.wasapi.default", "WASAPI default", { 0 } });
-  p.routing.push_back({ "bus.broadcast", "dev.wasapi.default", "WASAPI default", { 0, 1 } });
-  p.routing.push_back({ "bus.preview", "dev.wasapi.default", "Auscultadores", { 0, 1 } });
+  const auto masterId = deviceSlotId(0);
+  p.routing.push_back({ "bus.pa", masterId, "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.palco", masterId, "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.click", masterId, "WASAPI default", { 0 } });
+  p.routing.push_back({ "bus.broadcast", masterId, "WASAPI default", { 0, 1 } });
+  p.routing.push_back({ "bus.preview", masterId, "Auscultadores", { 0, 1 } });
   return p;
 }
 
@@ -483,6 +565,37 @@ bool ProjectStore::moveCue(const juce::String& cueId, int delta)
   return true;
 }
 
+bool ProjectStore::moveCueToIndex(const juce::String& cueId, int newIndex)
+{
+  if (cueId.isEmpty() || project.cues.empty())
+    return false;
+
+  int from = -1;
+  for (int i = 0; i < (int) project.cues.size(); ++i)
+  {
+    if (project.cues[(size_t) i].id == cueId)
+    {
+      from = i;
+      break;
+    }
+  }
+  if (from < 0)
+    return false;
+
+  const int n = (int) project.cues.size();
+  int to = juce::jlimit(0, n - 1, newIndex);
+  if (to == from)
+    return false;
+
+  auto cue = std::move(project.cues[(size_t) from]);
+  project.cues.erase(project.cues.begin() + from);
+  if (to > from)
+    --to;
+  project.cues.insert(project.cues.begin() + to, std::move(cue));
+  dirty = true;
+  return true;
+}
+
 juce::String ProjectStore::insertMarkerCue(int afterIndex)
 {
   CueDefinition c;
@@ -776,6 +889,20 @@ juce::var ProjectStore::toVar() const
   root->setProperty("name", project.name);
   root->setProperty("sampleRate", project.sampleRate);
   root->setProperty("bufferSize", project.bufferSize);
+  {
+    juce::Array<juce::var> slots;
+    for (const auto& s : project.deviceSlots)
+    {
+      auto* o = new juce::DynamicObject();
+      o->setProperty("id", s.id);
+      o->setProperty("deviceName", s.deviceName);
+      o->setProperty("enabled", s.enabled);
+      o->setProperty("isMasterClock", s.isMasterClock);
+      o->setProperty("openChannelCount", s.openChannelCount);
+      slots.add(juce::var(o));
+    }
+    root->setProperty("deviceSlots", juce::var(slots));
+  }
   root->setProperty("stopAllFadeSec", project.stopAllFadeSec);
   root->setProperty("midiInputDeviceId", project.midiInputDeviceId);
   root->setProperty("midiInputDeviceName", project.midiInputDeviceName);
@@ -911,7 +1038,6 @@ juce::var ProjectStore::toVar() const
     routing.add(juce::var(o));
   }
   root->setProperty("routing", juce::var(routing));
-  root->setProperty("editor", project.editor.toVar());
   return juce::var(root);
 }
 
@@ -925,7 +1051,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
 
   Project next;
   next.schemaVersion = (int) root["schemaVersion"];
-  if (next.schemaVersion != 1)
+  if (next.schemaVersion != 1 && next.schemaVersion != 2)
   {
     error = cuedeck::u8s(u8"schemaVersion não suportada.");
     return false;
@@ -935,6 +1061,22 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.name = root["name"].toString();
   next.sampleRate = (int) root["sampleRate"];
   next.bufferSize = root.hasProperty("bufferSize") ? (int) root["bufferSize"] : 256;
+  if (auto* slots = root["deviceSlots"].getArray())
+  {
+    for (const auto& item : *slots)
+    {
+      DeviceSlotDefinition s;
+      s.id = item.getProperty("id", {}).toString();
+      s.deviceName = item.getProperty("deviceName", {}).toString();
+      s.enabled = (bool) item.getProperty("enabled", false);
+      s.isMasterClock = (bool) item.getProperty("isMasterClock", false);
+      s.openChannelCount = (int) item.getProperty("openChannelCount", 0);
+      if (s.id.isNotEmpty())
+        next.deviceSlots.push_back(std::move(s));
+    }
+  }
+  ensureDeviceSlots(next);
+  next.schemaVersion = 2;
   next.stopAllFadeSec = (double) root.getProperty("stopAllFadeSec", 0.1);
   next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
   next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
@@ -1096,14 +1238,9 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
     }
   }
 
-  if (root.hasProperty("editor"))
-  {
-    if (! next.editor.applyVar(root["editor"]))
-    {
-      error = cuedeck::u8s(u8"Editor inválido.");
-      return false;
-    }
-  }
+  migrateRoutingEndpoints(next);
+
+  // Chave legada "editor" (EditDocument) é ignorada de propósito.
 
   project = std::move(next);
   dirty = false;
