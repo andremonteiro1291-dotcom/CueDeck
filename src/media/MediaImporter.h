@@ -13,14 +13,19 @@ class MediaImporter
 public:
   static juce::StringArray supportedExtensions();
   static bool isSupportedExtension(const juce::String& extension);
+  /** Filtro para FileChooser / diálogos (ex. *.wav;*.mp3;…). */
+  static juce::String fileChooserWildcard();
 
   /**
    * Copia source para projectMediaDir (se válido) ou assets/demo/imported/.
-   * relativeOut: caminho relativo utilizável por MediaLibrary::resolvePath.
+   * relativeOut: caminho relativo à pasta media do projecto.
+   * absoluteOut (opcional): caminho absoluto do destino.
    */
   static bool importFile(const juce::File& source,
                          const juce::File& projectMediaDir,
                          juce::String& relativeOut,
-                         juce::String& error);
+                         juce::String& error,
+                         juce::File* absoluteOut = nullptr,
+                         bool moveInsteadOfCopy = false);
 };
 }

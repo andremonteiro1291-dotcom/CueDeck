@@ -1,6 +1,7 @@
 #include "audio/AudioEngine.h"
 #include "plugins/Vst3Processor.h"
 #include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,16 +86,26 @@ void AudioEngine::shutdown(){
 
 bool AudioEngine::showBusPluginEditor(const juce::String& busId, int index, juce::String& error)
 {
+  using cuedeck::diagnostics::DebugCategory;
+  using cuedeck::diagnostics::DebugTrace;
+
   error.clear();
+  DebugTrace::log(DebugCategory::AudioEngine,
+                  cuedeck::u8s(u8"Pedido para abrir editor no master ") + busId
+                    + cuedeck::u8s(u8", slot ") + juce::String(index + 1) + ".");
   auto* manager = juce::MessageManager::getInstanceWithoutCreating();
   if (manager == nullptr || !manager->isThisTheMessageThread())
   {
     error = cuedeck::u8s(u8"A vista do edit controller só pode ser aberta na thread de mensagens.");
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"Abrir editor: return antecipado — fora da thread de mensagens."));
     return false;
   }
   if (pluginEditorOperation)
   {
     error = cuedeck::u8s(u8"Já está em curso uma operação sobre vistas de edit controller.");
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"Abrir editor: return antecipado — operação de editor já em curso."));
     return false;
   }
   juce::ScopedValueSetter<bool> guard(pluginEditorOperation, true);
@@ -108,9 +119,17 @@ bool AudioEngine::showBusPluginEditor(const juce::String& busId, int index, juce
   if (chain == nullptr)
   {
     error = cuedeck::u8s(u8"O master bus não tem cadeia de inserts VST3 disponível.");
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"Abrir editor: falha — cadeia nula no master ") + busId
+                      + cuedeck::u8s(u8" (setBuses pode ter sido ignorado)."));
     return false;
   }
-  return chain->showPluginEditor(index, error);
+  const bool ok = chain->showPluginEditor(index, error);
+  DebugTrace::log(DebugCategory::AudioEngine,
+                  ok ? (cuedeck::u8s(u8"Editor pedido à cadeia com sucesso (master ") + busId + ").")
+                     : (cuedeck::u8s(u8"Abrir editor: falha na cadeia — ")
+                        + (error.isNotEmpty() ? error : cuedeck::u8s(u8"sem detalhe."))));
+  return ok;
 }
 
 bool AudioEngine::closeBusPluginEditors(juce::String& error)
@@ -135,10 +154,29 @@ bool AudioEngine::closeBusPluginEditors(juce::String& error)
 
 void AudioEngine::setBuses(const std::vector<cuedeck::persistence::BusDefinition>& next)
 {
+  using cuedeck::diagnostics::DebugCategory;
+  using cuedeck::diagnostics::DebugTrace;
+
   auto* manager = juce::MessageManager::getInstanceWithoutCreating();
-  if ((manager != nullptr && !manager->isThisTheMessageThread()) || pluginEditorOperation)
+  // Correção: não descartar a cadeia em silêncio — reagendar na message thread.
+  if (manager != nullptr && ! manager->isThisTheMessageThread())
   {
-    jassertfalse;
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"setBuses fora da thread de mensagens — a reagendar (evita cadeia nula)."));
+    juce::MessageManager::callAsync([this, next]
+    {
+      setBuses(next);
+    });
+    return;
+  }
+  if (pluginEditorOperation)
+  {
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"setBuses adiado: operação de editor em curso (evita return antecipado)."));
+    juce::MessageManager::callAsync([this, next]
+    {
+      setBuses(next);
+    });
     return;
   }
   juce::ScopedValueSetter<bool> guard(pluginEditorOperation, true);
@@ -174,8 +212,22 @@ void AudioEngine::setBuses(const std::vector<cuedeck::persistence::BusDefinition
       for (const auto& pluginDef : b.pluginChain.plugins)
         chain->addPlugin(pluginDef.pluginIdentifier, pluginDef.name,
                          pluginDef.enabled, pluginDef.stateXml);
+      // Padrão host (AudioPluginHost): createPluginInstance no carregamento da cadeia.
+      // Não adiar até ao deviceOpen — senão entry.vst3 fica null e o editor nunca abre.
+      const double sr = (currentSampleRate > 0) ? (double) currentSampleRate : 48000.0;
+      const int bs = (currentBlockSize > 0) ? currentBlockSize : 512;
+      juce::String loadError;
+      DebugTrace::log(DebugCategory::AudioEngine,
+                      cuedeck::u8s(u8"A carregar cadeia de inserts do master ") + b.id
+                        + cuedeck::u8s(u8" (") + juce::String((int) b.pluginChain.plugins.size())
+                        + cuedeck::u8s(u8" efeitos)."));
+      chain->ensureInstancesLoaded(sr, bs, loadError);
+      if (loadError.isNotEmpty())
+        DebugTrace::log(DebugCategory::AudioEngine,
+                        cuedeck::u8s(u8"Cadeia do master ") + b.id
+                          + cuedeck::u8s(u8": aviso ao carregar — ") + loadError);
       if (deviceOpen)
-        chain->prepareToPlay(currentSampleRate, currentBlockSize);
+        chain->prepareToPlay(sr, bs);
       nextChains[b.id] = std::move(chain);
     }
   }
@@ -714,6 +766,7 @@ bool AudioEngine::applyDeviceSetup(int sampleRate,
   setup.outputChannels.setRange(0, juce::jlimit(2, 32, outputCount), true);
 
   const juce::String juceError = deviceManager.setAudioDeviceSetup(setup, true);
+  invalidateDeviceNameCache();
   if (juceError.isNotEmpty())
   {
     error = cuedeck::u8s(u8"Falha ao configurar o dispositivo de áudio: ") + juceError;
@@ -1092,8 +1145,17 @@ std::vector<BusMeter> AudioEngine::getBusMeters() const
   return out;
 }
 
-juce::StringArray AudioEngine::getAvailableDeviceNames()
+void AudioEngine::invalidateDeviceNameCache() noexcept
 {
+  deviceNamesCacheValid = false;
+  deviceNamesCache.clear();
+}
+
+juce::StringArray AudioEngine::getAvailableDeviceNames(bool forceRescan)
+{
+  if (! forceRescan && deviceNamesCacheValid)
+    return deviceNamesCache;
+
   juce::StringArray names;
   for (auto* t : deviceManager.getAvailableDeviceTypes())
   {
@@ -1101,6 +1163,8 @@ juce::StringArray AudioEngine::getAvailableDeviceNames()
     names.addArray(t->getDeviceNames(false));
   }
   names.removeDuplicates(false);
+  deviceNamesCache = names;
+  deviceNamesCacheValid = true;
   return names;
 }
 
@@ -1345,6 +1409,11 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 
   primaryDeviceOpen.store(true, std::memory_order_release);
   status = device->getName() + " OK";
+  cuedeck::diagnostics::DebugTrace::log(
+    cuedeck::diagnostics::DebugCategory::AudioEngine,
+    cuedeck::u8s(u8"Motor de áudio iniciado (") + device->getName()
+      + cuedeck::u8s(u8", ") + juce::String(currentSampleRate) + " Hz, buffer "
+      + juce::String(currentBlockSize) + ").");
 }
 
 void AudioEngine::audioDeviceStopped()
@@ -1352,6 +1421,9 @@ void AudioEngine::audioDeviceStopped()
   // Relógio do PA perdido: as vozes largam os recursos deste dispositivo.
   // Não se escolhe outro dispositivo. A saída secundária não passa por aqui.
   primaryDeviceOpen.store(false, std::memory_order_release);
+  cuedeck::diagnostics::DebugTrace::log(
+    cuedeck::diagnostics::DebugCategory::AudioEngine,
+    cuedeck::u8s(u8"Motor de áudio parado."));
   if (masterRecorder.isRecording())
     stopMasterRecording();
   {

@@ -2,6 +2,7 @@
 
 #include "BrandData.h"
 #include "app/CrashDump.h"
+#include "app/Localization.h"
 #include "app/UpdateService.h"
 #include "ui/MainComponent.h"
 #include "ui/LookAndFeelTokens.h"
@@ -27,6 +28,9 @@ public:
       quit();
       return;
     }
+
+    // Carregar catálogos i18n antes de qualquer componente UI.
+    cuedeck::app::Localization::instance().initialise("pt-PT");
 
     mainWindow = std::make_unique<MainWindow>(getApplicationName());
     openProjectFromCommandLine(commandLine);

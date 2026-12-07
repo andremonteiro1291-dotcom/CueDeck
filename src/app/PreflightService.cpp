@@ -65,7 +65,14 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
                                                       const juce::String& midiInputStatus,
                                                       bool midiOutputOpen) const
 {
+  const auto t0 = juce::Time::getMillisecondCounterHiRes();
   std::vector<PreflightItem> items;
+  auto mark = [t0](const char* step)
+  {
+    const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
+    DBG("CueDeck Preflight [" << step << "] +" << juce::String(ms, 1) << " ms");
+  };
+  mark("start");
 
   if (project.name.trim().isEmpty())
   {
@@ -660,6 +667,13 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   }
 #endif
 
+  mark("done");
+  for (const auto& item : items)
+  {
+    DBG("CueDeck Preflight item ["
+        << (item.severity == PreflightSeverity::Block ? "BLOCK" : "WARN")
+        << "] " << item.code << " — " << item.message);
+  }
   return items;
 }
 }

@@ -1,6 +1,7 @@
 ﻿#include "ui/views/CueInspector.h"
 #include "app/Utf8.h"
 
+#include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -1099,6 +1100,11 @@ CueInspector::CueInspector()
   };
   addChildComponent(addMemberButton);
 
+  generalTab.setButtonText("Geral");
+  audioTab.setButtonText(cuedeck::u8s(u8"Áudio"));
+  outputsTab.setButtonText(cuedeck::u8s(u8"Saídas"));
+  notesTab.setButtonText("Notas");
+
   int tabIndex = 0;
   for (auto* tab : { &generalTab, &audioTab, &outputsTab, &notesTab })
   {
@@ -1136,8 +1142,7 @@ bool CueInspector::isInterestedInFileDrag(const juce::StringArray& files)
   for (const auto& f : files)
   {
     const auto ext = juce::File(f).getFileExtension().toLowerCase();
-    if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
-        || ext == ".mp3" || ext == ".ogg")
+    if (cuedeck::media::MediaImporter::isSupportedExtension(ext))
       return true;
   }
   return false;
@@ -1160,7 +1165,7 @@ void CueInspector::itemDropped(const SourceDetails& dragSourceDetails)
   const auto desc = dragSourceDetails.description.toString();
   if (! desc.startsWith("cuedeck-media:") || onLibraryPathDropped == nullptr)
     return;
-  onLibraryPathDropped(desc.fromFirstOccurrenceOf(":", false, false));
+  onLibraryPathDropped(desc.fromFirstOccurrenceOf("cuedeck-media:", false, false));
 }
 
 int CueInspector::preferredContentHeight() const
@@ -1187,7 +1192,10 @@ void CueInspector::resized()
   };
   headerLabel.setText("Propriedades", juce::dontSendNotification);
   place(headerLabel, 26);
-  cueMetaLabel.setText(current ? current->number + juce::String::fromUTF8("  ·  ") + current->name : "Nenhuma cue selecionada", juce::dontSendNotification);
+  cueMetaLabel.setText(current
+                         ? (current->number + cuedeck::u8s(u8"  ·  ") + current->name)
+                         : cuedeck::u8s(u8"Nenhuma cue seleccionada"),
+                       juce::dontSendNotification);
   place(cueMetaLabel, 24);
   area.removeFromTop(12);
   auto tabs = area.removeFromTop(32);

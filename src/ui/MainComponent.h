@@ -20,6 +20,7 @@
 #include "ui/views/RoutingView.h"
 #include "ui/views/SettingsView.h"
 #include "ui/views/StartupWelcomePanel.h"
+#include "ui/DebugTraceWindow.h"
 
 namespace cuedeck::ui
 {
@@ -67,6 +68,8 @@ private:
   void importLibraryFiles(const juce::StringArray& files);
   void timerCallback() override;
   void refreshAll();
+  /** Dados pesados das Configurações (dispositivos / preflight / QR) por separador. */
+  void refreshSettingsHeavy(const juce::String& sectionId);
   void showView(cuedeck::app::AppView view);
   void wireCallbacks();
   void wireLibraryPanel(CueLibraryPanel& panel);
@@ -96,8 +99,12 @@ private:
   void onHelpManual();
   void onHelpAbout();
   void onHelpCheckUpdates();
+  void onHelpDebugTrace();
   void showStartupWelcome();
   void dismissStartupWelcome();
+  void applyUiLanguage();
+  juce::File resolveManualIndex() const;
+  juce::File resolveAboutPage() const;
   void completeQuitAfterSaveChoice(std::function<void()> onConfirmed, bool shouldSave);
 
   enum MenuCommand : int
@@ -123,7 +130,8 @@ private:
     cmdPanelReset,
     cmdHelpManual,
     cmdHelpCheckUpdates,
-    cmdHelpAbout
+    cmdHelpAbout,
+    cmdHelpDebugTrace
   };
 
   tokens::LookAndFeel lookAndFeel;
@@ -141,7 +149,7 @@ private:
   juce::Viewport cueInspectorViewport;
   juce::TextButton mixerToggle { "Mixer" };
   juce::TextButton libraryToggle { "Biblioteca" }, inspectorToggle { "Inspetor" };
-  juce::TextButton playbackToggle { juce::String::fromUTF8("Em reprodução") };
+  juce::TextButton playbackToggle;
   juce::Label playbackTitle;
   PadsView::NowPlayingPanel playbackPanel;
   juce::Viewport playbackViewport;
@@ -164,6 +172,7 @@ private:
   juce::Label masterLabel;
   juce::Slider masterSlider;
   juce::TooltipWindow tooltipWindow { this, 700 };
+  std::unique_ptr<DebugTraceWindow> debugTraceWindow;
 
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };

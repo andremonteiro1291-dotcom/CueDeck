@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CueDeck — Sobre</title>
+  <link rel="stylesheet" href="assets/manual.css" />
+  <script src="assets/manual-lang.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <p class="footer-note">A redireccionar para a página Sobre no idioma seleccionado…</p>
+  </div>
+  <script>
+    (function () {
+      var KEY = "cuedeck.manual.lang";
+      var locale = "pt-PT";
+      if (window.CueDeckManualLang && CueDeckManualLang.resolvePreferredLocale) {
+        locale = CueDeckManualLang.resolvePreferredLocale();
+      }
+      try {
+        var saved = localStorage.getItem(KEY);
+        if (saved) locale = saved;
+      } catch (e) {}
+      location.replace(locale + "/sobre.html");
+    })();
+  </script>
+</body>
+</html>

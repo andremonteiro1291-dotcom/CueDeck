@@ -1,5 +1,6 @@
 #include "PluginCatalog.h"
 
+#include "BuiltinEffects.h"
 #include "app/AppPaths.h"
 #include "app/Utf8.h"
 
@@ -148,5 +149,7 @@ void PluginCatalog::rebuildEffectsFromList()
       return byName < 0;
     return a.manufacturerName.compareIgnoreCase(b.manufacturerName) < 0;
   });
+  const auto builtins = builtinEffectDescriptions();
+  effects.insert(effects.begin(), builtins.begin(), builtins.end());
 }
 }

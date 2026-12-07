@@ -1,4 +1,5 @@
 #include "ui/views/SettingsView.h"
+#include "app/Localization.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -16,8 +17,9 @@ void SettingsView::setShowLockedHint(bool locked)
 {
   structureLocked = locked;
   titleLabel.setText(locked
-                       ? cuedeck::u8s(u8"Configurações (Espetáculo — edição estrutural bloqueada)")
-                       : cuedeck::u8s(u8"Configurações"),
+                       ? (cuedeck::tr("settings.title")
+                          + cuedeck::u8s(u8" (Espetáculo — edição estrutural bloqueada)"))
+                       : cuedeck::tr("settings.title"),
                      juce::dontSendNotification);
 
   const auto tip = locked ? cuedeck::u8s(u8"Bloqueado em Espetáculo") : juce::String();
@@ -65,10 +67,22 @@ SettingsView::SettingsView()
 {
   using namespace tokens;
 
-  titleLabel.setText(cuedeck::u8s(u8"Configurações"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   addAndMakeVisible(titleLabel);
+
+  loadingLabel.setFont(segoe(12.0f));
+  loadingLabel.setColour(juce::Label::textColourId, textSecondary);
+  loadingLabel.setJustificationType(juce::Justification::centredLeft);
+  loadingLabel.setInterceptsMouseClicks(false, false);
+  loadingLabel.setVisible(false);
+  addAndMakeVisible(loadingLabel);
+
+  geralButton.setButtonText("Geral");
+  audioButton.setButtonText(cuedeck::u8s(u8"Áudio"));
+  midiButton.setButtonText("MIDI");
+  remoteNavButton.setButtonText(cuedeck::u8s(u8"Remoto"));
+  syncNavButton.setButtonText("Sync");
 
   addAndMakeVisible(geralButton);
   addAndMakeVisible(audioButton);
@@ -82,10 +96,24 @@ SettingsView::SettingsView()
   sectionHintLabel.setMinimumHorizontalScale(0.7f);
   addAndMakeVisible(sectionHintLabel);
 
-  projectNameCaption.setText(cuedeck::u8s(u8"Nome do projecto"), juce::dontSendNotification);
   projectNameCaption.setFont(segoe(12.0f, juce::Font::bold));
   projectNameCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(projectNameCaption);
+  languageCaption.setFont(segoe(12.0f, juce::Font::bold));
+  languageCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(languageCaption);
+  languageBox.setColour(juce::ComboBox::backgroundColourId, surface);
+  languageBox.setColour(juce::ComboBox::textColourId, text);
+  languageBox.onChange = [this]
+  {
+    const int id = languageBox.getSelectedId();
+    if (id <= 0 || id > languageCodes.size())
+      return;
+    const auto code = languageCodes[id - 1];
+    if (onUiLanguageChanged)
+      onUiLanguageChanged(code);
+  };
+  addAndMakeVisible(languageBox);
   projectNameEditor.setMultiLine(false);
   projectNameEditor.setReturnKeyStartsNewLine(false);
   projectNameEditor.setFont(segoe(14.0f));
@@ -204,10 +232,33 @@ SettingsView::SettingsView()
       onAutoSaveIntervalChanged(autoSaveIntervalBox.getSelectedId());
   };
   addAndMakeVisible(autoSaveIntervalBox);
+  mediaIngestCaption.setText(cuedeck::u8s(u8"Ficheiros de media"), juce::dontSendNotification);
+  mediaIngestCaption.setFont(segoe(12.0f));
+  mediaIngestCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(mediaIngestCaption);
+  mediaIngestBox.addItem(cuedeck::u8s(u8"Ligar (caminho absoluto)"), 1);
+  mediaIngestBox.addItem(cuedeck::u8s(u8"Copiar para o projecto"), 2);
+  mediaIngestBox.addItem(cuedeck::u8s(u8"Mover para o projecto"), 3);
+  mediaIngestBox.setSelectedId(1, juce::dontSendNotification);
+  mediaIngestBox.setTooltip(cuedeck::u8s(
+      u8"Por defeito usa o caminho absoluto do ficheiro (qualquer pasta ou disco). "
+      u8"Copiar/mover traz o ficheiro para a pasta media do projecto."));
+  mediaIngestBox.onChange = [this]
+  {
+    if (! onMediaIngestModeChanged)
+      return;
+    switch (mediaIngestBox.getSelectedId())
+    {
+      case 2: onMediaIngestModeChanged("copy"); break;
+      case 3: onMediaIngestModeChanged("move"); break;
+      default: onMediaIngestModeChanged("link"); break;
+    }
+  };
+  addAndMakeVisible(mediaIngestBox);
   copyProjectPathButton.setColour(juce::TextButton::buttonColourId, surface);
   copyProjectPathButton.setColour(juce::TextButton::textColourOffId, text);
   copyProjectPathButton.setTooltip(cuedeck::u8s(
-      u8"Copia o caminho absoluto do .cuedeck para a área de transferência — não guarda o projecto"));
+      u8"Copia o caminho absoluto do .cuedeck para a área de transferência - não guarda o projecto"));
   copyProjectPathButton.onClick = [this]
   {
     if (onCopyProjectPath)
@@ -751,6 +802,8 @@ SettingsView::SettingsView()
   adopt(sectionHintLabel);
   adopt(projectNameCaption);
   adopt(projectNameEditor);
+  adopt(languageCaption);
+  adopt(languageBox);
   adopt(recentCaption);
   adopt(recentBox);
   adopt(openRecentButton);
@@ -835,7 +888,60 @@ SettingsView::SettingsView()
   adopt(clockLossStatusLabel);
 
   wireDraftDirtyCallbacks();
-  selectSection(Section::Audio);
+  retranslate();
+  // Arrancar em Geral: Áudio (routing + scan de dispositivos) só quando o utilizador abrir.
+  selectSection(Section::Geral);
+}
+
+void SettingsView::setUiLanguage(const juce::String& languageCode)
+{
+  for (int i = 0; i < languageCodes.size(); ++i)
+  {
+    if (languageCodes[i] == languageCode)
+    {
+      languageBox.setSelectedId(i + 1, juce::dontSendNotification);
+      return;
+    }
+  }
+}
+
+void SettingsView::retranslate()
+{
+  titleLabel.setText(cuedeck::tr("settings.title", u8"Configurações"), juce::dontSendNotification);
+  geralButton.setButtonText(cuedeck::tr("settings.section.general", u8"Geral"));
+  audioButton.setButtonText(cuedeck::tr("settings.section.audio", u8"Áudio"));
+  midiButton.setButtonText(cuedeck::tr("settings.section.midi", u8"MIDI"));
+  remoteNavButton.setButtonText(cuedeck::tr("settings.section.remote", u8"Remoto"));
+  syncNavButton.setButtonText(cuedeck::tr("settings.section.sync", u8"Sync"));
+  projectNameCaption.setText(cuedeck::tr("settings.project_name", u8"Nome do projecto"),
+                             juce::dontSendNotification);
+  languageCaption.setText(cuedeck::tr("settings.language", u8"Idioma da interface"),
+                          juce::dontSendNotification);
+  languageBox.setTooltip(cuedeck::tr("settings.language.tip",
+                                     u8"Aplica-se de imediato a esta máquina (não vai no .cuedeck)."));
+  applyButton.setButtonText(cuedeck::tr("settings.apply", u8"Aplicar"));
+  cancelButton.setButtonText(cuedeck::tr("settings.cancel", u8"Cancelar"));
+
+  const auto previous = languageBox.getSelectedId() > 0
+                          && languageBox.getSelectedId() <= languageCodes.size()
+                        ? languageCodes[languageBox.getSelectedId() - 1]
+                        : cuedeck::app::Localization::instance().getLanguage();
+  languageCodes.clear();
+  languageBox.clear(juce::dontSendNotification);
+  int id = 1;
+  for (const auto& lang : cuedeck::app::Localization::instance().availableLanguages())
+  {
+    languageCodes.add(lang.code);
+    languageBox.addItem(lang.nativeName + " (" + lang.code + ")", id++);
+  }
+  setUiLanguage(previous);
+  updateSectionHint();
+  styleNavButton(geralButton, section == Section::Geral);
+  styleNavButton(audioButton, section == Section::Audio);
+  styleNavButton(midiButton, section == Section::Midi);
+  styleNavButton(remoteNavButton, section == Section::Remoto);
+  styleNavButton(syncNavButton, section == Section::Sync);
+  repaint();
 }
 
 SettingsView::~SettingsView()
@@ -843,13 +949,30 @@ SettingsView::~SettingsView()
   setRoutingPanel(nullptr);
 }
 
+void SettingsView::setBusyLoading(bool busy, const juce::String& message)
+{
+  loadingLabel.setVisible(busy);
+  if (busy)
+    loadingLabel.setText(message.isNotEmpty()
+                           ? message
+                           : cuedeck::u8s(u8"A carregar…"),
+                         juce::dontSendNotification);
+  resized();
+}
+
 void SettingsView::setRoutingPanel(juce::Component* panel)
 {
-  if (routingPanel != nullptr)
+  if (routingPanel != nullptr && routingPanelAttached)
+  {
     formHost.removeChildComponent(routingPanel);
+    routingPanelAttached = false;
+  }
   routingPanel = panel;
-  if (routingPanel != nullptr)
+  if (routingPanel != nullptr && section == Section::Audio)
+  {
     formHost.addAndMakeVisible(*routingPanel);
+    routingPanelAttached = true;
+  }
   updateSectionVisibility();
   layoutFormHost();
 }
@@ -924,23 +1047,34 @@ void SettingsView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(contentBounds.toFloat(), 8.0f, 1.0f);
   }
 
-  // O painel Sync vive dentro do formHost (viewport); não desenhar syncBounds aqui.
+  // Fundo opaco sob Aplicar/Cancelar para não “flutuar” sobre o Geral.
+  auto footerBg = getLocalBounds().reduced(14).removeFromBottom(48);
+  g.setColour(panel);
+  g.fillRoundedRectangle(footerBg.toFloat(), 8.0f);
+  g.setColour(border);
+  g.drawRoundedRectangle(footerBg.toFloat(), 8.0f, 1.0f);
 }
 
 void SettingsView::resized()
 {
   auto area = getLocalBounds().reduced(14);
   titleLabel.setBounds(area.removeFromTop(26));
+  if (loadingLabel.isVisible())
+  {
+    area.removeFromTop(4);
+    loadingLabel.setBounds(area.removeFromTop(18));
+  }
   area.removeFromTop(8);
 
-  auto footer = area.removeFromBottom(40);
-  applyButton.setBounds(footer.removeFromRight(110));
+  // Faixa inferior fixa — evita Aplicar/Cancelar a sobrepor botões do Geral.
+  auto footer = area.removeFromBottom(48);
+  cancelButton.setBounds(footer.removeFromRight(110).reduced(0, 6));
   footer.removeFromRight(8);
-  cancelButton.setBounds(footer.removeFromRight(110));
+  applyButton.setBounds(footer.removeFromRight(110).reduced(0, 6));
   cancelButton.toFront(false);
   applyButton.toFront(false);
 
-  area.removeFromBottom(10);
+  area.removeFromBottom(12);
 
   navBounds = area.removeFromLeft(160);
   area.removeFromLeft(12);
@@ -979,47 +1113,55 @@ void SettingsView::layoutFormHost()
     content.removeFromTop(4);
     projectNameEditor.setBounds(content.removeFromTop(28));
     content.removeFromTop(10);
+    languageCaption.setBounds(content.removeFromTop(18));
+    content.removeFromTop(4);
+    languageBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
+    content.removeFromTop(10);
     recentCaption.setBounds(content.removeFromTop(22));
     content.removeFromTop(6);
     recentBox.setBounds(content.removeFromTop(28));
     content.removeFromTop(8);
-    auto row = content.removeFromTop(28);
-    openRecentButton.setBounds(row.removeFromLeft(100));
-    row.removeFromLeft(6);
-    clearRecentButton.setBounds(row.removeFromLeft(110));
-    row.removeFromLeft(6);
-    resetDemoButton.setBounds(row.removeFromLeft(100));
-    row.removeFromLeft(6);
-    resetBlankButton.setBounds(row.removeFromLeft(110));
+    // Uma fila por par de botões — evita sobreposição em janelas estreitas.
+    auto rowA = content.removeFromTop(28);
+    openRecentButton.setBounds(rowA.removeFromLeft(140));
+    rowA.removeFromLeft(8);
+    clearRecentButton.setBounds(rowA.removeFromLeft(140));
     content.removeFromTop(8);
-    auto rowDiag = content.removeFromTop(28);
-    exportDiagButton.setBounds(rowDiag.removeFromLeft(160));
-    rowDiag.removeFromLeft(8);
-    exportCueSheetButton.setBounds(rowDiag.removeFromLeft(180));
-    rowDiag.removeFromLeft(8);
-    exportMidiMapButton.setBounds(rowDiag.removeFromLeft(160));
+    auto rowB = content.removeFromTop(28);
+    resetDemoButton.setBounds(rowB.removeFromLeft(140));
+    rowB.removeFromLeft(8);
+    resetBlankButton.setBounds(rowB.removeFromLeft(140));
+    content.removeFromTop(8);
+    exportDiagButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
+    content.removeFromTop(8);
+    exportCueSheetButton.setBounds(content.removeFromTop(28).removeFromLeft(240));
+    content.removeFromTop(8);
+    exportMidiMapButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
     content.removeFromTop(8);
     auto rowAuto = content.removeFromTop(28);
-    autoSaveToggle.setBounds(rowAuto.removeFromLeft(110));
+    autoSaveToggle.setBounds(rowAuto.removeFromLeft(120));
     rowAuto.removeFromLeft(10);
-    autoSaveIntervalCaption.setBounds(rowAuto.removeFromLeft(100));
+    autoSaveIntervalCaption.setBounds(rowAuto.removeFromLeft(110));
     rowAuto.removeFromLeft(6);
     autoSaveIntervalBox.setBounds(rowAuto.removeFromLeft(80));
     content.removeFromTop(8);
-    auto rowPath = content.removeFromTop(28);
-    copyProjectPathButton.setBounds(rowPath.removeFromLeft(220));
-    rowPath.removeFromLeft(8);
-    restoreBackupButton.setBounds(rowPath.removeFromLeft(180));
+    auto rowIngest = content.removeFromTop(28);
+    mediaIngestCaption.setBounds(rowIngest.removeFromLeft(130));
+    rowIngest.removeFromLeft(6);
+    mediaIngestBox.setBounds(rowIngest.removeFromLeft(260));
     content.removeFromTop(8);
-    auto row2 = content.removeFromTop(28);
-    relinkMediaButton.setBounds(row2.removeFromLeft(140));
-    row2.removeFromLeft(8);
-    captureSnapshotButton.setBounds(row2.removeFromLeft(200));
+    copyProjectPathButton.setBounds(content.removeFromTop(28).removeFromLeft(260));
+    content.removeFromTop(8);
+    restoreBackupButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
+    content.removeFromTop(8);
+    relinkMediaButton.setBounds(content.removeFromTop(28).removeFromLeft(180));
+    content.removeFromTop(8);
+    captureSnapshotButton.setBounds(content.removeFromTop(28).removeFromLeft(240));
+    content.removeFromTop(8);
+    removeLastSnapshotButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
     content.removeFromTop(8);
     auto row3 = content.removeFromTop(28);
-    removeLastSnapshotButton.setBounds(row3.removeFromLeft(180));
-    row3.removeFromLeft(8);
-    pruneOrphansButton.setBounds(row3.removeFromLeft(160));
+    pruneOrphansButton.setBounds(row3.removeFromLeft(180));
     row3.removeFromLeft(8);
     snapshotCountLabel.setBounds(row3);
   }
@@ -1674,6 +1816,13 @@ void SettingsView::setAutoSaveState(bool enabled, int intervalMinutes)
   autoSaveIntervalBox.setEnabled(enabled);
 }
 
+void SettingsView::setMediaIngestMode(const juce::String& mode)
+{
+  const auto m = mode.trim().toLowerCase();
+  const int id = m == "copy" ? 2 : (m == "move" ? 3 : 1);
+  mediaIngestBox.setSelectedId(id, juce::dontSendNotification);
+}
+
 juce::String SettingsView::sectionHintText(Section section)
 {
   switch (section)
@@ -1701,15 +1850,42 @@ void SettingsView::updateSectionHint()
 void SettingsView::selectSection(Section next)
 {
   section = next;
+  contentViewport.setViewPosition(0, 0);
   styleNavButton(geralButton, section == Section::Geral);
   styleNavButton(audioButton, section == Section::Audio);
   styleNavButton(midiButton, section == Section::Midi);
   styleNavButton(remoteNavButton, section == Section::Remoto);
   styleNavButton(syncNavButton, section == Section::Sync);
+
+  // RoutingView só entra no formulário no separador Áudio (evita layout pesado noutros tabs).
+  if (section == Section::Audio && routingPanel != nullptr && ! routingPanelAttached)
+  {
+    formHost.addAndMakeVisible(*routingPanel);
+    routingPanelAttached = true;
+  }
+  else if (section != Section::Audio && routingPanel != nullptr && routingPanelAttached)
+  {
+    formHost.removeChildComponent(routingPanel);
+    routingPanelAttached = false;
+  }
+
   updateSectionHint();
   updateSectionVisibility();
+  contentViewport.setViewPosition(0, 0);
   resized();
   repaint();
+
+  juce::String sectionId;
+  switch (section)
+  {
+    case Section::Geral: sectionId = "geral"; break;
+    case Section::Audio: sectionId = "audio"; break;
+    case Section::Midi: sectionId = "midi"; break;
+    case Section::Remoto: sectionId = "remoto"; break;
+    case Section::Sync: sectionId = "sync"; break;
+  }
+  if (onRequestHeavyRefresh && sectionId.isNotEmpty())
+    onRequestHeavyRefresh(sectionId);
 }
 
 void SettingsView::setRecentProjects(const juce::StringArray& paths)
@@ -1756,6 +1932,8 @@ void SettingsView::updateSectionVisibility()
 
   projectNameCaption.setVisible(geral);
   projectNameEditor.setVisible(geral);
+  languageCaption.setVisible(geral);
+  languageBox.setVisible(geral);
   recentCaption.setVisible(geral);
   recentBox.setVisible(geral);
   openRecentButton.setVisible(geral);
@@ -1769,6 +1947,8 @@ void SettingsView::updateSectionVisibility()
   autoSaveIntervalCaption.setVisible(geral);
   autoSaveIntervalBox.setVisible(geral);
   autoSaveIntervalBox.setEnabled(autoSaveToggle.getToggleState());
+  mediaIngestCaption.setVisible(geral);
+  mediaIngestBox.setVisible(geral);
   copyProjectPathButton.setVisible(geral);
   restoreBackupButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);

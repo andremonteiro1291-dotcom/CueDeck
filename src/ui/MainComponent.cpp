@@ -1,5 +1,6 @@
 ﻿#include "MainComponent.h"
 #include "app/AppPaths.h"
+#include "app/Localization.h"
 #include "app/ProjectFileTypes.h"
 #include "app/Utf8.h"
 #include "persistence/UiWindowStateStore.h"
@@ -8,6 +9,7 @@
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 #include "ui/UiRefreshGuard.h"
+#include "diagnostics/DebugTrace.h"
 
 #include <cmath>
 
@@ -55,6 +57,8 @@ MainComponent::MainComponent()
 {
   setLookAndFeel(&lookAndFeel);
   session.initialise();
+  // Membros (Settings/SideNav/Welcome) construíram-se antes do load i18n — refrescar já.
+  applyUiLanguage();
   session.engine().onPluginEditorClosed = [this]
   {
     session.captureOutputEffectStates();
@@ -72,6 +76,7 @@ MainComponent::MainComponent()
     toggle->setWantsKeyboardFocus(false);
     addAndMakeVisible(*toggle);
   }
+  playbackToggle.setButtonText(cuedeck::u8s(u8"Em reprodução"));
   playbackToggle.setToggleState(playbackOpen, juce::dontSendNotification);
   playbackToggle.onClick = [this] { playbackOpen = playbackToggle.getToggleState(); resized(); };
   playbackTitle.setText(cuedeck::u8s(u8"Em reprodução"), juce::dontSendNotification);
@@ -115,7 +120,29 @@ MainComponent::MainComponent()
   addChildComponent(libraryView);
   addChildComponent(settingsView);
   routingView.setEmbeddedInSettings(true);
+  // Ponteiro guardado; o painel só é adoptado no separador Áudio (lazy).
   settingsView.setRoutingPanel(&routingView);
+  settingsView.onRequestHeavyRefresh = [this](const juce::String& sectionId)
+  {
+    const bool heavy = sectionId == "audio" || sectionId == "midi" || sectionId == "remoto";
+    if (! heavy)
+      return;
+
+    settingsView.setBusyLoading(true,
+                                sectionId == "audio"
+                                  ? cuedeck::u8s(u8"A carregar Áudio (dispositivos / preflight)…")
+                                  : (sectionId == "remoto"
+                                       ? cuedeck::u8s(u8"A carregar Remoto (rede / QR)…")
+                                       : cuedeck::u8s(u8"A carregar MIDI…")));
+    juce::Component::SafePointer<MainComponent> safe(this);
+    juce::MessageManager::callAsync([safe, sectionId]()
+    {
+      if (safe == nullptr)
+        return;
+      safe->refreshSettingsHeavy(sectionId);
+      safe->settingsView.setBusyLoading(false);
+    });
+  };
 
   mixerToggle.setWantsKeyboardFocus(false);
   mixerToggle.setMouseClickGrabsKeyboardFocus(false);
@@ -315,6 +342,34 @@ void MainComponent::wireCallbacks()
     refreshAll();
     onImportCueMedia();
   };
+  cuesView.onAssignLibraryPath = [this](int index, const juce::String& relativePath)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se atribui ficheiro a cues."),
+                        juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(cuedeck::u8s(u8"A atribuir media da biblioteca…"),
+                      juce::dontSendNotification);
+    if (index >= 0)
+      session.cues().selectByIndex(index);
+    applyLibraryMediaPath(relativePath);
+  };
+  cuesView.onAssignExternalFile = [this](int index, const juce::String& absolutePath)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se atribui ficheiro a cues."),
+                        juce::dontSendNotification);
+      return;
+    }
+    statusBar.setText(cuedeck::u8s(u8"A importar ficheiro do Explorador…"),
+                      juce::dontSendNotification);
+    if (index >= 0)
+      session.cues().selectByIndex(index);
+    applyLibraryMediaPath(absolutePath);
+  };
   routingView.onApplyOutput = [this](const juce::String& id, const juce::String& name,
                                     const juce::String& endpoint, const juce::String& device, int left, int right)
   {
@@ -335,6 +390,16 @@ void MainComponent::wireCallbacks()
   {
     juce::String error;
     const bool opened = session.engine().showBusPluginEditor(busId, effectIndex, error);
+    if (opened)
+      cuedeck::diagnostics::DebugTrace::log(
+        cuedeck::diagnostics::DebugCategory::UI,
+        cuedeck::u8s(u8"Editor aberto com sucesso (master ") + busId
+          + cuedeck::u8s(u8", slot ") + juce::String(effectIndex + 1) + ").");
+    else
+      cuedeck::diagnostics::DebugTrace::log(
+        cuedeck::diagnostics::DebugCategory::UI,
+        cuedeck::u8s(u8"Abrir editor: falha — ")
+          + (error.isNotEmpty() ? error : cuedeck::u8s(u8"motivo desconhecido.")));
     statusBar.setText(opened ? cuedeck::u8s(u8"Editor do efeito aberto.") : error, juce::dontSendNotification);
   };
   mixerView.onRemoveEffect = [this](const juce::String& busId, int effectIndex)
@@ -840,7 +905,9 @@ void MainComponent::wireCallbacks()
   padsView.onPadTriggered = [this](const cuedeck::cues::PadDefinition& pad)
   {
     juce::String error;
-    session.playMediaRelative(pad.mediaPath, pad.busId, "Pad " + juce::String(pad.number) + juce::String::fromUTF8(" · ") + pad.name, error, 0.0, "pad:" + juce::String(pad.number));
+    session.playMediaRelative(pad.mediaPath, pad.busId,
+                              "Pad " + juce::String(pad.number) + cuedeck::u8s(u8" · ") + pad.name,
+                              error, 0.0, "pad:" + juce::String(pad.number));
     lastHighlightedPad = pad.number;
     refreshAll();
   };
@@ -1062,6 +1129,11 @@ void MainComponent::wireCallbacks()
     session.setAutoSaveEnabled(enabled);
     statusBar.setText(session.lastStatus(), juce::dontSendNotification);
   };
+  settingsView.onMediaIngestModeChanged = [this](const juce::String& mode)
+  {
+    session.setMediaIngestMode(mode);
+    statusBar.setText(session.lastStatus(), juce::dontSendNotification);
+  };
   settingsView.onAutoSaveIntervalChanged = [this](int minutes)
   {
     session.setAutoSaveIntervalMinutes(minutes);
@@ -1096,6 +1168,14 @@ void MainComponent::wireCallbacks()
       statusBar.setText(error, juce::dontSendNotification);
     refreshAll();
   };
+  settingsView.onUiLanguageChanged = [this](const juce::String& code)
+  {
+    if (! cuedeck::app::Localization::instance().setLanguage(code))
+      return;
+    session.preferences().setUiLanguage(code);
+    applyUiLanguage();
+  };
+  settingsView.setUiLanguage(session.preferences().uiLanguage);
   settingsView.onProjectNameChanged = [this](const juce::String& name)
   {
     if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
@@ -1348,6 +1428,7 @@ void MainComponent::showView(cuedeck::app::AppView view)
     activeCentre = &settingsView;
     settingsView.openAudioSection(true);
     resized();
+    // refreshAll leve já; Áudio pede heavy via onRequestHeavyRefresh.
     refreshAll();
     return;
   }
@@ -1377,7 +1458,98 @@ void MainComponent::showView(cuedeck::app::AppView view)
   }
 
   resized();
+  // Só o essencial no clique; o timer (15 Hz) e refreshSettingsHeavy completam o resto.
   refreshAll();
+}
+
+void MainComponent::refreshSettingsHeavy(const juce::String& sectionId)
+{
+  const auto t0 = juce::Time::getMillisecondCounterHiRes();
+  DBG("CueDeck SettingsHeavy start section=" << sectionId);
+
+  if (sectionId == "audio" || sectionId == "midi")
+  {
+    // Rescan de dispositivos só quando o separador Áudio/MIDI o pede.
+    const auto devices = session.engine().getAvailableDeviceNames(sectionId == "audio");
+    settingsView.refresh(session.store().getProject().sampleRate,
+                         session.store().getProject().bufferSize,
+                         devices);
+
+    juce::String satelliteSummary;
+    int openSats = 0;
+    for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+    {
+      if (i == session.engine().masterSlotIndex() || ! session.engine().isSlotOpen(i))
+        continue;
+      ++openSats;
+      if (satelliteSummary.isNotEmpty())
+        satelliteSummary += " | ";
+      satelliteSummary += session.engine().slotStatus(i);
+    }
+    if (openSats == 0)
+      satelliteSummary = cuedeck::u8s(u8"nenhum satélite aberto");
+    settingsView.setSecondaryDeviceStatus(satelliteSummary);
+  }
+
+  if (sectionId == "midi" || sectionId == "audio")
+  {
+    const auto& project = session.store().getProject();
+    const auto preferredMidiId = project.midiInputDeviceId.isNotEmpty()
+                                   ? project.midiInputDeviceId
+                                   : session.currentMidiInputDeviceId();
+    settingsView.setMidiInputDevices(session.availableMidiInputNames(),
+                                     session.availableMidiInputIds(),
+                                     preferredMidiId);
+    const auto preferredMidiOutId = project.midiOutputDeviceId.isNotEmpty()
+                                      ? project.midiOutputDeviceId
+                                      : session.currentMidiOutputDeviceId();
+    settingsView.setMidiOutputDevices(session.availableMidiOutputNames(),
+                                      session.availableMidiOutputIds(),
+                                      preferredMidiOutId);
+  }
+
+  if (sectionId == "audio")
+  {
+    const auto preflight = session.runPreflight();
+    juce::StringArray lines;
+    juce::StringArray cueIds;
+    for (const auto& item : preflight.items)
+    {
+      const auto prefix = item.severity == cuedeck::app::PreflightSeverity::Block
+                            ? cuedeck::u8s(u8"Bloqueio: ")
+                            : cuedeck::u8s(u8"Aviso: ");
+      lines.add(prefix + item.message);
+      cueIds.add(item.cueId);
+    }
+    settingsView.setPreflightLines(lines, cueIds);
+  }
+
+  if (sectionId == "remoto")
+  {
+    juce::StringArray clientRows;
+    for (const auto& client : session.remoteControlClients())
+    {
+      juce::String row = client.ip;
+      if (client.blocked)
+        row += cuedeck::u8s(u8" · bloqueado");
+      else if (client.active)
+        row += cuedeck::u8s(u8" · activo");
+      else
+        row += cuedeck::u8s(u8" · recente");
+      clientRows.add(row);
+    }
+    settingsView.setRemoteControlStatus(session.isRemoteControlRunning(),
+                                        session.remoteControlNetworkAddresses(),
+                                        session.remoteControlBindAddress(),
+                                        session.remoteControlUrl(),
+                                        session.remoteControlStatusText(),
+                                        session.remoteControlActiveClientCount(),
+                                        clientRows,
+                                        session.remoteControlQrImage());
+  }
+
+  DBG("CueDeck SettingsHeavy done section=" << sectionId
+      << " +" << juce::String(juce::Time::getMillisecondCounterHiRes() - t0, 1) << " ms");
 }
 
 void MainComponent::timerCallback()
@@ -1417,7 +1589,7 @@ void MainComponent::refreshAll()
   {
     const auto fileName = session.demoProjectPath().getFileName();
     topBar.setProjectName(fileName.isNotEmpty()
-                            ? (project.name + juce::String::fromUTF8(" · ") + fileName)
+                            ? (project.name + cuedeck::u8s(u8" · ") + fileName)
                             : project.name);
   }
   topBar.setSaved(! session.store().isDirty());
@@ -1425,7 +1597,7 @@ void MainComponent::refreshAll()
   {
     juce::String title = "CueDeck";
     if (project.name.trim().isNotEmpty())
-      title += juce::String::fromUTF8(" — ") + project.name.trim();
+      title += cuedeck::u8s(u8" — ") + project.name.trim();
     if (session.store().isDirty())
       title += " *";
     if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
@@ -1475,7 +1647,7 @@ void MainComponent::refreshAll()
       if (t.equalsIgnoreCase("OscSend")) return "OSC";
       return t;
     }();
-    transportBar.setNextCueText(next->number + juce::String::fromUTF8(" · ") + typeLabel
+    transportBar.setNextCueText(next->number + cuedeck::u8s(u8" · ") + typeLabel
                                 + cuedeck::u8s(u8" — ") + next->name);
   }
   else
@@ -1486,11 +1658,11 @@ void MainComponent::refreshAll()
   {
     const double remaining = juce::jmax(0.0, voice.lengthSec - voice.positionSec);
     const int seconds = (int) std::ceil(remaining);
-    activeLabels.add(voice.label + (voice.playing ? juce::String::fromUTF8(" · ") : cuedeck::u8s(u8" · Em pausa · "))
+    activeLabels.add(voice.label + (voice.playing ? cuedeck::u8s(u8" · ") : cuedeck::u8s(u8" · Em pausa · "))
                       + (voice.loop ? cuedeck::u8s(u8"Repetição") : juce::String::formatted("%02d:%02d", seconds / 60, seconds % 60)));
   }
   for (const auto& wait : session.engine().getActiveWaits())
-    activeLabels.add(juce::String::fromUTF8("Espera · ") + juce::String(wait.remainingSec, 1) + " s");
+    activeLabels.add(cuedeck::u8s(u8"Espera · ") + juce::String(wait.remainingSec, 1) + " s");
   transportBar.setRemainingText(activeLabels.isEmpty() ? cuedeck::u8s(u8"Sem reprodução ativa") : activeLabels.joinIntoString(" | "));
 
   cuesView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
@@ -1598,10 +1770,9 @@ void MainComponent::refreshAll()
     routingView.setSlotHardware(slots);
   }
   routingView.refresh(project.buses, project.routing);
-  if (settingsView.isVisible())
-    settingsView.resized();
-  settingsView.refresh(project.sampleRate, project.bufferSize,
-                       outputDevices);
+
+  // Configurações: updates leves a cada tick; preflight / QR / scan só via refreshSettingsHeavy.
+  settingsView.refresh(project.sampleRate, project.bufferSize, outputDevices);
   {
     juce::StringArray slotStatuses;
     for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
@@ -1614,20 +1785,6 @@ void MainComponent::refreshAll()
     settingsView.setDeviceSlots(project.deviceSlots, slotStatuses);
   }
   settingsView.setStopAllFadeSec(project.stopAllFadeSec > 0.0 ? project.stopAllFadeSec : 0.1);
-  {
-    const auto preferredMidiId = project.midiInputDeviceId.isNotEmpty()
-                                   ? project.midiInputDeviceId
-                                   : session.currentMidiInputDeviceId();
-    settingsView.setMidiInputDevices(session.availableMidiInputNames(),
-                                     session.availableMidiInputIds(),
-                                     preferredMidiId);
-    const auto preferredMidiOutId = project.midiOutputDeviceId.isNotEmpty()
-                                      ? project.midiOutputDeviceId
-                                      : session.currentMidiOutputDeviceId();
-    settingsView.setMidiOutputDevices(session.availableMidiOutputNames(),
-                                      session.availableMidiOutputIds(),
-                                      preferredMidiOutId);
-  }
   settingsView.setSyncLocked(session.timecode().isLocked());
   settingsView.setPrimaryClockLossPolicy(session.primaryClockLossPolicy());
   settingsView.setPrimaryClockLossStatus(session.primaryClockLossStatus());
@@ -1636,34 +1793,22 @@ void MainComponent::refreshAll()
     for (const auto& f : session.recentProjects().entries())
       recent.add(f.getFullPathName());
     settingsView.setRecentProjects(recent);
+    settingsView.setMediaIngestMode(session.mediaIngestMode());
     settingsView.setAutoSaveState(session.isAutoSaveEnabled(),
                                   session.autoSaveIntervalMinutes());
     settingsView.setSnapshotCount((int) project.snapshots.size());
     settingsView.setProjectName(project.name);
     settingsView.setShowLockedHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   }
-  {
-    juce::String satelliteSummary;
-    int openSats = 0;
-    for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
-    {
-      if (i == session.engine().masterSlotIndex() || ! session.engine().isSlotOpen(i))
-        continue;
-      ++openSats;
-      if (satelliteSummary.isNotEmpty())
-        satelliteSummary += " | ";
-      satelliteSummary += session.engine().slotStatus(i);
-    }
-    if (openSats == 0)
-      satelliteSummary = cuedeck::u8s(u8"nenhum satélite aberto");
-    else if (session.engine().hasSecondaryOpen())
-      satelliteSummary += cuedeck::u8s(u8" | overflow=")
-                         + juce::String((juce::int64) session.engine().secondaryOverflowFrames())
-                         + cuedeck::u8s(u8" underflowblocos=")
-                         + juce::String((juce::int64) session.engine().secondaryUnderflowBlocks());
-    settingsView.setSecondaryDeviceStatus(satelliteSummary);
-  }
   settingsView.setMidiInputStatus(session.midiInputStatus());
+  settingsView.setMidiClockStatus(session.midiClockStatus());
+  settingsView.setMidiClockOutEnabled(session.midiClockOut().isEnabled(),
+                                      session.midiClockOut().isRunning());
+  settingsView.setMtcStatus(session.mtcStatus() + cuedeck::u8s(u8" · ") + session.mscStatus()
+                            + cuedeck::u8s(u8" · ") + session.mmcStatus()
+                            + cuedeck::u8s(u8" · ") + session.midiOutputFeedbackStatus());
+  settingsView.setMasterRecordingStatus(session.masterRecordingStatus(),
+                                        session.isMasterRecording());
   if (session.midi().isLearning())
   {
     if (session.midi().isLearningArmStandby())
@@ -1691,52 +1836,6 @@ void MainComponent::refreshAll()
   {
     settingsView.setMidiLearnStatus(cuedeck::u8s(u8"MIDI Learn: inactivo."), false);
   }
-  settingsView.setMidiClockStatus(session.midiClockStatus());
-  settingsView.setMidiClockOutEnabled(session.midiClockOut().isEnabled(),
-                                      session.midiClockOut().isRunning());
-  settingsView.setMtcStatus(session.mtcStatus() + juce::String::fromUTF8(" · ") + session.mscStatus()
-                            + juce::String::fromUTF8(" · ") + session.mmcStatus()
-                            + juce::String::fromUTF8(" · ") + session.midiOutputFeedbackStatus());
-  if (session.currentView() == cuedeck::app::AppView::Settings)
-  {
-    const auto preflight = session.runPreflight();
-    juce::StringArray lines;
-    juce::StringArray cueIds;
-    for (const auto& item : preflight.items)
-    {
-      const auto prefix = item.severity == cuedeck::app::PreflightSeverity::Block
-                            ? cuedeck::u8s(u8"Bloqueio: ")
-                            : cuedeck::u8s(u8"Aviso: ");
-      lines.add(prefix + item.message);
-      cueIds.add(item.cueId);
-    }
-    settingsView.setPreflightLines(lines, cueIds);
-  }
-  settingsView.setMasterRecordingStatus(session.masterRecordingStatus(),
-                                        session.isMasterRecording());
-  if (session.currentView() == cuedeck::app::AppView::Settings)
-  {
-    juce::StringArray clientRows;
-    for (const auto& client : session.remoteControlClients())
-    {
-      juce::String row = client.ip;
-      if (client.blocked)
-        row += cuedeck::u8s(u8" · bloqueado");
-      else if (client.active)
-        row += cuedeck::u8s(u8" · activo");
-      else
-        row += cuedeck::u8s(u8" · recente");
-      clientRows.add(row);
-    }
-    settingsView.setRemoteControlStatus(session.isRemoteControlRunning(),
-                                        session.remoteControlNetworkAddresses(),
-                                        session.remoteControlBindAddress(),
-                                        session.remoteControlUrl(),
-                                        session.remoteControlStatusText(),
-                                        session.remoteControlActiveClientCount(),
-                                        clientRows,
-                                        session.remoteControlQrImage());
-  }
   if (auto* rearm = rearmButton(*this))
   {
     const bool panicked = session.engine().isPanicked();
@@ -1755,6 +1854,13 @@ void MainComponent::refreshAll()
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
+  // F12 = painel de debug (sempre, mesmo com foco em TextEditor).
+  if (key == juce::KeyPress::F12Key)
+  {
+    onHelpDebugTrace();
+    return true;
+  }
+
   // Atalho antes do comando: não depende de o campo consumir a tecla.
   // O rato continua a chamar onGo e onPanic directamente.
   if (textEditorHasKeyboardFocus())
@@ -2423,14 +2529,54 @@ void MainComponent::onOpenPlugin()
 
 void MainComponent::applyLibraryMediaPath(const juce::String& path)
 {
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+  {
+    statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se atribui ficheiro a cues."),
+                      juce::dontSendNotification);
+    return;
+  }
+
+  juce::String error;
+  if (session.cues().selectedCue() == nullptr)
+  {
+    // Sem cue activa: criar Áudio e atribuir (mesmo fluxo que «Nova cue Áudio»).
+    const auto id = session.insertBlankAudioCue(error);
+    if (id.isEmpty())
+    {
+      refreshAll();
+      statusBar.setText(error.isNotEmpty() ? error
+                                           : cuedeck::u8s(u8"Não foi possível criar uma cue Áudio."),
+                        juce::dontSendNotification);
+      return;
+    }
+  }
+
   const juce::File file = juce::File::isAbsolutePath(path)
                             ? juce::File(path)
                             : cuedeck::media::MediaLibrary::resolvePath(path);
-  juce::String error;
-  session.assignFileToSelectedCue(file, error);
+  if (! session.assignFileToSelectedCue(file, error))
+  {
+    refreshAll();
+    statusBar.setText(error.isNotEmpty() ? error
+                                         : cuedeck::u8s(u8"Não foi possível atribuir o ficheiro."),
+                      juce::dontSendNotification);
+    return;
+  }
+
+  if (const auto* cue = session.cues().selectedCue())
+  {
+    if (cue->name.trim().isEmpty()
+        || cue->name.equalsIgnoreCase("Audio")
+        || cue->name.equalsIgnoreCase(cuedeck::u8s(u8"Áudio")))
+    {
+      session.store().renameCue(cue->id, file.getFileNameWithoutExtension());
+      session.cues().setCues(session.store().getProject().cues);
+      session.cues().selectById(cue->id);
+    }
+  }
+
   refreshAll();
-  if (error.isNotEmpty())
-    statusBar.setText(error, juce::dontSendNotification);
+  statusBar.setText(session.lastStatus(), juce::dontSendNotification);
 }
 
 void MainComponent::openLibraryAndAssignMedia()
@@ -2466,8 +2612,69 @@ void MainComponent::onNewProject()
 
 juce::StringArray MainComponent::getMenuBarNames()
 {
-  // Barra clássica Windows: Ficheiro / Ver / Painéis / Ajuda (Sobre + atualizações).
-  return { "Ficheiro", "Ver", cuedeck::u8s(u8"Painéis"), "Ajuda" };
+  return { cuedeck::tr("menu.file"), cuedeck::tr("menu.view"),
+           cuedeck::tr("menu.panels"), cuedeck::tr("menu.help") };
+}
+
+void MainComponent::applyUiLanguage()
+{
+  sideNav.retranslate();
+  settingsView.retranslate();
+  settingsView.setUiLanguage(cuedeck::app::Localization::instance().getLanguage());
+  cueLibrary.retranslate();
+  libraryView.panel.retranslate();
+  startupWelcome.retranslate();
+  playbackToggle.setButtonText(cuedeck::tr("playback.panel"));
+  menuItemsChanged();
+  repaint();
+}
+
+juce::File MainComponent::resolveManualIndex() const
+{
+  const auto lang = cuedeck::app::Localization::instance().getLanguage();
+  const auto tryPath = [&](const juce::File& root) -> juce::File
+  {
+    const auto localized = root.getChildFile(lang).getChildFile("index.html");
+    if (localized.existsAsFile())
+      return localized;
+    const auto pt = root.getChildFile("pt-PT").getChildFile("index.html");
+    if (pt.existsAsFile())
+      return pt;
+    const auto legacy = root.getChildFile("index.html");
+    if (legacy.existsAsFile())
+      return legacy;
+    return {};
+  };
+
+  const auto besideExe = tryPath(juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                     .getSiblingFile("manual"));
+  if (besideExe.existsAsFile())
+    return besideExe;
+  return tryPath(juce::File(CUEDECK_SOURCE_DIR).getChildFile("docs").getChildFile("manual"));
+}
+
+juce::File MainComponent::resolveAboutPage() const
+{
+  const auto lang = cuedeck::app::Localization::instance().getLanguage();
+  const auto tryPath = [&](const juce::File& root) -> juce::File
+  {
+    const auto localized = root.getChildFile(lang).getChildFile("sobre.html");
+    if (localized.existsAsFile())
+      return localized;
+    const auto pt = root.getChildFile("pt-PT").getChildFile("sobre.html");
+    if (pt.existsAsFile())
+      return pt;
+    const auto legacy = root.getChildFile("sobre.html");
+    if (legacy.existsAsFile())
+      return legacy;
+    return {};
+  };
+
+  const auto besideExe = tryPath(juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                     .getSiblingFile("manual"));
+  if (besideExe.existsAsFile())
+    return besideExe;
+  return tryPath(juce::File(CUEDECK_SOURCE_DIR).getChildFile("docs").getChildFile("manual"));
 }
 
 juce::PopupMenu MainComponent::getMenuForIndex(int topLevelIndex, const juce::String&)
@@ -2545,6 +2752,8 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelIndex, const juce::St
   {
     menu.addItem(cmdHelpManual, "Manual do operador");
     menu.addItem(cmdHelpCheckUpdates, cuedeck::u8s(u8"Verificar atualizações…"));
+    menu.addSeparator();
+    menu.addItem(cmdHelpDebugTrace, cuedeck::u8s(u8"Debug…"), true, false);
     menu.addSeparator();
     menu.addItem(cmdHelpAbout, "Sobre o CueDeck");
   }
@@ -2625,6 +2834,7 @@ void MainComponent::menuItemSelected(int menuItemID, int)
       break;
     case cmdHelpManual: onHelpManual(); break;
     case cmdHelpCheckUpdates: onHelpCheckUpdates(); break;
+    case cmdHelpDebugTrace: onHelpDebugTrace(); break;
     case cmdHelpAbout: onHelpAbout(); break;
     default: break;
   }
@@ -2633,27 +2843,42 @@ void MainComponent::menuItemSelected(int menuItemID, int)
 
 void MainComponent::onHelpManual()
 {
-  const auto local = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                         .getSiblingFile("manual-operador.md");
-  const auto fromSource = juce::File(CUEDECK_SOURCE_DIR).getChildFile("docs/manual-operador.md");
-  const auto file = local.existsAsFile() ? local : fromSource;
+  const auto file = resolveManualIndex();
   if (file.existsAsFile())
   {
     file.startAsProcess();
-    statusBar.setText(cuedeck::u8s(u8"Manual do operador aberto."), juce::dontSendNotification);
+    statusBar.setText(cuedeck::u8s(u8"Manual do utilizador aberto."), juce::dontSendNotification);
     return;
   }
-  juce::URL("https://github.com/andremonteiro1291-dotcom/CueDeck/blob/main/docs/manual-operador.md")
+  juce::URL("https://github.com/andremonteiro1291-dotcom/CueDeck/blob/main/docs/manual/index.html")
       .launchInDefaultBrowser();
   statusBar.setText(cuedeck::u8s(u8"Manual online aberto no browser."), juce::dontSendNotification);
 }
 
+void MainComponent::onHelpDebugTrace()
+{
+  if (debugTraceWindow == nullptr)
+    debugTraceWindow = std::make_unique<DebugTraceWindow>();
+  debugTraceWindow->setVisible(true);
+  debugTraceWindow->toFront(true);
+  statusBar.setText(cuedeck::u8s(u8"Painel de debug aberto (F12)."), juce::dontSendNotification);
+}
+
 void MainComponent::onHelpAbout()
 {
+  const auto file = resolveAboutPage();
+  if (file.existsAsFile())
+  {
+    file.startAsProcess();
+    statusBar.setText(cuedeck::u8s(u8"Sobre o CueDeck aberto."), juce::dontSendNotification);
+    return;
+  }
+
+  // Fallback sem HTML: diálogo simples com a mesma mensagem de produto.
   const auto version = cuedeck::app::UpdateService::currentVersion();
   juce::AlertWindow::showMessageBoxAsync(
       juce::AlertWindow::InfoIcon,
-      "Sobre o CueDeck",
+      cuedeck::u8s(u8"Sobre o CueDeck"),
       "CueDeck " + version + "\n\n"
           + cuedeck::u8s(u8"Operação de áudio para teatro, eventos e música ao vivo.\n")
           + cuedeck::u8s(u8"Licença AGPLv3. Sem certificação de hardware neste marco.\n\n")
@@ -2672,35 +2897,54 @@ void MainComponent::onHelpCheckUpdates()
       statusBar.setText(error.isNotEmpty() ? error
                                            : cuedeck::u8s(u8"Não foi possível verificar atualizações."),
                         juce::dontSendNotification);
-      juce::AlertWindow::showMessageBoxAsync(
-          juce::AlertWindow::WarningIcon,
+      const auto releasesUrl = info.htmlUrl.isNotEmpty()
+                                 ? info.htmlUrl
+                                 : juce::String("https://github.com/andremonteiro1291-dotcom/CueDeck/releases");
+      auto* ask = new juce::AlertWindow(
           cuedeck::u8s(u8"Atualizações"),
-          error.isNotEmpty() ? error : cuedeck::u8s(u8"Falha na verificação."));
+          error.isNotEmpty() ? error : cuedeck::u8s(u8"Falha na verificação."),
+          juce::AlertWindow::WarningIcon);
+      ask->addButton(cuedeck::u8s(u8"Abrir no GitHub"), 1);
+      ask->addButton(cuedeck::u8s(u8"Fechar"), 0);
+      ask->enterModalState(true, juce::ModalCallbackFunction::create(
+          [releasesUrl](int result)
+          {
+            if (result == 1)
+              juce::URL(releasesUrl).launchInDefaultBrowser();
+          }));
       return;
     }
 
     if (! info.newerThanCurrent)
     {
-      statusBar.setText(cuedeck::u8s(u8"Já tem a versão mais recente (")
+      statusBar.setText(cuedeck::u8s(u8"Versão actualizada (")
                             + cuedeck::app::UpdateService::currentVersion() + ").",
                         juce::dontSendNotification);
       juce::AlertWindow::showMessageBoxAsync(
           juce::AlertWindow::InfoIcon,
           cuedeck::u8s(u8"Atualizações"),
-          cuedeck::u8s(u8"O CueDeck está atualizado.\nVersão actual: ")
+          cuedeck::u8s(u8"A versão está actualizada.\n\nVersão instalada: ")
               + cuedeck::app::UpdateService::currentVersion()
-              + cuedeck::u8s(u8"\nÚltima release: ") + info.tagName);
+              + cuedeck::u8s(u8"\nÚltima release no GitHub: ")
+              + (info.tagName.isNotEmpty() ? info.tagName : cuedeck::u8s(u8"(desconhecida)")));
       return;
     }
 
+    const bool canInstall = info.assetDownloadUrl.isNotEmpty();
     auto* ask = new juce::AlertWindow(
         cuedeck::u8s(u8"Atualização disponível"),
-        cuedeck::u8s(u8"Nova versão ") + info.tagName
-            + cuedeck::u8s(u8" (tem ") + cuedeck::app::UpdateService::currentVersion() + ").\n"
-            + cuedeck::u8s(u8"Pacote: ") + info.assetName + "\n\n"
-            + cuedeck::u8s(u8"Descarregar e instalar agora? A aplicação pode precisar de reiniciar."),
+        cuedeck::u8s(u8"Há uma versão mais recente no GitHub.\n\n")
+            + cuedeck::u8s(u8"Instalada: ") + cuedeck::app::UpdateService::currentVersion() + "\n"
+            + cuedeck::u8s(u8"Disponível: ") + info.tagName + "\n"
+            + (canInstall
+                 ? (cuedeck::u8s(u8"Pacote: ") + info.assetName + "\n\n"
+                    + cuedeck::u8s(u8"Quer actualizar agora? A aplicação pode precisar de reiniciar."))
+                 : cuedeck::u8s(
+                       u8"\nEsta release não tem instalador anexado.\n"
+                       u8"Pode abrir a página no GitHub para descarregar manualmente.")),
         juce::AlertWindow::QuestionIcon);
-    ask->addButton(cuedeck::u8s(u8"Atualizar"), 1);
+    if (canInstall)
+      ask->addButton(cuedeck::u8s(u8"Atualizar"), 1);
     ask->addButton(cuedeck::u8s(u8"Abrir no GitHub"), 2);
     ask->addButton("Cancelar", 0);
     ask->enterModalState(true, juce::ModalCallbackFunction::create(

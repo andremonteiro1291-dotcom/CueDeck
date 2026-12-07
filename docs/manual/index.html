@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CueDeck — Manual (idioma)</title>
+  <link rel="stylesheet" href="assets/manual.css" />
+</head>
+<body>
+  <div class="shell lang-picker-hero">
+    <header class="hero">
+      <p class="hero-kicker">Manual do utilizador</p>
+      <h1 class="brand">Cue<span>Deck</span></h1>
+      <p class="lead">
+        Escolha o idioma do manual. A sua preferência fica guardada neste browser
+        (<span class="kbd">cuedeck.manual.lang</span>).
+      </p>
+      <div class="hero-meta">
+        <span class="chip"><strong>5 idiomas</strong> · pt · en · es · fr · de</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Idioma / Language</h2>
+      <div class="lang-picker-grid" id="lang-picker">
+        <a class="btn primary" href="pt-PT/index.html" data-lang="pt-PT" hreflang="pt">Português (pt-PT)</a>
+        <a class="btn" href="en-US/index.html" data-lang="en-US" hreflang="en">English (en-US)</a>
+        <a class="btn" href="es-ES/index.html" data-lang="es-ES" hreflang="es">Español (es-ES)</a>
+        <a class="btn" href="fr-FR/index.html" data-lang="fr-FR" hreflang="fr">Français (fr-FR)</a>
+        <a class="btn" href="de-DE/index.html" data-lang="de-DE" hreflang="de">Deutsch (de-DE)</a>
+      </div>
+      <p style="margin-top:1rem">
+        <a href="?noredirect=1">Manter nesta página</a> (útil se o reencaminhamento automático estiver activo).
+      </p>
+    </section>
+
+    <p class="footer-note">CueDeck · AGPLv3 · <code>docs/manual/&lt;locale&gt;/index.html</code></p>
+  </div>
+  <script src="assets/manual-lang.js"></script>
+  <script>
+    (function () {
+      var KEY = "cuedeck.manual.lang";
+      var params = new URLSearchParams(location.search);
+      if (params.has("noredirect")) return;
+      var locale = window.CueDeckManualLang
+        ? CueDeckManualLang.resolvePreferredLocale()
+        : "pt-PT";
+      var picker = document.getElementById("lang-picker");
+      if (picker) {
+        picker.querySelectorAll("a[data-lang]").forEach(function (a) {
+          a.addEventListener("click", function () {
+            try {
+              localStorage.setItem(KEY, a.getAttribute("data-lang"));
+            } catch (e) {}
+          });
+        });
+      }
+      location.replace(locale + "/index.html");
+    })();
+  </script>
+</body>
+</html>

@@ -43,6 +43,34 @@
           <Directory Id="AssetsFolder" Name="assets">
             <Directory Id="DemoFolder" Name="demo" />
           </Directory>
+          <Directory Id="PluginsFolder" Name="plugins">
+            <Directory Id="ZlEqBundle" Name="ZL Equalizer 2.vst3">
+              <Directory Id="ZlEqContents" Name="Contents">
+                <Directory Id="ZlEqResources" Name="Resources" />
+                <Directory Id="ZlEqArch" Name="x86_64-win" />
+              </Directory>
+            </Directory>
+            <Directory Id="ZlCompBundle" Name="ZL Compressor.vst3">
+              <Directory Id="ZlCompContents" Name="Contents">
+                <Directory Id="ZlCompResources" Name="Resources" />
+                <Directory Id="ZlCompArch" Name="x86_64-win" />
+              </Directory>
+            </Directory>
+            <Directory Id="ZlLimBundle" Name="ZL Limiter.vst3">
+              <Directory Id="ZlLimContents" Name="Contents">
+                <Directory Id="ZlLimResources" Name="Resources" />
+                <Directory Id="ZlLimArch" Name="x86_64-win" />
+              </Directory>
+            </Directory>
+          </Directory>
+          <Directory Id="ManualFolder" Name="manual">
+            <Directory Id="ManualAssetsFolder" Name="assets" />
+            <Directory Id="ManualptPT" Name="pt-PT" />
+            <Directory Id="ManualenUS" Name="en-US" />
+            <Directory Id="ManualesES" Name="es-ES" />
+            <Directory Id="ManualfrFR" Name="fr-FR" />
+            <Directory Id="ManualdeDE" Name="de-DE" />
+          </Directory>
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder">
@@ -84,8 +112,215 @@
         <File Id="LicensesMdFile" Source="$(var.PortableDir)\licenses.md" KeyPath="yes" />
       </Component>
 
-      <Component Id="CueDeckManual" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BCDE-012345678901" Win64="yes">
-        <File Id="ManualFile" Source="$(var.PortableDir)\manual-operador.md" KeyPath="yes" />
+      <Component Id="CueDeckManualLegacy" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BCDE-012345678901" Win64="yes">
+        <File Id="ManualLegacyFile" Source="$(var.PortableDir)\manual-operador.md" KeyPath="yes" />
+      </Component>
+
+      <!-- ZL Audio VST3 embutidos (AGPLv3) — pasta plugins/ junto do EXE -->
+      <Component Id="ZlEqModuleInfo" Directory="ZlEqResources" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111101" Win64="yes">
+        <File Id="ZlEqModuleInfoFile" Source="$(var.PortableDir)\plugins\ZL Equalizer 2.vst3\Contents\Resources\moduleinfo.json" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlEqBinary" Directory="ZlEqArch" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111102" Win64="yes">
+        <File Id="ZlEqBinaryFile" Source="$(var.PortableDir)\plugins\ZL Equalizer 2.vst3\Contents\x86_64-win\ZL Equalizer 2.vst3" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlEqIcon" Directory="ZlEqBundle" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111103" Win64="yes">
+        <File Id="ZlEqIconFile" Source="$(var.PortableDir)\plugins\ZL Equalizer 2.vst3\Plugin.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlCompModuleInfo" Directory="ZlCompResources" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111111" Win64="yes">
+        <File Id="ZlCompModuleInfoFile" Source="$(var.PortableDir)\plugins\ZL Compressor.vst3\Contents\Resources\moduleinfo.json" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlCompBinary" Directory="ZlCompArch" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111112" Win64="yes">
+        <File Id="ZlCompBinaryFile" Source="$(var.PortableDir)\plugins\ZL Compressor.vst3\Contents\x86_64-win\ZL Compressor.vst3" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlCompIcon" Directory="ZlCompBundle" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111113" Win64="yes">
+        <File Id="ZlCompIconFile" Source="$(var.PortableDir)\plugins\ZL Compressor.vst3\Plugin.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlLimModuleInfo" Directory="ZlLimResources" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111121" Win64="yes">
+        <File Id="ZlLimModuleInfoFile" Source="$(var.PortableDir)\plugins\ZL Limiter.vst3\Contents\Resources\moduleinfo.json" KeyPath="yes" />
+      </Component>
+      <Component Id="ZlLimBinary" Directory="ZlLimArch" Guid="F1A2B3C4-D5E6-4789-9ABC-111111111122" Win64="yes">
+        <File Id="ZlLimBinaryFile" Source="$(var.PortableDir)\plugins\ZL Limiter.vst3\Contents\x86_64-win\ZL Limiter.vst3" KeyPath="yes" />
+      </Component>
+
+<Component Id="CueDeckManualIndex" Directory="ManualFolder" Guid="1A2B3C4D-5E6F-4789-A0B1-C2D3E4F50617" Win64="yes">
+        <File Id="ManualIndexHtml" Source="$(var.PortableDir)\manual\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualSobreRoot" Directory="ManualFolder" Guid="2B3C4D5E-6F70-4890-B1C2-D3E4F5061728" Win64="yes">
+        <File Id="ManualSobreRootHtml" Source="$(var.PortableDir)\manual\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualCss" Directory="ManualAssetsFolder" Guid="3C4D5E6F-7081-4901-C2D3-E4F506172839" Win64="yes">
+        <File Id="ManualCssFile" Source="$(var.PortableDir)\manual\assets\manual.css" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualLangJs" Directory="ManualAssetsFolder" Guid="A9B8C7D6-E5F4-4321-9876-543210FEDCBA" Win64="yes">
+        <File Id="ManualLangJsFile" Source="$(var.PortableDir)\manual\assets\manual-lang.js" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualReadme" Directory="ManualFolder" Guid="D6E7F809-1A2B-4901-6C7D-8E9F0A1B2C3D" Win64="yes">
+        <File Id="ManualReadme" Source="$(var.PortableDir)\manual\README.md" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPTindexhtml" Directory="ManualptPT" Guid="852024AB-432B-83B9-2CC2-3C4181516142" Win64="yes">
+        <File Id="ManualptPTindexhtml" Source="$(var.PortableDir)\manual\pt-PT\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPTsobrehtml" Directory="ManualptPT" Guid="93D00984-2665-B417-D08A-0BB625E7B184" Win64="yes">
+        <File Id="ManualptPTsobrehtml" Source="$(var.PortableDir)\manual\pt-PT\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT01arranquehtml" Directory="ManualptPT" Guid="954E0A2F-01D2-CE89-BF62-26060DC8A01D" Win64="yes">
+        <File Id="ManualptPT01arranquehtml" Source="$(var.PortableDir)\manual\pt-PT\01-arranque.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT02cueshtml" Directory="ManualptPT" Guid="A54AC53F-0B24-849A-0D6B-B4A037035D44" Win64="yes">
+        <File Id="ManualptPT02cueshtml" Source="$(var.PortableDir)\manual\pt-PT\02-cues.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT03padshtml" Directory="ManualptPT" Guid="7612B711-CC03-8370-7F02-D4030010A708" Win64="yes">
+        <File Id="ManualptPT03padshtml" Source="$(var.PortableDir)\manual\pt-PT\03-pads.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT04mixervst3html" Directory="ManualptPT" Guid="6076EDE9-0B9D-245F-6FCA-88664CE896BC" Win64="yes">
+        <File Id="ManualptPT04mixervst3html" Source="$(var.PortableDir)\manual\pt-PT\04-mixer-vst3.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT05bibliotecahtml" Directory="ManualptPT" Guid="55F5E104-29B5-731A-55C6-2622379783FC" Win64="yes">
+        <File Id="ManualptPT05bibliotecahtml" Source="$(var.PortableDir)\manual\pt-PT\05-biblioteca.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT06configuracoeshtml" Directory="ManualptPT" Guid="4AB7ACC4-FD8D-06A6-58ED-063843093797" Win64="yes">
+        <File Id="ManualptPT06configuracoeshtml" Source="$(var.PortableDir)\manual\pt-PT\06-configuracoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT07saidashtml" Directory="ManualptPT" Guid="1FFE176C-521B-C052-D302-0AD7E53CEDD8" Win64="yes">
+        <File Id="ManualptPT07saidashtml" Source="$(var.PortableDir)\manual\pt-PT\07-saidas.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT08projectoversoeshtml" Directory="ManualptPT" Guid="A0A28B47-4C31-072E-3BEE-FCC822E22F4B" Win64="yes">
+        <File Id="ManualptPT08projectoversoeshtml" Source="$(var.PortableDir)\manual\pt-PT\08-projecto-versoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualptPT09atualizacoesidiomahtml" Directory="ManualptPT" Guid="1FB68E8F-6499-71E1-59F6-768BF2CF201B" Win64="yes">
+        <File Id="ManualptPT09atualizacoesidiomahtml" Source="$(var.PortableDir)\manual\pt-PT\09-atualizacoes-idioma.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUSindexhtml" Directory="ManualenUS" Guid="B8F02E00-9767-1F66-E9F6-E32C558A9DF1" Win64="yes">
+        <File Id="ManualenUSindexhtml" Source="$(var.PortableDir)\manual\en-US\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUSsobrehtml" Directory="ManualenUS" Guid="5647BFD2-CD86-E33F-AA30-463AD5A3146B" Win64="yes">
+        <File Id="ManualenUSsobrehtml" Source="$(var.PortableDir)\manual\en-US\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS01arranquehtml" Directory="ManualenUS" Guid="F4C7E1CE-77F1-F8E4-2796-36A280B51CCE" Win64="yes">
+        <File Id="ManualenUS01arranquehtml" Source="$(var.PortableDir)\manual\en-US\01-arranque.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS02cueshtml" Directory="ManualenUS" Guid="33B88559-C987-3294-EF0D-0E36502B4A45" Win64="yes">
+        <File Id="ManualenUS02cueshtml" Source="$(var.PortableDir)\manual\en-US\02-cues.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS03padshtml" Directory="ManualenUS" Guid="745E78E1-A9C3-5BFF-DB4F-2EF0979C63F4" Win64="yes">
+        <File Id="ManualenUS03padshtml" Source="$(var.PortableDir)\manual\en-US\03-pads.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS04mixervst3html" Directory="ManualenUS" Guid="4FE17814-E1EB-04E4-4C94-04E469ADA7FC" Win64="yes">
+        <File Id="ManualenUS04mixervst3html" Source="$(var.PortableDir)\manual\en-US\04-mixer-vst3.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS05bibliotecahtml" Directory="ManualenUS" Guid="07C0F04B-A857-AF0A-855D-58379AA49B52" Win64="yes">
+        <File Id="ManualenUS05bibliotecahtml" Source="$(var.PortableDir)\manual\en-US\05-biblioteca.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS06configuracoeshtml" Directory="ManualenUS" Guid="D72219AA-FA4A-0059-9459-272EA41BF12E" Win64="yes">
+        <File Id="ManualenUS06configuracoeshtml" Source="$(var.PortableDir)\manual\en-US\06-configuracoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS07saidashtml" Directory="ManualenUS" Guid="A7A432A7-5BDC-6B9D-6D32-CA8D89AC69A7" Win64="yes">
+        <File Id="ManualenUS07saidashtml" Source="$(var.PortableDir)\manual\en-US\07-saidas.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS08projectoversoeshtml" Directory="ManualenUS" Guid="4F39B2F9-D08A-51B1-96C0-73FD80DC0A69" Win64="yes">
+        <File Id="ManualenUS08projectoversoeshtml" Source="$(var.PortableDir)\manual\en-US\08-projecto-versoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualenUS09atualizacoesidiomahtml" Directory="ManualenUS" Guid="6890296B-F300-4F76-7BB6-691830CC76E8" Win64="yes">
+        <File Id="ManualenUS09atualizacoesidiomahtml" Source="$(var.PortableDir)\manual\en-US\09-atualizacoes-idioma.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesESindexhtml" Directory="ManualesES" Guid="F23580F0-A2E2-D7A3-8153-101BE7A0EB91" Win64="yes">
+        <File Id="ManualesESindexhtml" Source="$(var.PortableDir)\manual\es-ES\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesESsobrehtml" Directory="ManualesES" Guid="5F226027-011C-05A7-3CEA-D3D3669920CA" Win64="yes">
+        <File Id="ManualesESsobrehtml" Source="$(var.PortableDir)\manual\es-ES\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES01arranquehtml" Directory="ManualesES" Guid="000C8B49-18A6-C987-86B8-E6ADE35A67DB" Win64="yes">
+        <File Id="ManualesES01arranquehtml" Source="$(var.PortableDir)\manual\es-ES\01-arranque.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES02cueshtml" Directory="ManualesES" Guid="CFF1D8CB-16A9-EFCC-D92F-B6F7CED071E8" Win64="yes">
+        <File Id="ManualesES02cueshtml" Source="$(var.PortableDir)\manual\es-ES\02-cues.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES03padshtml" Directory="ManualesES" Guid="5CD24532-EB93-0FEB-D858-D9631AF921E2" Win64="yes">
+        <File Id="ManualesES03padshtml" Source="$(var.PortableDir)\manual\es-ES\03-pads.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES04mixervst3html" Directory="ManualesES" Guid="8D07F783-51A8-3221-BF1D-27766190FAB5" Win64="yes">
+        <File Id="ManualesES04mixervst3html" Source="$(var.PortableDir)\manual\es-ES\04-mixer-vst3.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES05bibliotecahtml" Directory="ManualesES" Guid="9E7BFE46-0B88-E048-EDE1-F6503D68D4DF" Win64="yes">
+        <File Id="ManualesES05bibliotecahtml" Source="$(var.PortableDir)\manual\es-ES\05-biblioteca.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES06configuracoeshtml" Directory="ManualesES" Guid="D674D40E-E3C8-E040-249F-9D75C374AD48" Win64="yes">
+        <File Id="ManualesES06configuracoeshtml" Source="$(var.PortableDir)\manual\es-ES\06-configuracoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES07saidashtml" Directory="ManualesES" Guid="1C1D235D-837E-7759-AF27-A0C65AD0F556" Win64="yes">
+        <File Id="ManualesES07saidashtml" Source="$(var.PortableDir)\manual\es-ES\07-saidas.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES08projectoversoeshtml" Directory="ManualesES" Guid="8D684748-241C-62ED-BE9A-7AE96ED21C79" Win64="yes">
+        <File Id="ManualesES08projectoversoeshtml" Source="$(var.PortableDir)\manual\es-ES\08-projecto-versoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualesES09atualizacoesidiomahtml" Directory="ManualesES" Guid="19F2AE34-B84B-8A60-7AFC-27A143798653" Win64="yes">
+        <File Id="ManualesES09atualizacoesidiomahtml" Source="$(var.PortableDir)\manual\es-ES\09-atualizacoes-idioma.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFRindexhtml" Directory="ManualfrFR" Guid="7B2C46A9-1F0B-392C-36BA-5DE4097009DC" Win64="yes">
+        <File Id="ManualfrFRindexhtml" Source="$(var.PortableDir)\manual\fr-FR\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFRsobrehtml" Directory="ManualfrFR" Guid="AB92270A-DCDD-900B-E7DE-131FFD4C1F44" Win64="yes">
+        <File Id="ManualfrFRsobrehtml" Source="$(var.PortableDir)\manual\fr-FR\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR01arranquehtml" Directory="ManualfrFR" Guid="273F2614-A0A6-146D-82B9-E2915B7C8109" Win64="yes">
+        <File Id="ManualfrFR01arranquehtml" Source="$(var.PortableDir)\manual\fr-FR\01-arranque.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR02cueshtml" Directory="ManualfrFR" Guid="1B964AF2-DAE7-CC75-3B9C-942D0C0C3CEA" Win64="yes">
+        <File Id="ManualfrFR02cueshtml" Source="$(var.PortableDir)\manual\fr-FR\02-cues.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR03padshtml" Directory="ManualfrFR" Guid="E2CF189A-E231-6A36-B97D-2924F979356A" Win64="yes">
+        <File Id="ManualfrFR03padshtml" Source="$(var.PortableDir)\manual\fr-FR\03-pads.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR04mixervst3html" Directory="ManualfrFR" Guid="B22D0A5C-03B5-395D-B072-EC090B400876" Win64="yes">
+        <File Id="ManualfrFR04mixervst3html" Source="$(var.PortableDir)\manual\fr-FR\04-mixer-vst3.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR05bibliotecahtml" Directory="ManualfrFR" Guid="42F6F77D-9FAC-10D7-142B-6269B051D2C1" Win64="yes">
+        <File Id="ManualfrFR05bibliotecahtml" Source="$(var.PortableDir)\manual\fr-FR\05-biblioteca.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR06configuracoeshtml" Directory="ManualfrFR" Guid="01D02A67-89DE-9635-BA96-31BEF52C5E79" Win64="yes">
+        <File Id="ManualfrFR06configuracoeshtml" Source="$(var.PortableDir)\manual\fr-FR\06-configuracoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR07saidashtml" Directory="ManualfrFR" Guid="02A7B375-F283-BDBD-321D-9E89A1F3885F" Win64="yes">
+        <File Id="ManualfrFR07saidashtml" Source="$(var.PortableDir)\manual\fr-FR\07-saidas.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR08projectoversoeshtml" Directory="ManualfrFR" Guid="E1A22B9F-066F-F397-C260-87166D191AE7" Win64="yes">
+        <File Id="ManualfrFR08projectoversoeshtml" Source="$(var.PortableDir)\manual\fr-FR\08-projecto-versoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualfrFR09atualizacoesidiomahtml" Directory="ManualfrFR" Guid="FDF4E8CD-D0A9-753E-6C13-CFC1EBABF4C7" Win64="yes">
+        <File Id="ManualfrFR09atualizacoesidiomahtml" Source="$(var.PortableDir)\manual\fr-FR\09-atualizacoes-idioma.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDEindexhtml" Directory="ManualdeDE" Guid="CA1ED20D-7D8A-6E09-1CB3-3F236AA74F19" Win64="yes">
+        <File Id="ManualdeDEindexhtml" Source="$(var.PortableDir)\manual\de-DE\index.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDEsobrehtml" Directory="ManualdeDE" Guid="B8BCB602-8BFF-CFB5-ED2D-745C37D50817" Win64="yes">
+        <File Id="ManualdeDEsobrehtml" Source="$(var.PortableDir)\manual\de-DE\sobre.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE01arranquehtml" Directory="ManualdeDE" Guid="9B08C06B-4FFB-4F5C-DF86-E1F5911A0AC5" Win64="yes">
+        <File Id="ManualdeDE01arranquehtml" Source="$(var.PortableDir)\manual\de-DE\01-arranque.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE02cueshtml" Directory="ManualdeDE" Guid="34BEB5C4-3BEE-82C8-1C4F-DD5D09AD3646" Win64="yes">
+        <File Id="ManualdeDE02cueshtml" Source="$(var.PortableDir)\manual\de-DE\02-cues.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE03padshtml" Directory="ManualdeDE" Guid="AAB827AB-B39E-B31E-596C-D978AABF3DD2" Win64="yes">
+        <File Id="ManualdeDE03padshtml" Source="$(var.PortableDir)\manual\de-DE\03-pads.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE04mixervst3html" Directory="ManualdeDE" Guid="8197AE22-D416-2F28-F886-7FAB72FF4632" Win64="yes">
+        <File Id="ManualdeDE04mixervst3html" Source="$(var.PortableDir)\manual\de-DE\04-mixer-vst3.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE05bibliotecahtml" Directory="ManualdeDE" Guid="694A9A4F-6062-1027-970B-DA82624FD75C" Win64="yes">
+        <File Id="ManualdeDE05bibliotecahtml" Source="$(var.PortableDir)\manual\de-DE\05-biblioteca.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE06configuracoeshtml" Directory="ManualdeDE" Guid="5A3B0B11-B515-D72F-FE88-B1173472405A" Win64="yes">
+        <File Id="ManualdeDE06configuracoeshtml" Source="$(var.PortableDir)\manual\de-DE\06-configuracoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE07saidashtml" Directory="ManualdeDE" Guid="0F29A725-D375-C26F-8787-E90BFAA6CCA8" Win64="yes">
+        <File Id="ManualdeDE07saidashtml" Source="$(var.PortableDir)\manual\de-DE\07-saidas.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE08projectoversoeshtml" Directory="ManualdeDE" Guid="669922AF-ECC4-9A1C-6A73-6ADAAE10DB25" Win64="yes">
+        <File Id="ManualdeDE08projectoversoeshtml" Source="$(var.PortableDir)\manual\de-DE\08-projecto-versoes.html" KeyPath="yes" />
+      </Component>
+      <Component Id="CueDeckManualdeDE09atualizacoesidiomahtml" Directory="ManualdeDE" Guid="BA5C7FCA-C726-3DE6-9B79-D38ECB24DC58" Win64="yes">
+        <File Id="ManualdeDE09atualizacoesidiomahtml" Source="$(var.PortableDir)\manual\de-DE\09-atualizacoes-idioma.html" KeyPath="yes" />
       </Component>
 
       <Component Id="CueDeckLeiaMe" Directory="INSTALLFOLDER" Guid="F5A6B7C8-D9E0-4123-CDEF-123456789012" Win64="yes">

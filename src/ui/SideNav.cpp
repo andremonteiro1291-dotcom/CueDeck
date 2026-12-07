@@ -1,4 +1,5 @@
 #include "SideNav.h"
+#include "app/Localization.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -25,16 +26,23 @@ SideNav::SideNav()
 {
   using cuedeck::app::AppView;
 
-  items = {
-    { AppView::Cues, "Cues", {} },
-    { AppView::Pads, "Pads", {} },
-    { AppView::Mixer, "Mixer", {} },
-    { AppView::Biblioteca, "Biblioteca", {} },
-    { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },
-  };
-
+  retranslate();
   setSize(kNavWidth, 600);
   setMouseCursor(juce::MouseCursor::PointingHandCursor);
+}
+
+void SideNav::retranslate()
+{
+  using cuedeck::app::AppView;
+  items = {
+    { AppView::Cues, cuedeck::tr("nav.cues", u8"Cues"), {} },
+    { AppView::Pads, cuedeck::tr("nav.pads", u8"Pads"), {} },
+    { AppView::Mixer, cuedeck::tr("nav.mixer", u8"Mixer"), {} },
+    { AppView::Biblioteca, cuedeck::tr("nav.library", u8"Biblioteca"), {} },
+    { AppView::Settings, cuedeck::tr("nav.settings", u8"Configurações"), {} },
+  };
+  resized();
+  repaint();
 }
 
 void SideNav::paint(juce::Graphics& g)
@@ -141,15 +149,15 @@ juce::String SideNav::getTooltip()
   switch (items[(size_t) hoveredIndex].view)
   {
     case AppView::Cues:
-      return cuedeck::u8s(u8"Cues — lista de operação e standby (Ctrl+1)");
+      return cuedeck::tr("nav.tip.cues", u8"Cues - lista de operação e standby (Ctrl+1)");
     case AppView::Pads:
-      return cuedeck::u8s(u8"Pads — disparo tátil por páginas (Ctrl+2)");
+      return cuedeck::tr("nav.tip.pads", u8"Pads - disparo tátil por páginas (Ctrl+2)");
     case AppView::Mixer:
-      return cuedeck::u8s(u8"Mixer — ganhos/mute/solo dos buses no PA (Ctrl+3)");
+      return cuedeck::tr("nav.tip.mixer", u8"Mixer - ganhos/mute/solo dos buses no PA (Ctrl+3)");
     case AppView::Biblioteca:
-      return cuedeck::u8s(u8"Biblioteca — media do projecto; arrastar ficheiros do Explorer (Ctrl+6)");
+      return cuedeck::tr("nav.tip.library", u8"Biblioteca - media do projecto (Ctrl+6)");
     case AppView::Settings:
-      return cuedeck::u8s(u8"Configurações — dispositivos, patch de saídas (Ctrl+4), sync (Ctrl+5)");
+      return cuedeck::tr("nav.tip.settings", u8"Configurações - dispositivos e sync (Ctrl+4/5)");
     case AppView::Routing:
       return {};
     default:

@@ -12,8 +12,9 @@ namespace
 bool isAudioExtension(const juce::String& ext)
 {
   const auto e = ext.trimCharactersAtStart(".").toLowerCase();
-  return e == "wav" || e == "aiff" || e == "aif"
-      || e == "flac" || e == "mp3" || e == "ogg";
+  return e == "wav" || e == "wave" || e == "aiff" || e == "aif"
+      || e == "flac" || e == "mp3" || e == "ogg" || e == "oga"
+      || e == "m4a" || e == "mp4" || e == "aac" || e == "wma" || e == "caf";
 }
 
 juce::AudioFormatManager& sharedFormats()
@@ -44,14 +45,9 @@ bool readMetadata(const juce::File& file, MediaEntry& out)
 
 juce::String makeRelativeToRoot(const juce::File& file, const juce::File& root)
 {
-  auto rel = file.getRelativePathFrom(root);
-  rel = rel.replaceCharacter('\\', '/');
-  // Preferir caminho estável a partir de assets/ quando a raiz é assets/demo.
-  const auto rootName = root.getFileName();
-  if (rootName.equalsIgnoreCase("demo")
-      && root.getParentDirectory().getFileName().equalsIgnoreCase("assets"))
-    return "assets/demo/" + rel;
-  return rel;
+  // Sempre relativo à pasta de scan (= projectRoot / mediaRoot).
+  // Não prefixar assets/demo — isso partia resolvePath quando projectRoot já era demo.
+  return file.getRelativePathFrom(root).replaceCharacter('\\', '/');
 }
 }
 
@@ -122,14 +118,11 @@ juce::File MediaLibrary::resolvePath(const juce::String& relativeOrAbsolute)
   if (! isSafeRelativeMediaPath(relativeOrAbsolute))
     return {};
 
-  // Pacote: relativo à pasta do .cuedeck (ex. media/foo.wav).
+  // Pacote / projecto em branco: relativo à pasta media do projecto.
   const auto proj = projectRootMutable();
   if (proj.isDirectory())
   {
     const auto resolved = proj.getChildFile(relativeOrAbsolute);
-    if ((resolved.isAChildOf(proj) || resolved == proj) && resolved.existsAsFile())
-      return resolved;
-    // Mesmo sem existir, devolver candidato para detecção de em falta.
     if (resolved.isAChildOf(proj) || resolved == proj)
       return resolved;
   }
@@ -153,9 +146,10 @@ bool MediaLibrary::probeReadable(const juce::File& file, double& durationSec, ju
   std::unique_ptr<juce::AudioFormatReader> reader(sharedFormats().createReaderFor(file));
   if (reader == nullptr)
   {
-    error = "Sem decoder para " + file.getFileName()
-            + ". Usa WAV, AIFF, FLAC, MP3 ou OGG.";
-    return false;
+    // Ficheiro existe mas sem decoder JUCE (ex. alguns MP4/AAC/WMA): não bloquear
+    // a atribuição à cue — duração fica 0 até haver decoder.
+    error.clear();
+    return true;
   }
 
   if (reader->sampleRate > 0.0 && reader->lengthInSamples > 0)

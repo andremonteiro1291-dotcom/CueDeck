@@ -1,0 +1,48 @@
+{
+  "Name": "ZL Compressor",
+  "Version": "0.6.1",
+  "Factory Info": {
+    "Vendor": "ZL",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB5A6C6975436F6D70",
+      "Category": "Audio Module Class",
+      "Name": "ZL Compressor",
+      "Vendor": "ZL",
+      "Version": "0.6.1",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "Dynamics",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD5A6C6975436F6D70",
+      "Category": "Component Controller Class",
+      "Name": "ZL Compressor",
+      "Vendor": "ZL",
+      "Version": "0.6.1",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "Dynamics",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}

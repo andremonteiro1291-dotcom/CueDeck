@@ -1,0 +1,48 @@
+{
+  "Name": "ZL Equalizer 2",
+  "Version": "1.4.2",
+  "Factory Info": {
+    "Vendor": "ZL",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB5A6C697545717532",
+      "Category": "Audio Module Class",
+      "Name": "ZL Equalizer 2",
+      "Vendor": "ZL",
+      "Version": "1.4.2",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "EQ",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD5A6C697545717532",
+      "Category": "Component Controller Class",
+      "Name": "ZL Equalizer 2",
+      "Vendor": "ZL",
+      "Version": "1.4.2",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "EQ",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}

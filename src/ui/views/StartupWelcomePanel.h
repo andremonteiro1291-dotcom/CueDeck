@@ -19,6 +19,7 @@ public:
   std::function<void()> onOpenTemplate;
 
   void setRecentProjects(const juce::StringArray& absolutePaths);
+  void retranslate();
   void paint(juce::Graphics& g) override;
   void resized() override;
 
@@ -30,10 +31,10 @@ private:
   juce::Label subtitleLabel;
   juce::Label recentCaption;
   juce::ComboBox recentBox;
-  juce::TextButton openRecentButton { juce::String::fromUTF8(u8"Abrir recente") };
-  juce::TextButton openOtherButton { juce::String::fromUTF8(u8"Abrir outro projecto…") };
-  juce::TextButton newBlankButton { juce::String::fromUTF8(u8"Novo projecto") };
-  juce::TextButton templateButton { juce::String::fromUTF8(u8"Modelo (demo)") };
+  juce::TextButton openRecentButton;
+  juce::TextButton openOtherButton;
+  juce::TextButton newBlankButton;
+  juce::TextButton templateButton;
   juce::Label footerNote;
   juce::StringArray recentPaths;
 

@@ -29,6 +29,31 @@ Copy-Item $exe (Join-Path $OutDir "CueDeck.exe")
 Get-ChildItem $BuildDir -Filter "*.dll" -ErrorAction SilentlyContinue |
   ForEach-Object { Copy-Item $_.FullName $OutDir }
 
+# VST3 ZL Audio embutidos (AGPLv3): junto do EXE, sem pastas externas no PC do utilizador.
+$pluginsOut = Join-Path $OutDir "plugins"
+$pluginsBuild = Join-Path $BuildDir "plugins"
+$pluginsBundled = Join-Path $PSScriptRoot "..\third_party\zl_bundled"
+$pluginsSrc = $null
+if (Test-Path $pluginsBuild) {
+  $pluginsSrc = $pluginsBuild
+} elseif (Test-Path $pluginsBundled) {
+  $pluginsSrc = (Resolve-Path $pluginsBundled).Path
+}
+if ($null -eq $pluginsSrc) {
+  throw "Pasta plugins ZL em falta (esperado em $pluginsBuild ou $pluginsBundled)."
+}
+New-Item -ItemType Directory -Force -Path $pluginsOut | Out-Null
+foreach ($bundle in @("ZL Equalizer 2.vst3", "ZL Compressor.vst3", "ZL Limiter.vst3")) {
+  $src = Join-Path $pluginsSrc $bundle
+  if (-not (Test-Path $src)) {
+    throw "Bundle ZL em falta: $src"
+  }
+  $dest = Join-Path $pluginsOut $bundle
+  Copy-Item $src $dest -Recurse -Force
+  Get-ChildItem $dest -Recurse -Filter "desktop.ini" -Force -ErrorAction SilentlyContinue |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
 $icoSrc = Join-Path $PSScriptRoot "..\docs\CueDeck_Logo_Pads\ICO\CueDeck.ico"
 if (Test-Path $icoSrc) {
   Copy-Item $icoSrc (Join-Path $OutDir "CueDeck.ico")
@@ -48,13 +73,22 @@ foreach ($lic in @("LICENSE", "docs\licenses.md", "docs\manual-operador.md", "do
   }
 }
 
+$manualSrc = Join-Path $root "docs\manual"
+$manualDst = Join-Path $OutDir "manual"
+if (Test-Path $manualSrc) {
+  if (Test-Path $manualDst) { Remove-Item $manualDst -Recurse -Force }
+  Copy-Item $manualSrc $manualDst -Recurse
+}
+
 $readme = Join-Path $OutDir "LEIA-ME.txt"
 @"
 CueDeck — pacote portátil (desenvolvimento)
 
 - Licença: AGPLv3 (ver LICENSE). Notas de terceiros em licenses.md.
-- Manual rápido: manual-operador.md.
+- Manual do utilizador (HTML): pasta manual\ (Ajuda → Manual / Sobre).
+- Manual rápido (legado): manual-operador.md.
 - Limitações honestas: limitacoes.md.
+- Plugins built-in ZL (EQ/Compressor/Limiter): pasta plugins\ junto deste EXE (AGPLv3).
 - Não instala drivers de áudio.
 - Não escolhe um dispositivo por omissão em silêncio.
 - Corra CueDeck.exe e use Configurações + Preflight (Ctrl+P) antes do ensaio.

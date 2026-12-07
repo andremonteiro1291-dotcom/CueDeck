@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr-FR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CueDeck — Manuel utilisateur</title>
+  <link rel="stylesheet" href="../assets/manual.css" />
+  <script src="../assets/manual-lang.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="lang-switch" aria-label="Langue">
+      <span class="lang-switch__label">Langue</span>
+      <a href="../pt-PT/index.html" data-lang="pt-PT" hreflang="pt">PT</a>
+      <a href="../en-US/index.html" data-lang="en-US" hreflang="en">EN</a>
+      <a href="../es-ES/index.html" data-lang="es-ES" hreflang="es">ES</a>
+      <a href="../fr-FR/index.html" data-lang="fr-FR" hreflang="fr">FR</a>
+      <a href="../de-DE/index.html" data-lang="de-DE" hreflang="de">DE</a>
+    </nav>
+    <header class="hero">
+      <p class="hero-kicker">Manuel utilisateur</p>
+      <h1 class="brand">Cue<span>Deck</span></h1>
+      <p class="lead">
+        Exploitation audio live pour le théâtre, les événements et la musique.
+        Ce manuel couvre le quotidien de l'opérateur et évolue avec le produit.
+      </p>
+      <div class="hero-meta">
+        <span class="chip"><strong>Évolutif</strong> · sections incrémentales</span>
+        <span class="chip"><strong>fr-FR</strong> · guide opérateur</span>
+        <span class="chip"><a href="sobre.html">À propos de CueDeck</a></span>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Sommaire">
+      <a href="01-arranque.html"><span class="icon">01</span><span class="title">Démarrage et projets</span><span class="blurb">Accueil, nouveau, ouvrir, modèle démo</span></a>
+      <a href="02-cues.html"><span class="icon">02</span><span class="title">Cues</span><span class="blurb">Liste, GO, inspecteur, réordonner</span></a>
+      <a href="03-pads.html"><span class="icon">03</span><span class="title">Pads</span><span class="blurb">Déclenchement tactile par pages</span></a>
+      <a href="04-mixer-vst3.html"><span class="icon">04</span><span class="title">Mixeur et VST3</span><span class="blurb">Gain, mute/solo, inserts</span></a>
+      <a href="05-biblioteca.html"><span class="icon">05</span><span class="title">Bibliothèque</span><span class="blurb">Importer, assigner, glisser vers cues</span></a>
+      <a href="06-configuracoes.html"><span class="icon">06</span><span class="title">Paramètres</span><span class="blurb">Général, Audio, MIDI, Distant, Sync</span></a>
+      <a href="07-saidas.html"><span class="icon">07</span><span class="title">Sorties / routage</span><span class="blurb">Patch master → périphérique → canaux</span></a>
+      <a href="08-projecto-versoes.html"><span class="icon">08</span><span class="title">Enregistrer, paquet, versions</span><span class="blurb">Auto-save, historique, media</span></a>
+      <a href="09-atualizacoes-idioma.html"><span class="icon">09</span><span class="title">Mises à jour et langues</span><span class="blurb">GitHub Releases et i18n</span></a>
+      <a href="sobre.html"><span class="icon">★</span><span class="title">À propos</span><span class="blurb">Version, licence, liens</span></a>
+    </nav>
+
+    <section class="card">
+      <h2>Maintenir ce manuel</h2>
+      <p>
+        Chaque nouvelle fonctionnalité doit ajouter (ou étendre) une section dans
+        <span class="kbd">docs/manual/&lt;locale&gt;/</span>. Gardez le sommaire à jour sur cette page.
+        Le style partagé est dans <span class="kbd">assets/manual.css</span>—le même fichier alimente
+        <a href="sobre.html">À propos</a>.
+      </p>
+      <div class="callout">
+        Aide → <strong>Manuel opérateur</strong> ouvre cet index.
+        Aide → <strong>À propos</strong> utilise le même habillage.
+      </div>
+    </section>
+
+    <p class="footer-note">
+      CueDeck · AGPLv3 · Pas de certification matérielle à ce stade.
+      Référence technique : <span class="kbd">docs/manual-operador.md</span>.
+    </p>
+  </div>
+</body>
+</html>

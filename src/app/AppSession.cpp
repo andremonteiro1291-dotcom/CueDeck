@@ -1,11 +1,15 @@
 #include "app/AppSession.h"
 #include "app/AppPaths.h"
+#include "app/Localization.h"
 #include "app/UpdateService.h"
 #include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 #include "persistence/ProjectPackage.h"
 #include "persistence/ProjectVersionHistory.h"
 #include "control/PrimaryClockLossPolicy.h"
+#include "media/MediaImporter.h"
 #include "media/MediaRelinker.h"
+#include "plugins/BuiltinEffects.h"
 
 #include <algorithm>
 
@@ -30,6 +34,15 @@ void AppSession::initialise()
   }
   recentStore.load();
   appPreferences.load();
+  {
+    auto& loc = cuedeck::app::Localization::instance();
+    loc.initialise(appPreferences.uiLanguage);
+    loc.loadExternalOverrides(
+        cuedeck::app::AppPaths::ensureDirectory(
+            cuedeck::app::AppPaths::documentsRoot().getChildFile("locales")));
+    if (loc.getLanguage() != appPreferences.uiLanguage)
+      appPreferences.setUiLanguage(loc.getLanguage());
+  }
   autoSaveAccumSec = 0.0;
   mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
   demoWav = mediaRoot.getChildFile("sine_440.wav");
@@ -42,6 +55,7 @@ void AppSession::initialise()
   scheduler.setCues(project.cues);
   padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
   mediaLibrary.scanDemoFolder(mediaRoot);
+  cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
 
   audioEngine.prepare(project.sampleRate, project.bufferSize);
   audioEngine.setBuses(project.buses);
@@ -498,6 +512,16 @@ void AppSession::setAutoSaveEnabled(bool enabled)
                     : cuedeck::u8s(u8"Auto-save desactivado (guardar manual).");
 }
 
+void AppSession::setMediaIngestMode(const juce::String& mode)
+{
+  appPreferences.setMediaIngestMode(mode);
+  statusMessage = mode.equalsIgnoreCase("copy")
+                    ? cuedeck::u8s(u8"Média: copiar para a pasta do projecto.")
+                : mode.equalsIgnoreCase("move")
+                    ? cuedeck::u8s(u8"Média: mover para a pasta do projecto.")
+                    : cuedeck::u8s(u8"Média: ligar por caminho absoluto (defeito).");
+}
+
 void AppSession::setAutoSaveIntervalMinutes(int minutes)
 {
   appPreferences.setAutoSaveIntervalMinutes(minutes);
@@ -616,7 +640,11 @@ bool AppSession::saveProjectToFile(const juce::File& file, juce::String& error)
   if (! cuedeck::persistence::ProjectPackage::saveProjectOnly(projectStore, target, error))
     return false;
   demoProject = target;
-  cuedeck::media::MediaLibrary::setProjectRoot(demoProject.getParentDirectory());
+  // Manter a pasta de media da sessão — o pai do .cuedeck (ex. temp/) NÃO é a biblioteca.
+  if (mediaRoot.isDirectory())
+    cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
+  else
+    cuedeck::media::MediaLibrary::setProjectRoot(demoProject.getParentDirectory());
   recentStore.touch(demoProject);
   {
     juce::String histError;
@@ -657,7 +685,11 @@ bool AppSession::saveProjectWithLibrary(const juce::File& packageRootOrFile,
       return false;
     }
     demoProject = result.projectFile;
+    mediaRoot = result.packageFolder.getChildFile("media");
+    if (! mediaRoot.isDirectory())
+      mediaRoot = result.packageFolder;
     cuedeck::media::MediaLibrary::setProjectRoot(result.packageFolder);
+    mediaLibrary.scanDemoFolder(result.packageFolder);
     recentStore.touch(demoProject);
     statusMessage = cuedeck::u8s(u8"Pacote com biblioteca + ZIP: ")
                     + juce::String(result.copiedFiles) + cuedeck::u8s(u8" ficheiro(s)")
@@ -676,7 +708,11 @@ bool AppSession::saveProjectWithLibrary(const juce::File& packageRootOrFile,
     return false;
   }
   demoProject = result.projectFile;
+  mediaRoot = result.packageFolder.getChildFile("media");
+  if (! mediaRoot.isDirectory())
+    mediaRoot = result.packageFolder;
   cuedeck::media::MediaLibrary::setProjectRoot(result.packageFolder);
+  mediaLibrary.scanDemoFolder(result.packageFolder);
   recentStore.touch(demoProject);
   {
     juce::String histError;
@@ -747,7 +783,26 @@ bool AppSession::loadProjectFromFile(const juce::File& file, juce::String& error
     return false;
 
   demoProject = file;
-  cuedeck::media::MediaLibrary::setProjectRoot(demoProject.getParentDirectory());
+  {
+    const auto parent = demoProject.getParentDirectory();
+    const auto packageMedia = parent.getChildFile("media");
+    if (packageMedia.isDirectory())
+    {
+      mediaRoot = packageMedia;
+      cuedeck::media::MediaLibrary::setProjectRoot(parent);
+      mediaLibrary.scanDemoFolder(parent);
+    }
+    else if (mediaRoot.isDirectory())
+    {
+      cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
+      mediaLibrary.scanDemoFolder(mediaRoot);
+    }
+    else
+    {
+      cuedeck::media::MediaLibrary::setProjectRoot(parent);
+      mediaLibrary.scanDemoFolder(parent);
+    }
+  }
   applyLoadedProjectState();
   recentStore.touch(file);
   const auto missing = missingAudioMedia();
@@ -773,6 +828,10 @@ bool AppSession::resetToDemoProject(juce::String& error)
   padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
   demoProject = cuedeck::app::AppPaths::tempDirectory()
                   .getChildFile("cuedeck_demo_project.cuedeck");
+  mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
+  demoWav = mediaRoot.getChildFile("sine_440.wav");
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
   applyLoadedProjectState();
   statusMessage = cuedeck::u8s(u8"Projecto demo carregado (sem autoplay). Guardar como… para ficheiro permanente.");
   error.clear();
@@ -791,11 +850,34 @@ bool AppSession::resetToBlankProject(juce::String& error)
   auto project = cuedeck::persistence::ProjectStore::makeBlankProject();
   projectStore.setProject(project);
   projectStore.markDirty();
-  padBank.setPads({});
   demoProject = cuedeck::app::AppPaths::tempDirectory()
                   .getChildFile("cuedeck_blank_project.cuedeck");
+  // Biblioteca vazia e gravável — não misturar com assets/demo.
+  mediaRoot = cuedeck::app::AppPaths::ensureDirectory(
+      cuedeck::app::AppPaths::tempDirectory().getChildFile("cuedeck_blank_media"));
+  cuedeck::app::AppPaths::ensureDirectory(mediaRoot.getChildFile("imported"));
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
+  // Grelha de pads vazia (12 slots) — disparo tátil disponível; media depois.
+  {
+    std::vector<cuedeck::cues::PadDefinition> blankPads;
+    blankPads.reserve(12);
+    for (int i = 0; i < 12; ++i)
+    {
+      cuedeck::cues::PadDefinition p;
+      p.number = i + 1;
+      p.name = "Pad " + juce::String(i + 1);
+      p.busId = "bus.pa";
+      p.colourHex = "354152";
+      p.durationSec = 0.0;
+      p.outputLabel = "PA";
+      blankPads.push_back(std::move(p));
+    }
+    padBank.setPads(std::move(blankPads));
+  }
   applyLoadedProjectState();
-  statusMessage = cuedeck::u8s(u8"Projecto vazio (só buses). Guardar como… para ficheiro permanente.");
+  statusMessage = cuedeck::u8s(
+      u8"Projecto vazio (biblioteca vazia). Importe áudio ou use Guardar como…");
   error.clear();
   return true;
 }
@@ -1649,7 +1731,7 @@ bool AppSession::chooseAndImport(juce::String& relativeOut, juce::String& error)
   auto chooser = std::make_shared<juce::FileChooser>(
     cuedeck::u8s(u8"Importar áudio"),
     juce::File(),
-    "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.ogg");
+    cuedeck::media::MediaImporter::fileChooserWildcard());
 
   if (! chooser->browseForFileToOpen())
   {
@@ -1697,18 +1779,42 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
     return false;
   }
 
-  const auto cueId = cue->id;
-  juce::String storedPath;
-  const auto destDir = mediaRoot.getChildFile("imported");
-  if (source.isAChildOf(mediaRoot))
-    storedPath = source.getFullPathName();
-  else if (! cuedeck::media::MediaImporter::importFile(source, destDir, storedPath, error))
+  if (! source.existsAsFile())
   {
+    error = cuedeck::u8s(u8"Ficheiro de origem inexistente.");
     statusMessage = error;
     return false;
   }
 
-  const auto absolute = cuedeck::media::MediaLibrary::resolvePath(storedPath);
+  if (! cuedeck::media::MediaImporter::isSupportedExtension(source.getFileExtension()))
+  {
+    error = cuedeck::u8s(u8"Extensão não suportada (wav/aiff/flac/mp3/ogg/mp4/m4a/…).");
+    statusMessage = error;
+    return false;
+  }
+
+  const auto cueId = cue->id;
+  const auto mode = appPreferences.mediaIngestMode.trim().toLowerCase();
+  juce::File absolute = source;
+
+  // Defeito: ligação por caminho absoluto (qualquer pasta / disco).
+  // copy/move: trazer o ficheiro para media/imported do projecto.
+  if (mode == "copy" || mode == "move")
+  {
+    const auto destDir = mediaRoot.getChildFile("imported");
+    juce::String relative;
+    juce::File dest;
+    if (! cuedeck::media::MediaImporter::importFile(source, destDir, relative, error, &dest,
+                                                   mode == "move"))
+    {
+      statusMessage = error;
+      return false;
+    }
+    absolute = dest.existsAsFile() ? dest : cuedeck::media::MediaLibrary::resolvePath(relative);
+    mediaLibrary.scanDemoFolder(mediaRoot);
+  }
+
+  absolute = juce::File(absolute.getFullPathName());
   double duration = 0.0;
   if (! cuedeck::media::MediaLibrary::probeReadable(absolute, duration, error))
   {
@@ -1720,13 +1826,17 @@ bool AppSession::assignFileToSelectedCue(const juce::File& source, juce::String&
   {
     if (c.id != cueId)
       continue;
+    // Sempre gravar absoluto — leitura independente da pasta do projecto.
     c.mediaPath = absolute.getFullPathName();
     if (duration > 0.0)
       c.durationSec = duration;
     projectStore.markDirty();
     scheduler.setCues(projectStore.getProject().cues);
     scheduler.selectById(c.id);
-    statusMessage = "Cue " + c.number + cuedeck::u8s(u8" → ") + absolute.getFileName();
+    const auto modeLabel = mode == "copy" ? cuedeck::u8s(u8" (copiado)")
+                         : mode == "move" ? cuedeck::u8s(u8" (movido)")
+                                          : cuedeck::u8s(u8" (ligado)");
+    statusMessage = "Cue " + c.number + cuedeck::u8s(u8" → ") + absolute.getFileName() + modeLabel;
     return true;
   }
 
@@ -1770,11 +1880,17 @@ bool AppSession::addOutputEffect(const juce::String& busId, const juce::String& 
     error = cuedeck::u8s(u8"Em Espetáculo não se editam efeitos.");
     return false;
   }
-  const juce::File file(path.trim());
-  if (! juce::File::isAbsolutePath(path.trim()) || ! file.exists() || ! file.hasFileExtension("vst3"))
+  const auto trimmedPath = path.trim();
+  const bool builtin = cuedeck::plugins::isBuiltinEffectId(trimmedPath);
+  juce::File file;
+  if (! builtin)
   {
-    error = cuedeck::u8s(u8"Indique o caminho absoluto de um VST3 existente.");
-    return false;
+    file = juce::File(trimmedPath);
+    if (! juce::File::isAbsolutePath(trimmedPath) || ! file.exists() || ! file.hasFileExtension("vst3"))
+    {
+      error = cuedeck::u8s(u8"Indique o caminho absoluto de um VST3 existente.");
+      return false;
+    }
   }
   captureOutputEffectStates();
   for (auto& bus : projectStore.getProjectMutable().buses)
@@ -1782,11 +1898,17 @@ bool AppSession::addOutputEffect(const juce::String& busId, const juce::String& 
     {
       cuedeck::persistence::PluginDefinition effect;
       effect.id = juce::Uuid().toString();
-      effect.name = name.trim();
-      effect.pluginIdentifier = file.getFullPathName();
+      effect.name = name.trim().isNotEmpty() ? name.trim()
+                   : (builtin ? trimmedPath.fromLastOccurrenceOf("/", false, false) : file.getFileNameWithoutExtension());
+      effect.pluginIdentifier = builtin ? trimmedPath : file.getFullPathName();
       effect.enabled = true;
+      const auto addedName = effect.name;
       bus.pluginChain.plugins.push_back(std::move(effect));
       projectStore.markDirty();
+      cuedeck::diagnostics::DebugTrace::log(
+        cuedeck::diagnostics::DebugCategory::Projeto,
+        cuedeck::u8s(u8"Importado efeito «") + addedName
+          + cuedeck::u8s(u8"» no master ") + busId + ".");
       audioEngine.setBuses(projectStore.getProject().buses);
       return true;
     }
@@ -1983,7 +2105,7 @@ bool AppSession::importAudioForSelectedCue(juce::String& error)
   auto chooser = std::make_shared<juce::FileChooser>(
     "Ficheiro da cue",
     juce::File(),
-    "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.ogg");
+    cuedeck::media::MediaImporter::fileChooserWildcard());
 
   if (! chooser->browseForFileToOpen())
   {

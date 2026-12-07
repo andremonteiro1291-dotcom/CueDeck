@@ -66,6 +66,23 @@ docs/reports/
 # FetchContent downloads (prefer pinned in build/)
 third_party/downloaded/
 
+# Extracção temporária de MSI ZL (os bundles finais ficam em zl_bundled/ e DEVEM ir no git)
+third_party/zl_binaries/
+# Clones de fonte ZL (oferta AGPL via GitHub; binários shippáveis estão em zl_bundled/)
+third_party/ZLEqualizer/
+third_party/ZLCompressor/
+third_party/ZLLimiter/
+# Vendors / probes locais não shippados neste marco
+third_party/sound_meter/
+third_party/3D_knob_lnf/
+tools/
+src/plugins/ui/PremiumFxLookAndFeel.*
+# Lixo de Explorer dentro dos bundles VST3
+third_party/zl_bundled/**/desktop.ini
+# Garantir que zl_bundled nunca é ignorado por regras genéricas
+!third_party/zl_bundled/
+!third_party/zl_bundled/**
+
 # Media importada localmente (nao versionar) — pastas e ficheiros
 assets/demo/imported
 assets/demo/imported*

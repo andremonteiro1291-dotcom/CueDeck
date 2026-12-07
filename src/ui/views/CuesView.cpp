@@ -1,6 +1,7 @@
 #include "ui/views/CuesView.h"
 #include "app/Utf8.h"
 
+#include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -139,7 +140,18 @@ CuesView::CuesView()
   filterEditor.addKeyListener(this);
   addAndMakeVisible(filterEditor);
 
-  for (auto* button : { &newButton, &moreButton, &prepareButton, &playButton, &pauseButton, &stopButton, &loopButton })
+  moreButton.setButtonText(cuedeck::u8s(u8"Editar…"));
+  prepareButton.setButtonText(cuedeck::u8s(u8"Preparar GO"));
+  newButton.setButtonText(cuedeck::u8s(u8"Nova cue"));
+  renameButton.setButtonText(cuedeck::u8s(u8"Renomear"));
+  duplicateButton.setButtonText(cuedeck::u8s(u8"Duplicar"));
+  playButton.setButtonText(cuedeck::u8s(u8"Reproduzir"));
+  pauseButton.setButtonText(cuedeck::u8s(u8"Pausar / Retomar"));
+  stopButton.setButtonText(cuedeck::u8s(u8"Parar"));
+  loopButton.setButtonText(cuedeck::u8s(u8"Repetir"));
+
+  for (auto* button : { &newButton, &moreButton, &prepareButton, &renameButton, &duplicateButton,
+                        &playButton, &pauseButton, &stopButton, &loopButton })
   {
     button->setColour(juce::TextButton::buttonColourId, surface);
     button->setColour(juce::TextButton::buttonOnColourId, accent);
@@ -212,14 +224,27 @@ CuesView::CuesView()
   list.setTooltip(cuedeck::u8s(u8"Arraste uma cue para reordenar (bloqueado com filtro ou em Espetáculo)."));
   list.onInterested = [this](const juce::DragAndDropTarget::SourceDetails& details)
   {
-    return canReorderByDrag() && isCueReorderDrag(details.description.toString());
+    const auto desc = details.description.toString();
+    if (isLibraryMediaDrag(desc))
+      return ! liveShowHint && onAssignLibraryPath != nullptr;
+    return canReorderByDrag() && isCueReorderDrag(desc);
   };
   list.onDragMove = [this](const juce::DragAndDropTarget::SourceDetails& details)
   {
+    if (isLibraryMediaDrag(details.description.toString()))
+    {
+      list.dragInsertRow = -1;
+      return;
+    }
     handleCueReorderDragMove(details);
   };
   list.onDropped = [this](const juce::DragAndDropTarget::SourceDetails& details)
   {
+    if (isLibraryMediaDrag(details.description.toString()))
+    {
+      handleLibraryMediaDrop(details);
+      return;
+    }
     handleCueReorderDrop(details);
   };
   list.onDragExit = [this]
@@ -440,7 +465,12 @@ void CuesView::updateActionState()
   newButton.setEnabled(! liveShowHint);
   moreButton.setEnabled(selected && ! liveShowHint);
   prepareButton.setEnabled(selected);
-  selectionLabel.setText(selected ? juce::String::fromUTF8("Selecionada · ") + cues[(size_t) selectedIndex].number + "  " + cues[(size_t) selectedIndex].name : "Selecione uma cue para trabalhar", juce::dontSendNotification);
+  selectionLabel.setText(selected
+                           ? (cuedeck::u8s(u8"Seleccionada · ")
+                              + cues[(size_t) selectedIndex].number + "  "
+                              + cues[(size_t) selectedIndex].name)
+                           : cuedeck::u8s(u8"Seleccione uma cue para trabalhar"),
+                         juce::dontSendNotification);
   playButton.setEnabled(selected);
   bool active = false;
   if (selected)
@@ -475,7 +505,8 @@ juce::String CuesView::getTooltipForRow(int row)
   if (! juce::isPositiveAndBelow(cueIndex, (int) cues.size()))
     return {};
   const auto& cue = cues[(size_t) cueIndex];
-  juce::String tip = cue.number + juce::String::fromUTF8(" · ") + typeLabelFor(cue) + juce::String::fromUTF8(" — ") + cue.name;
+  juce::String tip = cue.number + cuedeck::u8s(u8" · ") + typeLabelFor(cue)
+                     + cuedeck::u8s(u8" — ") + cue.name;
   if (cue.notes.trim().isNotEmpty())
     tip += "\n" + cue.notes.trim();
   tip += "\n" + cuedeck::u8s(u8"Saídas: ") + outputLabelFor(cue);
@@ -680,7 +711,7 @@ void CuesView::paintListBoxItem(int rowNumber,
   {
     g.setColour(secondary);
     g.setFont(juce::FontOptions(11.0f));
-    g.drawText(juce::String::fromUTF8("—"),
+    g.drawText(cuedeck::u8s(u8"—"),
                cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
@@ -1074,6 +1105,63 @@ bool CuesView::canReorderByDrag() const
 bool CuesView::isCueReorderDrag(const juce::String& description)
 {
   return description.startsWith("cuedeck-cue:");
+}
+
+bool CuesView::isLibraryMediaDrag(const juce::String& description)
+{
+  return description.startsWith("cuedeck-media:");
+}
+
+juce::String CuesView::libraryPathFromDragDescription(const juce::String& description)
+{
+  if (! isLibraryMediaDrag(description))
+    return {};
+  // Prefixo exacto — não cortar em "C:" de caminhos Windows.
+  return description.fromFirstOccurrenceOf("cuedeck-media:", false, false);
+}
+
+void CuesView::handleLibraryMediaDrop(const juce::DragAndDropTarget::SourceDetails& details)
+{
+  list.dragInsertRow = -1;
+  if (liveShowHint || onAssignLibraryPath == nullptr)
+    return;
+
+  const auto path = libraryPathFromDragDescription(details.description.toString());
+  if (path.isEmpty())
+    return;
+
+  const int row = list.getRowContainingPosition(details.localPosition.x, details.localPosition.y);
+  int cueIndex = cueIndexForRow(row);
+  if (cueIndex < 0 && juce::isPositiveAndBelow(selectedIndex, (int) cues.size()))
+    cueIndex = selectedIndex;
+  // Projecto sem cues / sem selecção: index -1 → o handler cria cue Áudio e atribui.
+  onAssignLibraryPath(cueIndex, path);
+}
+
+bool CuesView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+  if (liveShowHint || onAssignExternalFile == nullptr)
+    return false;
+  for (const auto& f : files)
+  {
+    const auto ext = juce::File(f).getFileExtension().toLowerCase();
+    if (cuedeck::media::MediaImporter::isSupportedExtension(ext))
+      return true;
+  }
+  return false;
+}
+
+void CuesView::filesDropped(const juce::StringArray& files, int x, int y)
+{
+  if (liveShowHint || onAssignExternalFile == nullptr || files.isEmpty())
+    return;
+  // x/y são relativos a CuesView — converter para a ListBox.
+  const auto listPos = list.getLocalPoint(this, juce::Point<int>(x, y));
+  const int row = list.getRowContainingPosition(listPos.x, listPos.y);
+  int cueIndex = cueIndexForRow(row);
+  if (cueIndex < 0 && juce::isPositiveAndBelow(selectedIndex, (int) cues.size()))
+    cueIndex = selectedIndex;
+  onAssignExternalFile(cueIndex, files[0]);
 }
 
 int CuesView::cueIndexFromDragDescription(const juce::var& description) const

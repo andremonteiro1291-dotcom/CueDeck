@@ -50,6 +50,17 @@ juce_add_binary_data(CueDeckBrand
     docs/CueDeck_Logo_Pads/PNG/CueDeck_Simbolo_256.png
 )
 
+juce_add_binary_data(CueDeckLocales
+  NAMESPACE cuedeck_locales
+  HEADER_NAME LocalesData.h
+  SOURCES
+    locales/pt-PT.json
+    locales/en-US.json
+    locales/es-ES.json
+    locales/fr-FR.json
+    locales/de-DE.json
+)
+
 juce_generate_juce_header(CueDeck)
 
 # Evitar backslashes no macro C++ (escape sequences no MSVC).
@@ -70,6 +81,9 @@ target_sources(CueDeck PRIVATE
   src/app/SessionLock.h
   src/app/UpdateService.cpp
   src/app/UpdateService.h
+  src/app/Localization.cpp
+  src/app/Localization.h
+  src/app/Utf8.h
   src/ui/MainComponent.cpp
   src/ui/MainComponent.h
   src/ui/LookAndFeelTokens.h
@@ -113,6 +127,10 @@ target_sources(CueDeck PRIVATE
   src/persistence/RecentProjectsStore.h
   src/diagnostics/DiagnosticExport.cpp
   src/diagnostics/DiagnosticExport.h
+  src/diagnostics/DebugTrace.cpp
+  src/diagnostics/DebugTrace.h
+  src/ui/DebugTraceWindow.cpp
+  src/ui/DebugTraceWindow.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
   src/audio/DeviceSlotEndpoint.cpp
@@ -169,6 +187,16 @@ target_sources(CueDeck PRIVATE
   src/plugins/PluginHostProbe.h
   src/plugins/DemoGainProcessor.cpp
   src/plugins/DemoGainProcessor.h
+  src/plugins/BuiltinEffects.cpp
+  src/plugins/BuiltinEffects.h
+  # Frequalizer (BSD-3) — EQ drop-in com DSP + editor originais.
+  third_party/Frequalizer/Source/FrequalizerProcessor.cpp
+  third_party/Frequalizer/Source/FrequalizerProcessor.h
+  third_party/Frequalizer/Source/FrequalizerEditor.cpp
+  third_party/Frequalizer/Source/FrequalizerEditor.h
+  third_party/Frequalizer/Source/Analyser.h
+  third_party/Frequalizer/Source/SocialButtons.h
+  src/plugins/vendor/FrequalizerHostDefs.h
   src/plugins/PluginHostController.cpp
   src/plugins/PluginHostController.h
   src/plugins/Vst3Processor.cpp
@@ -185,10 +213,34 @@ target_sources(CueDeck PRIVATE
   third_party/qrcodegen/qrcodegen.hpp
 )
 
+# Medidores ff_meters (BSD-3) — Foleys Finest Audio (disponível para OSS futuros).
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/third_party/ff_meters")
+
+# Assets do Frequalizer (BSD-3) para o editor original.
+juce_add_binary_data(CueDeckFrequalizerData NAMESPACE FFAudioData SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Resources/FB-logo.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Resources/FF-text.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Resources/GitHub-logo.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Resources/In-logo.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Resources/Logo-FF.png"
+)
+
 target_include_directories(CueDeck PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/vendor
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Source
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ff_meters
 )
+
+# Force-include das macros JucePlugin_* nos fontes Frequalizer.
+if(MSVC)
+  set_source_files_properties(
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Source/FrequalizerProcessor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Source/FrequalizerEditor.cpp"
+    PROPERTIES COMPILE_OPTIONS "/FI\"${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/vendor/FrequalizerHostDefs.h\""
+  )
+endif()
 
 target_compile_definitions(CueDeck PRIVATE
   JUCE_WEB_BROWSER=0
@@ -213,17 +265,50 @@ target_compile_definitions(CueDeck PRIVATE
 
 target_link_libraries(CueDeck PRIVATE
   CueDeckBrand
+  CueDeckLocales
+  CueDeckFrequalizerData
+  ff_meters
+  juce::juce_opengl
   juce::juce_gui_extra
   juce::juce_audio_utils
   juce::juce_audio_processors
   juce::juce_audio_formats
   juce::juce_audio_devices
   juce::juce_audio_basics
+  juce::juce_dsp
   juce::juce_core
   juce::juce_data_structures
   juce::juce_events
   juce::juce_graphics
   juce::juce_gui_basics
+)
+
+# ZL Audio (AGPLv3): VST3 oficiais empacotados junto do EXE (DSP + editor originais).
+# Fontes: third_party/ZLEqualizer, ZLCompressor, ZLLimiter. Binários: third_party/zl_bundled.
+set(CUEDECK_ZL_BUNDLED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zl_bundled")
+set(CUEDECK_ZL_PLUGIN_BUNDLES
+  "ZL Equalizer 2.vst3"
+  "ZL Compressor.vst3"
+  "ZL Limiter.vst3"
+)
+foreach(_zl_bundle IN LISTS CUEDECK_ZL_PLUGIN_BUNDLES)
+  if(NOT EXISTS "${CUEDECK_ZL_BUNDLED_DIR}/${_zl_bundle}")
+    message(FATAL_ERROR
+      "ZL bundle em falta (tem de estar no repositório): ${CUEDECK_ZL_BUNDLED_DIR}/${_zl_bundle}")
+  endif()
+endforeach()
+add_custom_command(TARGET CueDeck POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:CueDeck>/plugins"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CUEDECK_ZL_BUNDLED_DIR}/ZL Equalizer 2.vst3"
+    "$<TARGET_FILE_DIR:CueDeck>/plugins/ZL Equalizer 2.vst3"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CUEDECK_ZL_BUNDLED_DIR}/ZL Compressor.vst3"
+    "$<TARGET_FILE_DIR:CueDeck>/plugins/ZL Compressor.vst3"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CUEDECK_ZL_BUNDLED_DIR}/ZL Limiter.vst3"
+    "$<TARGET_FILE_DIR:CueDeck>/plugins/ZL Limiter.vst3"
+  COMMENT "A copiar VST3 ZL Audio (EQ/Compressor/Limiter) para plugins/"
 )
 
 if(MSVC)

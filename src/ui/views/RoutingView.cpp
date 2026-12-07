@@ -14,7 +14,7 @@ RoutingView::RoutingView()
 {
   using namespace tokens;
 
-  titleLabel.setText(cuedeck::u8s(u8"Saídas — patch master → dispositivo → canais"), juce::dontSendNotification);
+  titleLabel.setText(cuedeck::u8s(u8"Saídas - patch master -> dispositivo -> canais"), juce::dontSendNotification);
   titleLabel.setFont(segoe(14.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, accent);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -158,8 +158,8 @@ void RoutingView::setShowLockedHint(bool locked)
   if (! embeddedInSettings)
   {
     titleLabel.setText(locked
-                         ? cuedeck::u8s(u8"Saídas de áudio — Espetáculo")
-                         : cuedeck::u8s(u8"Routing — Masters → dispositivos"),
+                         ? cuedeck::u8s(u8"Saídas de áudio - Espetáculo")
+                         : cuedeck::u8s(u8"Routing - Masters -> dispositivos"),
                        juce::dontSendNotification);
   }
   resized();
@@ -643,7 +643,7 @@ juce::String RoutingView::formatChannels(const std::vector<int>& channels)
   }();
 
   if (contiguous)
-    return juce::String(channels.front() + 1) + cuedeck::u8s(u8" – ") + juce::String(channels.back() + 1);
+    return juce::String(channels.front() + 1) + " - " + juce::String(channels.back() + 1);
 
   return parts.joinIntoString(", ");
 }

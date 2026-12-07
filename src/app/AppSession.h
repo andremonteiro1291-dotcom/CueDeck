@@ -274,8 +274,10 @@ public:
   const cuedeck::persistence::AppPreferences& preferences() const noexcept { return appPreferences; }
   void setAutoSaveEnabled(bool enabled);
   void setAutoSaveIntervalMinutes(int minutes);
+  void setMediaIngestMode(const juce::String& mode);
   bool isAutoSaveEnabled() const noexcept { return appPreferences.autoSaveEnabled; }
   int autoSaveIntervalMinutes() const noexcept { return appPreferences.autoSaveIntervalMinutes; }
+  juce::String mediaIngestMode() const { return appPreferences.mediaIngestMode; }
 
   /** Histórico FIFO (máx. 10) em Local\CueDeck\history\. */
   std::vector<cuedeck::persistence::ProjectVersionHistory::Entry> projectVersionHistory() const;

@@ -37,7 +37,9 @@ public:
   std::function<void()> onExportMidiMap;
   std::function<void(bool enabled)> onAutoSaveEnabledChanged;
   std::function<void(int minutes)> onAutoSaveIntervalChanged;
+  std::function<void(const juce::String& mode)> onMediaIngestModeChanged;
   void setAutoSaveState(bool enabled, int intervalMinutes);
+  void setMediaIngestMode(const juce::String& mode);
   std::function<void()> onCopyProjectPath;
   std::function<void()> onRestoreBackup;
   std::function<void()> onRelinkMedia;
@@ -49,6 +51,11 @@ public:
   std::function<void()> onResetBlankProject;
   std::function<void(const juce::String& name)> onProjectNameChanged;
   std::function<void(const juce::File& file)> onOpenRecentProject;
+  /** Idioma da UI (código pt-PT / en-US / …). Persistido em AppPreferences. */
+  std::function<void(const juce::String& languageCode)> onUiLanguageChanged;
+  void setUiLanguage(const juce::String& languageCode);
+  /** Recarrega rótulos após mudança de idioma. */
+  void retranslate();
   int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
@@ -88,6 +95,12 @@ public:
   /** Secção Áudio activa; opcionalmente faz scroll ao patch de saídas (ex. atalho Saídas). */
   void openAudioSection(bool scrollToRoutingOutputs = false);
   bool isAudioSectionActive() const noexcept { return section == Section::Audio; }
+  bool isMidiSectionActive() const noexcept { return section == Section::Midi; }
+  bool isRemotoSectionActive() const noexcept { return section == Section::Remoto; }
+  /** Indicador leve enquanto dados pesados (dispositivos / preflight / QR) carregam. */
+  void setBusyLoading(bool busy, const juce::String& message = {});
+  /** Pedido ao host para carregar dados pesados do separador activo (async). */
+  std::function<void(const juce::String& sectionId)> onRequestHeavyRefresh;
   void setRoutingPanel(juce::Component* panel);
   /** Primeira cueId associada a um item de preflight (vazia se nenhuma). */
   juce::String firstPreflightCueId() const;
@@ -130,7 +143,10 @@ private:
     Sync
   };
 
-  Section section { Section::Audio };
+  Section section { Section::Geral };
+  bool routingPanelAttached { false };
+  bool audioHeavyReady { false };
+  bool remotoHeavyReady { false };
   /** Arranca desbloqueado: LOCK só após setFromLtcFrame (fixture), como o TimecodeClock. */
   bool syncLocked { false };
   /** Espetáculo: edição estrutural (dispositivos, Learn, Aplicar, …). */
@@ -142,14 +158,18 @@ private:
   juce::Component formHost;
 
   juce::Label titleLabel;
-  juce::TextButton geralButton { "Geral" };
-  juce::TextButton audioButton { cuedeck::u8s(u8"Áudio") };
-  juce::TextButton midiButton { "MIDI" };
-  juce::TextButton remoteNavButton { cuedeck::u8s(u8"Remoto") };
-  juce::TextButton syncNavButton { "Sync" };
+  juce::Label loadingLabel;
+  juce::TextButton geralButton;
+  juce::TextButton audioButton;
+  juce::TextButton midiButton;
+  juce::TextButton remoteNavButton;
+  juce::TextButton syncNavButton;
   juce::Label sectionHintLabel;
   juce::Label projectNameCaption;
   juce::TextEditor projectNameEditor;
+  juce::Label languageCaption;
+  juce::ComboBox languageBox;
+  juce::StringArray languageCodes;
   juce::Label recentCaption;
   juce::ComboBox recentBox;
   juce::TextButton openRecentButton { cuedeck::u8s(u8"Abrir recente") };
@@ -168,6 +188,8 @@ private:
   juce::ToggleButton autoSaveToggle { cuedeck::u8s(u8"Auto-save") };
   juce::Label autoSaveIntervalCaption;
   juce::ComboBox autoSaveIntervalBox;
+  juce::Label mediaIngestCaption;
+  juce::ComboBox mediaIngestBox;
   juce::Label snapshotCountLabel;
   juce::StringArray recentPaths;
 

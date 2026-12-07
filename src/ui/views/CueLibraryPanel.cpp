@@ -1,4 +1,5 @@
 ﻿#include "ui/views/CueLibraryPanel.h"
+#include "app/Localization.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
@@ -11,9 +12,6 @@ CueLibraryPanel::CueLibraryPanel()
 {
   using namespace tokens;
 
-  setName("Biblioteca");
-
-  titleLabel.setText("Biblioteca", juce::dontSendNotification);
   titleLabel.setFont(juce::FontOptions(15.0f, juce::Font::bold));
   titleLabel.setColour(juce::Label::textColourId, text);
   titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -27,7 +25,6 @@ CueLibraryPanel::CueLibraryPanel()
   searchBox.setSelectAllWhenFocused(true);
   searchBox.setFont(juce::Font(juce::FontOptions(13.0f)));
   searchBox.setIndents(8, 4);
-  searchBox.setTextToShowWhenEmpty("Pesquisar ficheiro", textSecondary);
   searchBox.setTooltip(cuedeck::u8s(
       u8"Filtra a biblioteca por nome de ficheiro ou display. Não altera o projecto."));
   searchBox.setColour(juce::TextEditor::backgroundColourId, surface);
@@ -50,8 +47,6 @@ CueLibraryPanel::CueLibraryPanel()
   list.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, textSecondary);
   addAndMakeVisible(list);
 
-  assignButton.setButtonText(cuedeck::u8s(u8"Atribuir à cue"));
-  assignButton.setTooltip(cuedeck::u8s(u8"Atribuir o ficheiro seleccionado à cue activa"));
   assignButton.setColour(juce::TextButton::buttonColourId, accent);
   assignButton.setColour(juce::TextButton::buttonOnColourId, accent);
   assignButton.setColour(juce::TextButton::textColourOffId, background);
@@ -67,7 +62,6 @@ CueLibraryPanel::CueLibraryPanel()
   assignButton.setEnabled(false);
   addAndMakeVisible(assignButton);
 
-  importButton.setButtonText(cuedeck::u8s(u8"Importar áudio..."));
   importButton.onClick = [this] { if (onImport) onImport(); };
   createButton.onClick = [this] { if (onCreateCue && selectedPath.isNotEmpty()) onCreateCue(selectedPath); };
   for (auto* button : { &importButton, &createButton })
@@ -82,6 +76,22 @@ CueLibraryPanel::CueLibraryPanel()
   emptyLabel.setInterceptsMouseClicks(false, false);
   emptyLabel.setVisible(false);
   addAndMakeVisible(emptyLabel);
+  retranslate();
+}
+
+void CueLibraryPanel::retranslate()
+{
+  using namespace tokens;
+  setName(cuedeck::tr("library.title", u8"Biblioteca"));
+  titleLabel.setText(showLocked
+                       ? cuedeck::tr("library.locked", u8"Biblioteca (Espetáculo — só leitura)")
+                       : cuedeck::tr("library.title", u8"Biblioteca"),
+                     juce::dontSendNotification);
+  searchBox.setTextToShowWhenEmpty(cuedeck::tr("library.search", u8"Pesquisar ficheiro"), textSecondary);
+  assignButton.setButtonText(cuedeck::tr("library.assign", u8"Atribuir à cue"));
+  importButton.setButtonText(cuedeck::tr("library.import", u8"Importar áudio…"));
+  createButton.setButtonText(cuedeck::tr("library.new_audio_cue", u8"Nova cue Áudio"));
+  updateEmptyState();
 }
 
 CueLibraryPanel::~CueLibraryPanel()
@@ -193,6 +203,17 @@ void CueLibraryPanel::listBoxItemClicked(int /*row*/, const juce::MouseEvent&)
   // A selecção fica em selectedRowsChanged. O clique não reproduz áudio nem atribui a cue.
 }
 
+void CueLibraryPanel::listBoxItemDoubleClicked(int row, const juce::MouseEvent&)
+{
+  if (showLocked || ! juce::isPositiveAndBelow(row, (int) visible.size()))
+    return;
+  selectedPath = visible[(size_t) row].relativePath;
+  updateAssignEnabled();
+  // Duplo clique: criar cue Áudio com este ficheiro (mesmo fluxo que «Nova cue Áudio»).
+  if (onCreateCue && selectedPath.isNotEmpty())
+    onCreateCue(selectedPath);
+}
+
 juce::var CueLibraryPanel::getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe)
 {
   if (showLocked || rowsToDescribe.size() == 0)
@@ -286,10 +307,12 @@ void CueLibraryPanel::updateEmptyState()
 
   emptyLabel.setVisible(true);
   if (entries.empty())
-    emptyLabel.setText(cuedeck::u8s(u8"Sem ficheiros na biblioteca — use Importar áudio... para adicionar"),
+    emptyLabel.setText(cuedeck::tr("library.empty",
+                                   u8"Sem ficheiros na biblioteca — use Importar áudio… para adicionar"),
                        juce::dontSendNotification);
   else
-    emptyLabel.setText(cuedeck::u8s(u8"Nenhum ficheiro corresponde à pesquisa (Esc limpa)"),
+    emptyLabel.setText(cuedeck::tr("library.empty_filter",
+                                   u8"Nenhum ficheiro corresponde à pesquisa (Esc limpa)"),
                        juce::dontSendNotification);
 }
 
@@ -299,8 +322,8 @@ void CueLibraryPanel::setShowLockedHint(bool locked)
   importButton.setEnabled(! locked);
   createButton.setEnabled(! locked && selectedPath.isNotEmpty());
   titleLabel.setText(locked
-                       ? cuedeck::u8s(u8"Biblioteca (Espetáculo — só leitura)")
-                       : "Biblioteca",
+                       ? cuedeck::tr("library.locked", u8"Biblioteca (Espetáculo — só leitura)")
+                       : cuedeck::tr("library.title", u8"Biblioteca"),
                      juce::dontSendNotification);
   assignButton.setTooltip(locked
                             ? cuedeck::u8s(u8"Bloqueado em Espetáculo — atribuir só em Ensaio")

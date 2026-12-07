@@ -27,6 +27,8 @@ public:
   std::function<void(cuedeck::app::AppView)> onViewChanged;
 
   void setCurrentView(cuedeck::app::AppView view);
+  /** Recarrega rótulos/tooltips após mudança de idioma. */
+  void retranslate();
 
 private:
   struct NavItem

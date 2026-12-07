@@ -1,5 +1,6 @@
 #include "ui/views/FxRackPanel.h"
 #include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 #include "ui/LookAndFeelTokens.h"
 
 namespace cuedeck::ui
@@ -218,11 +219,38 @@ void FxRackPanel::removeSelectedChainEffect()
 
 void FxRackPanel::openSelectedChainEffect()
 {
-  if (! hasBus || ! onOpenEffect)
+  using cuedeck::diagnostics::DebugCategory;
+  using cuedeck::diagnostics::DebugTrace;
+
+  if (! hasBus)
+  {
+    DebugTrace::log(DebugCategory::UI,
+                    cuedeck::u8s(u8"Abrir editor: nenhum master seleccionado."));
     return;
+  }
+  if (! onOpenEffect)
+  {
+    DebugTrace::log(DebugCategory::UI,
+                    cuedeck::u8s(u8"Abrir editor: callback interno em falta."));
+    return;
+  }
   const int index = selectedChainIndex();
   if (index < 0)
+  {
+    DebugTrace::log(DebugCategory::UI,
+                    cuedeck::u8s(u8"Abrir editor: seleccione um efeito na cadeia primeiro."));
     return;
+  }
+  juce::String pluginName = "#" + juce::String(index + 1);
+  if (juce::isPositiveAndBelow(index, (int) currentBus.pluginChain.plugins.size()))
+  {
+    const auto& effect = currentBus.pluginChain.plugins[(size_t) index];
+    pluginName = effect.name.isNotEmpty() ? effect.name
+                                          : juce::File(effect.pluginIdentifier).getFileNameWithoutExtension();
+  }
+  DebugTrace::log(DebugCategory::UI,
+                  cuedeck::u8s(u8"Clique em Abrir no efeito «") + pluginName
+                    + cuedeck::u8s(u8"» (master ") + currentBus.id + ").");
   onOpenEffect(currentBus.id, index);
 }
 

@@ -150,7 +150,23 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
       else if (root.hasProperty("message")
                && ! root.hasProperty("tag_name"))
       {
-        error = root.getProperty("message", "erro GitHub").toString();
+        // GitHub devolve "Not Found" (404) sem releases / repo inacessível.
+        const auto msg = root.getProperty("message", {}).toString().trim();
+        if (msg.equalsIgnoreCase("Not Found") || msg.containsIgnoreCase("Not Found"))
+        {
+          // Mensagem amigável (evita mostrar o "Not Found" cru da API).
+          error = cuedeck::u8s(
+              u8"Ainda não há releases publicadas neste repositório GitHub,\n"
+              u8"ou o repositório está inacessível.\n\n"
+              u8"Abra a página de releases para confirmar, ou publique uma release.");
+          info.htmlUrl = "https://github.com/"
+                         + juce::String(UpdateService::kOwner) + "/"
+                         + juce::String(UpdateService::kRepo) + "/releases";
+        }
+        else if (msg.isNotEmpty())
+          error = cuedeck::u8s(u8"GitHub: ") + msg;
+        else
+          error = cuedeck::u8s(u8"A API do GitHub não devolveu uma release.");
       }
       else
       {
@@ -161,11 +177,21 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
         info.htmlUrl = root.getProperty("html_url", {}).toString();
         info.newerThanCurrent = compareVersions(info.version, currentVersion()) > 0;
         if (info.version.isEmpty())
+        {
           error = cuedeck::u8s(u8"A release não indica versão (tag_name).");
-        else if (! pickAsset(root.getProperty("assets", juce::var()), info, error))
-          /* error já preenchido */;
+        }
         else
+        {
+          // A verificação de versão não depende de anexos; o asset só é preciso para instalar.
+          juce::String assetError;
+          if (! pickAsset(root.getProperty("assets", juce::var()), info, assetError))
+          {
+            info.assetName.clear();
+            info.assetDownloadUrl.clear();
+            info.assetSize = 0;
+          }
           ok = true;
+        }
       }
     }
 

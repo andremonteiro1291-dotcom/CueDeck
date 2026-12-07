@@ -15,7 +15,8 @@
       "cacheVariables": {
         "CMAKE_CXX_STANDARD": "20",
         "CUEDECK_BUILD_TESTS": "ON",
-        "CUEDECK_JUCE_GIT_TAG": "9.0.5"
+        "CUEDECK_JUCE_GIT_TAG": "9.0.5",
+        "CUEDECK_WITH_VST3": "ON"
       },
       "condition": {
         "type": "equals",

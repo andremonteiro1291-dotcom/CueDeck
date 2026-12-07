@@ -89,7 +89,7 @@ private:
   friend struct CueInteractionTestAccess;
   int inspectorTab = 0;
   bool layingOut = false;
-  juce::TextButton generalTab { "Geral" }, audioTab { juce::String::fromUTF8("Áudio") }, outputsTab { juce::String::fromUTF8("Saídas") }, notesTab { "Notas" };
+  juce::TextButton generalTab, audioTab, outputsTab, notesTab;
   juce::Label tabEmptyLabel;
   void syncSends();
   void commitSends();

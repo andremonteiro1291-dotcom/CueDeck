@@ -34,6 +34,7 @@ public:
   void setEntries(const std::vector<cuedeck::media::MediaEntry>& entries);
   /** Em Espetáculo: atribuição de media bloqueada. */
   void setShowLockedHint(bool locked);
+  void retranslate();
 
   /** Botão «Atribuir à cue»: recebe o relativePath da linha seleccionada. */
   std::function<void(const juce::String& path)> onAssign;
@@ -46,6 +47,7 @@ private:
                         int height,
                         bool rowIsSelected) override;
   void listBoxItemClicked(int row, const juce::MouseEvent& event) override;
+  void listBoxItemDoubleClicked(int row, const juce::MouseEvent& event) override;
   void selectedRowsChanged(int lastRowSelected) override;
   juce::var getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe) override;
 
@@ -59,8 +61,8 @@ private:
   juce::Label titleLabel;
   juce::TextEditor searchBox;
   juce::TextButton assignButton;
-  juce::TextButton importButton { "Importar audio..." };
-  juce::TextButton createButton { "Criar cue" };
+  juce::TextButton importButton;
+  juce::TextButton createButton;
   juce::Label emptyLabel;
 
   std::vector<cuedeck::media::MediaEntry> entries;

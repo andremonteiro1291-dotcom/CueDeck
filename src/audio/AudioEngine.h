@@ -217,7 +217,10 @@ public:
   /** Contagens decrescentes das Wait activas (não dispara AutoFollow). */
   std::vector<WaitSnapshot> getActiveWaits() const;
   std::vector<BusMeter> getBusMeters() const;
-  juce::StringArray getAvailableDeviceNames();
+  /** Lista de dispositivos (cacheada; scanForDevices só quando forceRescan). */
+  juce::StringArray getAvailableDeviceNames(bool forceRescan = false);
+  /** Invalida a cache de nomes (após abrir/fechar dispositivo). */
+  void invalidateDeviceNameCache() noexcept;
   /** Nome do dispositivo principal (master clock) aberto; vazio se fechado. */
   juce::String getPrimaryDeviceName() const;
   /** Número de saídas físicas reportadas pelo master clock (0 se fechado). */
@@ -314,6 +317,8 @@ private:
   MasterRecorder masterRecorder;
 
   juce::AudioDeviceManager deviceManager;
+  juce::StringArray deviceNamesCache;
+  bool deviceNamesCacheValid = false;
   juce::AudioFormatManager formatManager;
   std::array<Voice, kMaxVoices> voices {};
   std::vector<cuedeck::persistence::BusDefinition> buses;

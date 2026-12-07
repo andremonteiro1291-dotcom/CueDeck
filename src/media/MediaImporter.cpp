@@ -6,7 +6,10 @@ namespace cuedeck::media
 {
 juce::StringArray MediaImporter::supportedExtensions()
 {
-  return { "wav", "aiff", "aif", "flac", "mp3", "ogg" };
+  // Atribuição/cópia: formatos comuns de áudio e contentores multimédia.
+  // A descodificação no motor pode ser um subconjunto (WAV/AIFF/FLAC/MP3/OGG).
+  return { "wav", "wave", "aiff", "aif", "flac", "mp3", "ogg", "oga",
+           "m4a", "mp4", "aac", "wma", "caf" };
 }
 
 bool MediaImporter::isSupportedExtension(const juce::String& extension)
@@ -15,12 +18,24 @@ bool MediaImporter::isSupportedExtension(const juce::String& extension)
   return supportedExtensions().contains(e);
 }
 
+juce::String MediaImporter::fileChooserWildcard()
+{
+  juce::StringArray parts;
+  for (const auto& ext : supportedExtensions())
+    parts.add("*." + ext);
+  return parts.joinIntoString(";");
+}
+
 bool MediaImporter::importFile(const juce::File& source,
                                const juce::File& projectMediaDir,
                                juce::String& relativeOut,
-                               juce::String& error)
+                               juce::String& error,
+                               juce::File* absoluteOut,
+                               bool moveInsteadOfCopy)
 {
   relativeOut.clear();
+  if (absoluteOut != nullptr)
+    *absoluteOut = {};
 
   if (! source.existsAsFile())
   {
@@ -30,7 +45,7 @@ bool MediaImporter::importFile(const juce::File& source,
 
   if (! isSupportedExtension(source.getFileExtension()))
   {
-    error = cuedeck::u8s(u8"Extensão não suportada (wav/aiff/flac/mp3/ogg).");
+    error = cuedeck::u8s(u8"Extensão não suportada (wav/aiff/flac/mp3/ogg/mp4/m4a/…).");
     return false;
   }
 
@@ -56,9 +71,25 @@ bool MediaImporter::importFile(const juce::File& source,
   if (dest.existsAsFile())
     dest = destDir.getNonexistentSibling();
 
-  if (! source.copyFileTo(dest))
+  bool placed = false;
+  if (moveInsteadOfCopy)
   {
-    error = cuedeck::u8s(u8"Falha ao copiar o ficheiro de média.");
+    placed = source.moveFileTo(dest);
+    if (! placed)
+    {
+      // Discos diferentes: copiar e apagar a origem.
+      placed = source.copyFileTo(dest) && source.deleteFile();
+    }
+  }
+  else
+  {
+    placed = source.copyFileTo(dest);
+  }
+
+  if (! placed)
+  {
+    error = moveInsteadOfCopy ? cuedeck::u8s(u8"Falha ao mover o ficheiro de média.")
+                              : cuedeck::u8s(u8"Falha ao copiar o ficheiro de média.");
     return false;
   }
 
@@ -70,19 +101,22 @@ bool MediaImporter::importFile(const juce::File& source,
     return false;
   }
 
-  const auto sourceRoot = juce::File(CUEDECK_SOURCE_DIR);
-  if (dest.isAChildOf(sourceRoot))
+  // Preferir caminhos relativos à pasta de media do projecto (não ao SOURCE_DIR),
+  // para MediaLibrary::resolvePath + projectRoot coincidirem.
+  if (useProjectDir)
   {
-    relativeOut = dest.getRelativePathFrom(sourceRoot).replaceCharacter('\\', '/');
-  }
-  else if (useProjectDir)
-  {
-    relativeOut = dest.getRelativePathFrom(projectMediaDir.getParentDirectory())
-                    .replaceCharacter('\\', '/');
+    const auto mediaLibraryRoot = projectMediaDir.getFileName().equalsIgnoreCase("imported")
+                                    ? projectMediaDir.getParentDirectory()
+                                    : projectMediaDir;
+    relativeOut = dest.getRelativePathFrom(mediaLibraryRoot).replaceCharacter('\\', '/');
   }
   else
   {
-    relativeOut = "assets/demo/imported/" + dest.getFileName();
+    const auto sourceRoot = juce::File(CUEDECK_SOURCE_DIR);
+    if (dest.isAChildOf(sourceRoot))
+      relativeOut = dest.getRelativePathFrom(sourceRoot).replaceCharacter('\\', '/');
+    else
+      relativeOut = "assets/demo/imported/" + dest.getFileName();
   }
 
   if (relativeOut.isEmpty())
@@ -95,6 +129,9 @@ bool MediaImporter::importFile(const juce::File& source,
     error = cuedeck::u8s(u8"Caminho relativo de média rejeitado (path traversal).");
     return false;
   }
+
+  if (absoluteOut != nullptr)
+    *absoluteOut = dest;
 
   error.clear();
   return true;

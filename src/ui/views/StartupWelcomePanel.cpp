@@ -1,5 +1,6 @@
 #include "ui/views/StartupWelcomePanel.h"
 
+#include "app/Localization.h"
 #include "app/Utf8.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -26,15 +27,11 @@ StartupWelcomePanel::StartupWelcomePanel()
   titleLabel.setJustificationType(juce::Justification::centred);
   addAndMakeVisible(titleLabel);
 
-  subtitleLabel.setText(cuedeck::u8s(u8"Como pretende começar esta sessão?"),
-                        juce::dontSendNotification);
   subtitleLabel.setFont(segoe(14.0f));
   subtitleLabel.setColour(juce::Label::textColourId, textSecondary);
   subtitleLabel.setJustificationType(juce::Justification::centred);
   addAndMakeVisible(subtitleLabel);
 
-  recentCaption.setText(cuedeck::u8s(u8"Projectos recentes nesta máquina"),
-                        juce::dontSendNotification);
   recentCaption.setFont(segoe(12.0f, juce::Font::bold));
   recentCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(recentCaption);
@@ -87,14 +84,29 @@ StartupWelcomePanel::StartupWelcomePanel()
   stylePrimary(templateButton, false);
   addAndMakeVisible(templateButton);
 
-  footerNote.setText(cuedeck::u8s(u8"Depois: Guardar projecto (.cuedeck) ou Guardar com biblioteca (pasta media/)."),
-                     juce::dontSendNotification);
   footerNote.setFont(segoe(11.0f));
   footerNote.setColour(juce::Label::textColourId, textSecondary);
   footerNote.setJustificationType(juce::Justification::centred);
+  retranslate();
   addAndMakeVisible(footerNote);
 
   setRecentProjects({});
+}
+
+void StartupWelcomePanel::retranslate()
+{
+  titleLabel.setText(cuedeck::tr("welcome.title", u8"Bem-vindo"), juce::dontSendNotification);
+  subtitleLabel.setText(cuedeck::tr("welcome.subtitle", u8"Como pretende começar esta sessão?"),
+                        juce::dontSendNotification);
+  recentCaption.setText(cuedeck::tr("welcome.recent_caption", u8"Projectos recentes nesta máquina"),
+                        juce::dontSendNotification);
+  openRecentButton.setButtonText(cuedeck::tr("welcome.open_recent", u8"Abrir recente"));
+  openOtherButton.setButtonText(cuedeck::tr("welcome.open_other", u8"Abrir outro projecto…"));
+  newBlankButton.setButtonText(cuedeck::tr("welcome.new_blank", u8"Novo projecto"));
+  templateButton.setButtonText(cuedeck::tr("welcome.template", u8"Modelo (demo)"));
+  footerNote.setText(cuedeck::tr("welcome.footer",
+                                 u8"Pode mudar o idioma depois em Configurações → Geral."),
+                     juce::dontSendNotification);
 }
 
 void StartupWelcomePanel::setRecentProjects(const juce::StringArray& absolutePaths)

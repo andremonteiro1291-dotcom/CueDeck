@@ -16,6 +16,7 @@ namespace cuedeck::ui
  * Não dispara áudio.
  */
 class CuesView final : public juce::Component,
+                       public juce::FileDragAndDropTarget,
                        private juce::ListBoxModel,
                        private juce::KeyListener
 {
@@ -25,6 +26,10 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  bool isInterestedInFileDrag(const juce::StringArray& files) override;
+  void filesDropped(const juce::StringArray& files, int x, int y) override;
+  /** Drop de ficheiros do Explorador sobre a lista (cria/atribui cue). */
+  std::function<void(int cueIndex, const juce::String& absolutePath)> onAssignExternalFile;
 
   /** Actualiza cues, índice seleccionado e vozes (estado e tempo restante). */
   void refresh(const std::vector<cuedeck::persistence::CueDefinition>& cues,
@@ -42,6 +47,8 @@ public:
   std::function<void(int)> onArmStandby;
   /** Clique em «sem ficheiro» / «ficheiro em falta»: atribuir áudio à cue. */
   std::function<void(int)> onAssignMedia;
+  /** Drop da Biblioteca (`cuedeck-media:…`) sobre uma linha da lista. */
+  std::function<void(int cueIndex, const juce::String& relativePath)> onAssignLibraryPath;
   /** Delete/Backspace na lista: apaga a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDeleteCue;
   /** Ctrl+D: duplica a cue seleccionada (AppSession decide o bloqueio). */
@@ -116,7 +123,10 @@ private:
   int cueIndexFromDragDescription(const juce::var& description) const;
   void handleCueReorderDrop(const juce::DragAndDropTarget::SourceDetails& details);
   void handleCueReorderDragMove(const juce::DragAndDropTarget::SourceDetails& details);
+  void handleLibraryMediaDrop(const juce::DragAndDropTarget::SourceDetails& details);
   void paintCueReorderInsertLine(juce::Graphics& g) const;
+  static bool isLibraryMediaDrag(const juce::String& description);
+  static juce::String libraryPathFromDragDescription(const juce::String& description);
   int cueIndexForRow(int visibleRow) const;
   int rowForCueIndex(int cueIndex) const;
 
@@ -145,10 +155,10 @@ private:
   const cuedeck::audio::VoiceSnapshot* findVoiceForCue(const juce::String& cueName) const;
 
   juce::Label titleLabel, selectionLabel;
-  juce::TextButton moreButton { "Editar..." }, prepareButton { "Preparar GO" };
-  juce::TextButton newButton { "Nova cue" }, renameButton { "Renomear" }, duplicateButton { "Duplicar" };
-  juce::TextButton playButton { "Reproduzir" }, pauseButton { "Pausar / Retomar" }, stopButton { "Parar" };
-  juce::TextButton loopButton { "Repetir" };
+  juce::TextButton moreButton, prepareButton;
+  juce::TextButton newButton, renameButton, duplicateButton;
+  juce::TextButton playButton, pauseButton, stopButton;
+  juce::TextButton loopButton;
   juce::TextEditor filterEditor;
 
   /** ListBox + alvo de drop para reordenar cues na mesma lista. */
