@@ -807,6 +807,13 @@ bool AppSession::loadProjectFromFile(const juce::File& file, juce::String& error
   recentStore.touch(file);
   const auto missing = missingAudioMedia();
   statusMessage = cuedeck::u8s(u8"Projecto reaberto (sem autoplay).");
+  if (const int fromSchema = projectStore.lastLoadMigratedFromSchema(); fromSchema > 0)
+  {
+    statusMessage += cuedeck::u8s(u8" Schema migrado de v")
+                     + juce::String(fromSchema) + cuedeck::u8s(u8" para v")
+                     + juce::String(cuedeck::persistence::kProjectSchemaCurrent)
+                     + cuedeck::u8s(u8" (grave para actualizar o ficheiro).");
+  }
   if (! missing.empty())
     statusMessage += cuedeck::u8s(u8" ") + juce::String((int) missing.size())
                      + cuedeck::u8s(u8" ficheiro(s) de media em falta.");

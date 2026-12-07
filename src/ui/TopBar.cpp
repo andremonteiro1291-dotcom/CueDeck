@@ -1,4 +1,4 @@
-﻿#include "TopBar.h"
+#include "TopBar.h"
 #include "app/Utf8.h"
 
 #include "BrandData.h"

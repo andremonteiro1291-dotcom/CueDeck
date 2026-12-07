@@ -14,7 +14,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# ---------------------------------------------------------------------------
+# Encoding (MSVC): evitar mojibake em acentos pt-PT.
+# Microsoft Learn: /utf-8 ? /source-charset:utf-8 /execution-charset:utf-8
+# (+ /validate-charset). Fontes UTF-8 sem BOM; literais UI com u8"…" + cuedeck::u8s.
+# Ver scripts/Test-CueDeckEncoding.ps1 (CI / pré-release).
+# ---------------------------------------------------------------------------
+if(MSVC)
+  add_compile_options(/utf-8)
+endif()
+
 option(CUEDECK_BUILD_TESTS "Build CueDeck unit/integration tests" ON)
+option(CUEDECK_ENCODING_CHECK "Correr Test-CueDeckEncoding.ps1 antes de compilar CueDeck" ON)
 option(CUEDECK_FETCH_JUCE "Fetch JUCE via FetchContent" ON)
 option(CUEDECK_WITH_VST3 "Enable VST3 host (JUCE embedded VST3 SDK)" ON)
 
@@ -131,6 +142,8 @@ target_sources(CueDeck PRIVATE
   src/diagnostics/DebugTrace.h
   src/ui/DebugTraceWindow.cpp
   src/ui/DebugTraceWindow.h
+  src/ui/UpdateProgressDialog.cpp
+  src/ui/UpdateProgressDialog.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
   src/audio/DeviceSlotEndpoint.cpp
@@ -308,12 +321,27 @@ add_custom_command(TARGET CueDeck POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CUEDECK_ZL_BUNDLED_DIR}/ZL Limiter.vst3"
     "$<TARGET_FILE_DIR:CueDeck>/plugins/ZL Limiter.vst3"
-  COMMENT "A copiar VST3 ZL Audio (EQ/Compressor/Limiter) para plugins/"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/docs/CueDeck_Logo_Pads/ICO/CueDeck.ico"
+    "$<TARGET_FILE_DIR:CueDeck>/CueDeck.ico"
+  COMMENT "A copiar VST3 ZL Audio e CueDeck.ico para a pasta do EXE"
 )
 
+# Verificação de mojibake / BOM (PowerShell) antes do alvo principal.
+if(CUEDECK_ENCODING_CHECK AND WIN32)
+  add_custom_target(cuedeck_encoding_check
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File "${CMAKE_SOURCE_DIR}/scripts/Test-CueDeckEncoding.ps1"
+            -RepoRoot "${CMAKE_SOURCE_DIR}"
+            -Quiet
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    COMMENT "Test-CueDeckEncoding: UTF-8 / mojibake"
+    VERBATIM)
+  add_dependencies(CueDeck cuedeck_encoding_check)
+endif()
+
 if(MSVC)
-  # Fonte UTF-8 em todos os alvos: literais com acentos (pt-PT) sem mojibake.
-  add_compile_options(/utf-8)
+  # /utf-8 já aplicado globalmente acima; opções extra do EXE.
   target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
 
   # Manifesto Win10/11 + DPI (substitui o manifesto por omissão do linker quando possível).

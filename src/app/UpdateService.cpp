@@ -1,8 +1,11 @@
 #include "app/UpdateService.h"
 #include "app/AppPaths.h"
 #include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cmath>
 
 namespace cuedeck::app
 {
@@ -24,11 +27,9 @@ juce::StringArray versionParts(const juce::String& version)
   return parts;
 }
 
-/** Descarga com redirects (GitHub → CDN). */
 std::unique_ptr<juce::InputStream> openDownloadStream(const juce::String& urlString, juce::String& error)
 {
   juce::URL url(urlString);
-  // browser_download_url público: Accept genérico; octet-stream na API de assets exige token.
   auto opts = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
                   .withConnectionTimeoutMs(60000)
                   .withNumRedirectsToFollow(10)
@@ -40,6 +41,13 @@ std::unique_ptr<juce::InputStream> openDownloadStream(const juce::String& urlStr
   return stream;
 }
 } // namespace
+
+void UpdateService::logStep(const juce::String& message)
+{
+  cuedeck::diagnostics::DebugTrace::log(
+      cuedeck::diagnostics::DebugCategory::System,
+      cuedeck::u8s(u8"[Atualização] ") + message);
+}
 
 juce::String UpdateService::currentVersion()
 {
@@ -55,7 +63,6 @@ juce::String UpdateService::stripVersionPrefix(juce::String v)
   v = v.trim();
   if (v.startsWithIgnoreCase("v"))
     v = v.substring(1).trim();
-  // SemVer com +meta (ex. 0.9.0+1) — comparar só a base.
   const auto plus = v.indexOfChar('+');
   if (plus > 0)
     v = v.substring(0, plus);
@@ -77,7 +84,7 @@ int UpdateService::compareVersions(const juce::String& aIn, const juce::String& 
   return 0;
 }
 
-bool UpdateService::pickAsset(const juce::var& assets, ReleaseInfo& info, juce::String& error)
+bool UpdateService::pickMsiAsset(const juce::var& assets, ReleaseInfo& info, juce::String& error)
 {
   auto* list = assets.getArray();
   if (list == nullptr || list->isEmpty())
@@ -86,34 +93,24 @@ bool UpdateService::pickAsset(const juce::var& assets, ReleaseInfo& info, juce::
     return false;
   }
 
-  auto scoreName = [](const juce::String& name) -> int
-  {
-    const auto lower = name.toLowerCase();
-    if (lower.endsWith(".msi")) return 100;
-    if (lower.contains("portable") && (lower.endsWith(".zip") || lower.endsWith(".7z"))) return 90;
-    if (lower.endsWith(".zip")) return 70;
-    if (lower.endsWith(".exe")) return 40;
-    return 0;
-  };
-
-  int bestScore = -1;
   juce::var best;
   for (const auto& item : *list)
   {
     if (! item.isObject())
       continue;
     const auto name = item.getProperty("name", {}).toString();
-    const int score = scoreName(name);
-    if (score > bestScore)
-    {
-      bestScore = score;
+    if (! name.endsWithIgnoreCase(".msi"))
+      continue;
+    // Preferir o maior MSI se houver vários.
+    if (! best.isObject()
+        || (juce::int64) item.getProperty("size", 0) > (juce::int64) best.getProperty("size", 0))
       best = item;
-    }
   }
 
-  if (bestScore <= 0 || ! best.isObject())
+  if (! best.isObject())
   {
-    error = cuedeck::u8s(u8"Não foi encontrado um instalador ou pacote portátil nesta release.");
+    error = cuedeck::u8s(u8"Esta release não inclui instalador MSI.\n"
+                         u8"A atualização automática do CueDeck requer o ficheiro .msi.");
     return false;
   }
 
@@ -122,7 +119,7 @@ bool UpdateService::pickAsset(const juce::var& assets, ReleaseInfo& info, juce::
   info.assetSize = (juce::int64) best.getProperty("size", 0);
   if (info.assetDownloadUrl.isEmpty())
   {
-    error = cuedeck::u8s(u8"URL de descarga em falta no anexo da release.");
+    error = cuedeck::u8s(u8"URL de descarga em falta no anexo MSI da release.");
     return false;
   }
   return true;
@@ -131,6 +128,7 @@ bool UpdateService::pickAsset(const juce::var& assets, ReleaseInfo& info, juce::
 void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::String)> onFinished)
 {
   cancelFlag.store(false);
+  logStep(cuedeck::u8s(u8"A verificar releases no GitHub (asset MSI)…"));
   pool.addJob([this, onFinished]()
   {
     ReleaseInfo info;
@@ -200,11 +198,14 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
         else
         {
           juce::String assetError;
-          if (! pickAsset(root.getProperty("assets", juce::var()), info, assetError))
+          if (! pickMsiAsset(root.getProperty("assets", juce::var()), info, assetError))
           {
+            // Release válida, mas sem MSI — ainda reportamos ok para mostrar a versão,
+            // sem URL de descarga automática.
             info.assetName.clear();
             info.assetDownloadUrl.clear();
             info.assetSize = 0;
+            logStep(assetError);
           }
           ok = true;
         }
@@ -213,108 +214,96 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
 
     juce::MessageManager::callAsync([onFinished, ok, info, error]()
     {
+      if (ok)
+        logStep(cuedeck::u8s(u8"Release encontrada: ")
+                + (info.tagName.isNotEmpty() ? info.tagName : cuedeck::u8s(u8"(sem tag)"))
+                + (info.assetName.isNotEmpty()
+                     ? (cuedeck::u8s(u8" · MSI: ") + info.assetName)
+                     : cuedeck::u8s(u8" · (sem MSI)"))
+                + (info.newerThanCurrent ? cuedeck::u8s(u8" (mais recente)")
+                                         : cuedeck::u8s(u8" (já atualizado)")));
+      else
+        logStep(cuedeck::u8s(u8"Verificação falhou: ") + error);
       onFinished(ok, info, error);
     });
   });
 }
 
-bool UpdateService::prepareDownloadedPackage(const juce::File& downloaded, const ReleaseInfo& info,
-                                             PreparedUpdate& out, juce::String& error)
+bool UpdateService::prepareMsiPackage(const juce::File& downloaded, const ReleaseInfo& info,
+                                      PreparedUpdate& out, juce::String& error)
 {
   out.downloadedFile = downloaded;
   out.version = info.version;
   out.helperScript = {};
   out.alreadyLaunched = false;
 
-  const auto lower = downloaded.getFileExtension().toLowerCase();
-  if (lower == ".msi")
+  if (! downloaded.getFileExtension().equalsIgnoreCase(".msi"))
   {
-    juce::StringArray args;
-    args.add("/i");
-    args.add(downloaded.getFullPathName());
-    if (! juce::Process::openDocument("msiexec", args.joinIntoString(" "))
-        && ! downloaded.startAsProcess())
-    {
-      error = cuedeck::u8s(u8"Não foi possível iniciar o instalador MSI.");
-      return false;
-    }
-    out.alreadyLaunched = true;
-    return true;
-  }
-
-  if (lower == ".exe")
-  {
-    if (! downloaded.startAsProcess())
-    {
-      error = cuedeck::u8s(u8"Não foi possível iniciar o instalador.");
-      return false;
-    }
-    out.alreadyLaunched = true;
-    return true;
-  }
-
-  // ZIP portátil → extrair + script de substituição (reinício opcional na UI).
-  const auto destDir = AppPaths::tempDirectory()
-                           .getChildFile("CueDeck-update-" + info.version);
-  destDir.deleteRecursively();
-  if (! destDir.createDirectory())
-  {
-    error = cuedeck::u8s(u8"Não foi possível criar a pasta temporária de atualização.");
+    error = cuedeck::u8s(u8"A atualização automática só aceita instaladores MSI.");
     return false;
   }
 
-  juce::ZipFile zip(downloaded);
-  if (zip.getNumEntries() <= 0)
-  {
-    error = cuedeck::u8s(u8"O pacote ZIP está vazio ou inválido.");
-    return false;
-  }
+  const auto workDir = AppPaths::tempDirectory()
+                           .getChildFile("CueDeck-update-msi-" + info.version);
+  workDir.createDirectory();
 
-  const auto result = zip.uncompressTo(destDir);
-  if (result.failed())
-  {
-    error = cuedeck::u8s(u8"Falha ao extrair o pacote: ") + result.getErrorMessage();
-    return false;
-  }
+  // Após MSI per-machine o EXE fica em Program Files\CueDeck (não na pasta portátil).
+  const auto restartPath = juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory)
+                               .getChildFile("CueDeck")
+                               .getChildFile("CueDeck.exe")
+                               .getFullPathName();
 
-  // Se o ZIP tiver uma única pasta raiz, usar essa como origem do xcopy.
-  juce::File copyFrom = destDir;
-  {
-    juce::Array<juce::File> children;
-    destDir.findChildFiles(children, juce::File::findFilesAndDirectories, false);
-    juce::Array<juce::File> dirs;
-    for (const auto& c : children)
-      if (c.isDirectory() && c.getFileName() != "__MACOSX")
-        dirs.add(c);
-    if (dirs.size() == 1 && destDir.getChildFile("CueDeck.exe").existsAsFile() == false)
-      copyFrom = dirs.getFirst();
-  }
-
-  const auto appDir = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                          .getParentDirectory();
-  const auto helper = destDir.getChildFile("aplicar-atualizacao.cmd");
-  const auto script =
+  const auto helper = workDir.getChildFile("aplicar-msi.cmd");
+  // Script destacado: UAC via PowerShell Start-Process -Verb RunAs -Wait; depois reinício opcional.
+  // Continua mesmo se o CueDeck já tiver fechado. AppData NÃO é tocado pelo MSI.
+  const auto msiPath = downloaded.getFullPathName();
+  const auto msiPs = msiPath.replace("'", "''"); // escape PowerShell single-quoted string
+  const auto scriptFixed =
       "@echo off\r\n"
+      "setlocal EnableExtensions\r\n"
       "chcp 65001 >nul\r\n"
-      "echo A aguardar o encerramento do CueDeck...\r\n"
-      "timeout /t 2 /nobreak >nul\r\n"
-      "xcopy /E /Y /I \"" + copyFrom.getFullPathName() + "\\*\" \""
-      + appDir.getFullPathName() + "\\\"\r\n"
-      "start \"\" \"" + appDir.getChildFile("CueDeck.exe").getFullPathName() + "\"\r\n"
+      "set \"RESTART=%~1\"\r\n"
+      "if \"%RESTART%\"==\"\" set \"RESTART=1\"\r\n"
+      "set \"EXE=" + restartPath + "\"\r\n"
+      "set \"LOG=%TEMP%\\CueDeck-update.log\"\r\n"
+      "echo [%date% %time%] A aguardar encerramento do CueDeck...>>\"%LOG%\"\r\n"
+      ":waitloop\r\n"
+      "tasklist /FI \"IMAGENAME eq CueDeck.exe\" 2>nul | find /I \"CueDeck.exe\" >nul\r\n"
+      "if not errorlevel 1 (\r\n"
+      "  timeout /t 1 /nobreak >nul\r\n"
+      "  goto waitloop\r\n"
+      ")\r\n"
+      "echo [%date% %time%] A instalar MSI /passive /norestart (UAC)...>>\"%LOG%\"\r\n"
+      "powershell -NoProfile -ExecutionPolicy Bypass -Command ^\r\n"
+      "  \"$msi = '" + msiPs + "'; \"^\r\n"
+      "  \"Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $msi, '/passive', '/norestart') \"^\r\n"
+      "  \"-Verb RunAs -Wait\"\r\n"
+      "set \"RC=%ERRORLEVEL%\"\r\n"
+      "echo [%date% %time%] msiexec terminou RC=%RC%>>\"%LOG%\"\r\n"
+      "if \"%RESTART%\"==\"1\" (\r\n"
+      "  echo [%date% %time%] A reiniciar CueDeck...>>\"%LOG%\"\r\n"
+      "  timeout /t 2 /nobreak >nul\r\n"
+      "  if exist \"%ProgramFiles%\\CueDeck\\CueDeck.exe\" ("
+      "start \"\" \"%ProgramFiles%\\CueDeck\\CueDeck.exe\""
+      ") else if exist \"%EXE%\" (start \"\" \"%EXE%\")\r\n"
+      ") else (\r\n"
+      "  echo [%date% %time%] Reinicio omitido.>>\"%LOG%\"\r\n"
+      ")\r\n"
       "del \"%~f0\"\r\n";
 
-  if (! helper.replaceWithText(script))
+  if (! helper.replaceWithText(scriptFixed))
   {
-    destDir.revealToUser();
-    error = cuedeck::u8s(u8"Pacote extraído. Copie manualmente para a pasta da aplicação e reinicie.");
+    error = cuedeck::u8s(u8"Não foi possível criar o script de instalação MSI.");
     return false;
   }
 
+  logStep(cuedeck::u8s(u8"Script MSI preparado (UAC + reinício opcional)."));
   out.helperScript = helper;
   return true;
 }
 
-bool UpdateService::launchPreparedHelper(const juce::File& helperScript, juce::String& error)
+bool UpdateService::launchPreparedHelper(const juce::File& helperScript, bool restartAfter,
+                                         juce::String& error)
 {
   if (! helperScript.existsAsFile())
   {
@@ -322,15 +311,22 @@ bool UpdateService::launchPreparedHelper(const juce::File& helperScript, juce::S
     return false;
   }
 
-  juce::StringArray cmdArgs;
-  cmdArgs.add("/c");
-  cmdArgs.add(helperScript.getFullPathName());
-  if (! juce::Process::openDocument("cmd.exe", cmdArgs.joinIntoString(" ")))
+  const juce::String args =
+      "/c start \"CueDeckUpdate\" /min \"" + helperScript.getFullPathName() + "\" "
+      + (restartAfter ? "1" : "0");
+
+  logStep(cuedeck::u8s(u8"A lançar instalador MSI destacado (reinício=")
+          + (restartAfter ? "sim" : "não") + ")…");
+
+  if (! juce::Process::openDocument("cmd.exe", args))
   {
     helperScript.getParentDirectory().revealToUser();
-    error = cuedeck::u8s(u8"Não foi possível lançar o script de atualização. Pasta aberta.");
+    error = cuedeck::u8s(u8"Não foi possível lançar o instalador MSI. Pasta aberta.");
+    logStep(error);
     return false;
   }
+
+  logStep(cuedeck::u8s(u8"Instalador lançado — a app pode fechar; o MSI continua com UAC."));
   return true;
 }
 
@@ -339,20 +335,33 @@ void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
                                        std::function<void(bool, PreparedUpdate, juce::String)> onFinished)
 {
   cancelFlag.store(false);
+  busy.store(true);
+  logStep(cuedeck::u8s(u8"Descarga MSI iniciada: ")
+          + (info.assetName.isNotEmpty() ? info.assetName : info.assetDownloadUrl));
+
   pool.addJob([this, info, onProgress, onFinished]()
   {
     juce::String error;
     PreparedUpdate prepared;
     bool ok = false;
+    int lastLoggedPct = -1;
 
     if (info.assetDownloadUrl.isEmpty())
     {
-      error = cuedeck::u8s(u8"URL de descarga em falta.");
+      error = cuedeck::u8s(u8"URL de descarga MSI em falta.");
+    }
+    else if (! info.assetName.endsWithIgnoreCase(".msi")
+             && ! info.assetDownloadUrl.containsIgnoreCase(".msi"))
+    {
+      error = cuedeck::u8s(u8"A atualização automática só descarrega instaladores MSI.");
     }
     else
     {
       const auto tempRoot = AppPaths::ensureDirectory(AppPaths::tempDirectory());
-      const auto temp = tempRoot.getChildFile("CueDeck-" + info.assetName);
+      auto fileName = info.assetName;
+      if (! fileName.endsWithIgnoreCase(".msi"))
+        fileName = "CueDeck-update.msi";
+      const auto temp = tempRoot.getChildFile("CueDeck-" + fileName);
       temp.deleteFile();
 
       std::unique_ptr<juce::InputStream> in(openDownloadStream(info.assetDownloadUrl, error));
@@ -361,7 +370,7 @@ void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
         juce::FileOutputStream out(temp);
         if (! out.openedOk())
         {
-          error = cuedeck::u8s(u8"Não foi possível criar o ficheiro temporário.");
+          error = cuedeck::u8s(u8"Não foi possível criar o ficheiro temporário do MSI.");
         }
         else
         {
@@ -379,6 +388,15 @@ void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
             if (onProgress && total > 0)
             {
               const double p = juce::jlimit(0.0, 1.0, (double) written / (double) total);
+              const int pct = (int) std::round(p * 100.0);
+              if (pct != lastLoggedPct && (pct % 10 == 0 || pct == 100))
+              {
+                lastLoggedPct = pct;
+                juce::MessageManager::callAsync([pct]()
+                {
+                  logStep(cuedeck::u8s(u8"Progresso da descarga: ") + juce::String(pct) + "%");
+                });
+              }
               juce::MessageManager::callAsync([onProgress, p]() { onProgress(p); });
             }
           }
@@ -388,25 +406,37 @@ void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
           {
             temp.deleteFile();
             error = cuedeck::u8s(u8"Descarga cancelada.");
+            logStep(error);
           }
           else if (! temp.existsAsFile() || temp.getSize() <= 0)
           {
-            error = cuedeck::u8s(u8"Ficheiro de atualização em falta após a descarga.");
+            error = cuedeck::u8s(u8"Ficheiro MSI em falta após a descarga.");
           }
           else
           {
             if (onProgress)
               juce::MessageManager::callAsync([onProgress]() { onProgress(1.0); });
-            ok = prepareDownloadedPackage(temp, info, prepared, error);
+            logStep(cuedeck::u8s(u8"Descarga MSI concluída (")
+                    + juce::String(temp.getSize()) + cuedeck::u8s(u8" bytes). A preparar…"));
+            ok = prepareMsiPackage(temp, info, prepared, error);
             if (! ok && error.isEmpty())
-              error = cuedeck::u8s(u8"Preparação da atualização não concluída.");
+              error = cuedeck::u8s(u8"Preparação do MSI não concluída.");
+            if (ok)
+              logStep(cuedeck::u8s(u8"Preparação MSI concluída."));
+            else
+              logStep(cuedeck::u8s(u8"Preparação MSI falhou: ") + error);
           }
         }
       }
+      else
+      {
+        logStep(cuedeck::u8s(u8"Falha ao abrir stream de descarga: ") + error);
+      }
     }
 
-    juce::MessageManager::callAsync([onFinished, ok, prepared, error]()
+    juce::MessageManager::callAsync([this, onFinished, ok, prepared, error]()
     {
+      busy.store(false);
       onFinished(ok, prepared, error);
     });
   });
@@ -415,5 +445,6 @@ void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
 void UpdateService::cancel()
 {
   cancelFlag.store(true);
+  logStep(cuedeck::u8s(u8"Cancelamento pedido pelo utilizador."));
 }
 }

@@ -8,12 +8,13 @@ recolher. MSI e pacote portátil seguem a **mesma** árvore de dados de utilizad
 
 | Modo | Localização | Conteúdo |
 |---|---|---|
-| **MSI** (`InstallScope=perMachine`) | `%ProgramFiles%\CueDeck\` | `CueDeck.exe`, `LICENSE`, docs embutidos, `assets\demo\` (só leitura) |
-| **Portátil** (zip) | Pasta escolhida pelo operador (ex. `D:\CueDeck-portable\`) | Mesmos ficheiros; tudo relativo ao `.exe` |
+| **MSI** (`InstallScope=perMachine`, recomendado) | `%ProgramFiles%\CueDeck\` | `CueDeck.exe`, `LICENSE`, docs embutidos, `assets\demo\`, `plugins\` |
+| **Portátil** (zip, secundário) | Pasta escolhida pelo operador (ex. `D:\CueDeck-portable\`) | Mesmos ficheiros; tudo relativo ao `.exe` |
 
 - Não escrever projectos, preferências nem dumps dentro de `Program Files`.
 - Atalho Start Menu → WorkingDirectory = pasta de instalação.
-- Registo (MSI): `HKCU\Software\CueDeck\InstallDir` = pasta instalada (já no `CueDeck.wxs`).
+- Registo (MSI): `HKLM\Software\CueDeck\InstallDir` = pasta instalada (já no `CueDeck.wxs`).
+- **Atualização in-app** descarrega o MSI da GitHub Release e corre `msiexec /i … /passive /norestart` (UAC). `MajorUpgrade` substitui a versão anterior em Program Files; **não** apaga `%APPDATA%\CueDeck` nem LocalAppData.
 
 ## 2. Dados do utilizador (Roaming)
 

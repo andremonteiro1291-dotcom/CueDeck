@@ -1,4 +1,4 @@
-﻿#include "TransportBar.h"
+#include "TransportBar.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"

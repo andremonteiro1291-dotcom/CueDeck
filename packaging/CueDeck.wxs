@@ -29,13 +29,48 @@
              Description="CueDeck - pacote de desenvolvimento (sem drivers)"
              Comments="AGPLv3. Nao e certificacao de hardware." />
 
-    <MajorUpgrade DowngradeErrorMessage="Ja existe uma versao mais recente do CueDeck." />
+    <!--
+      MajorUpgrade: Product Id="*" gera ProductCode novo; UpgradeCode fixo identifica a família.
+      Schedule afterInstallInitialize: se a instalação nova falhar, o MSI antigo é reposto.
+      NÃO inclui AppData / LocalAppData / Documents — settings do utilizador ficam intactos.
+      Remoção no upgrade só afecta INSTALLFOLDER (Program Files) e chaves HKLM do produto.
+    -->
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="Ja existe uma versao mais recente do CueDeck." />
     <MediaTemplate EmbedCab="yes" />
+
+    <!--
+      WixUI_Minimal: licença (boas-vindas) → progresso → conclusão (ExitDialog).
+      Requer light -ext WixUIExtension (Build-CueDeckMsi.ps1).
+      Nota: msiexec /passive (UpdateService) suprime esta UI; instalação interactiva mostra-a.
+    -->
+    <UIRef Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <Property Id="ARPPRODUCTICON" Value="CueDeckAppIcon.ico" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+
+    <!-- Lançar CueDeck após instalação/upgrade (não no uninstall). -->
+    <CustomAction Id="LaunchCueDeck"
+                  FileKey="CueDeckExeFile"
+                  ExeCommand=""
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchCueDeck" After="InstallFinalize">NOT REMOVE="ALL"</Custom>
+    </InstallExecuteSequence>
 
     <Feature Id="ProductFeature" Title="CueDeck" Level="1">
       <ComponentGroupRef Id="CueDeckFiles" />
       <ComponentRef Id="CueDeckFileAssociation" />
     </Feature>
+
+    <!--
+      Ícone dos atalhos: tabela Icon do MSI (não confundir com o File CueDeck.ico em INSTALLFOLDER).
+      Fonte = dist/CueDeck-portable/CueDeck.ico ← docs/CueDeck_Logo_Pads/ICO/CueDeck.ico
+      ICE50: o Id TEM de terminar em .ico ou .exe.
+    -->
+    <Icon Id="CueDeckAppIcon.ico" SourceFile="$(var.PortableDir)\CueDeck.ico" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
@@ -76,6 +111,7 @@
       <Directory Id="ProgramMenuFolder">
         <Directory Id="ApplicationProgramsFolder" Name="CueDeck" />
       </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
     </Directory>
 
     <ComponentGroup Id="CueDeckFiles">
@@ -84,10 +120,26 @@
               Source="$(var.PortableDir)\CueDeck.exe"
               KeyPath="yes"
               Checksum="yes" />
+        <!--
+          Atalhos anunciados (compatível ICE43/ICE57 com KeyPath=File per-machine).
+          ERRADO antes: Advertise=yes SEM Icon → shell mostrava IconLocation=",0" (ícone vazio).
+          CORRECTO: Icon="CueDeckAppIcon.ico" (Id com extensão .ico — ICE50).
+        -->
         <Shortcut Id="CueDeckStartMenu"
                   Directory="ApplicationProgramsFolder"
                   Name="CueDeck"
+                  Description="CueDeck"
                   WorkingDirectory="INSTALLFOLDER"
+                  Icon="CueDeckAppIcon.ico"
+                  IconIndex="0"
+                  Advertise="yes" />
+        <Shortcut Id="CueDeckDesktop"
+                  Directory="DesktopFolder"
+                  Name="CueDeck"
+                  Description="CueDeck"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="CueDeckAppIcon.ico"
+                  IconIndex="0"
                   Advertise="yes" />
         <RemoveFolder Id="RemoveAppPrograms" Directory="ApplicationProgramsFolder" On="uninstall" />
         <RegistryValue Root="HKLM"

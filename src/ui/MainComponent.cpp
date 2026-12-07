@@ -1,4 +1,4 @@
-﻿#include "MainComponent.h"
+#include "MainComponent.h"
 #include "app/AppPaths.h"
 #include "app/Localization.h"
 #include "app/ProjectFileTypes.h"
@@ -2012,6 +2012,19 @@ bool MainComponent::requestQuit(std::function<void()> onConfirmed)
   if (quitDialogOpen)
     return false;
 
+  if (updateService.isBusy() || updateUiBlocking || updateProgressDialog != nullptr)
+  {
+    juce::AlertWindow::showMessageBoxAsync(
+      juce::AlertWindow::WarningIcon,
+      cuedeck::u8s(u8"Atualização em curso"),
+      cuedeck::u8s(u8"Não é possível fechar o CueDeck enquanto a atualização "
+                   u8"está a descarregar ou a preparar-se.\n\n"
+                   u8"Aguarde a conclusão ou cancele a descarga no diálogo."));
+    statusBar.setText(cuedeck::u8s(u8"Fecho adiado: atualização em curso."),
+                      juce::dontSendNotification);
+    return false;
+  }
+
   quitDialogOpen = true;
   const bool dirty = session.store().isDirty();
   const auto message = dirty
@@ -2087,8 +2100,12 @@ void MainComponent::showStartupWelcome()
     juce::String error;
     if (! session.loadProjectFromFile(file, error))
     {
-      statusBar.setText(error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível abrir o recente."),
-                        juce::dontSendNotification);
+      const auto msg = error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível abrir o recente.");
+      statusBar.setText(msg, juce::dontSendNotification);
+      juce::AlertWindow::showMessageBoxAsync(
+        juce::AlertWindow::WarningIcon,
+        cuedeck::u8s(u8"Não foi possível abrir o projecto"),
+        msg);
       return;
     }
     dismissStartupWelcome();
@@ -2227,8 +2244,12 @@ bool MainComponent::openProjectFromPath(const juce::File& file, juce::String& er
   skippedMissingCueIds.clear();
   if (! session.loadProjectFromFile(file, error))
   {
-    statusBar.setText(error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível abrir o projecto."),
-                      juce::dontSendNotification);
+    const auto msg = error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível abrir o projecto.");
+    statusBar.setText(msg, juce::dontSendNotification);
+    juce::AlertWindow::showMessageBoxAsync(
+      juce::AlertWindow::WarningIcon,
+      cuedeck::u8s(u8"Não foi possível abrir o projecto"),
+      msg);
     return false;
   }
   dismissStartupWelcome();
@@ -2961,21 +2982,17 @@ void MainComponent::onHelpCheckUpdates()
             return;
 
           updateDownloadProgress = 0.0;
-          updateProgressDialog = std::make_unique<juce::AlertWindow>(
-              cuedeck::u8s(u8"A descarregar atualização"),
-              cuedeck::u8s(u8"A descarregar… 0%"),
-              juce::AlertWindow::InfoIcon);
-          updateProgressDialog->addProgressBarComponent(updateDownloadProgress);
-          updateProgressDialog->addButton(cuedeck::u8s(u8"Cancelar"), 0,
-                                          juce::KeyPress(juce::KeyPress::escapeKey));
-          updateProgressDialog->enterModalState(true, juce::ModalCallbackFunction::create(
-              [this](int r)
+          updateUiBlocking = true;
+          const auto targetVer = info.tagName.isNotEmpty() ? info.tagName : info.version;
+          updateProgressDialog = std::make_unique<UpdateProgressDialog>(
+              updateDownloadProgress,
+              targetVer,
+              info.body,
+              [this]
               {
-                if (r == 0)
-                  updateService.cancel();
-                updateProgressDialog.reset();
-              }),
-              true);
+                updateService.cancel();
+              });
+          updateProgressDialog->showModal();
 
           statusBar.setText(cuedeck::u8s(u8"A descarregar atualização…"), juce::dontSendNotification);
           updateService.downloadAndPrepare(
@@ -2983,14 +3000,15 @@ void MainComponent::onHelpCheckUpdates()
               [this](double progress)
               {
                 updateDownloadProgress = progress;
+                const int pct = (int) std::round(progress * 100.0);
                 if (updateProgressDialog != nullptr)
                 {
-                  updateProgressDialog->setMessage(
-                      cuedeck::u8s(u8"A descarregar… ")
-                      + juce::String((int) std::round(progress * 100.0)) + "%");
+                  updateProgressDialog->setStatusText(
+                      cuedeck::u8s(u8"A descarregar… ") + juce::String(pct) + "%");
+                  updateProgressDialog->toFront(true);
                 }
                 statusBar.setText(cuedeck::u8s(u8"A descarregar atualização… ")
-                                      + juce::String((int) std::round(progress * 100.0)) + "%",
+                                      + juce::String(pct) + "%",
                                   juce::dontSendNotification);
               },
               [this](bool preparedOk, cuedeck::app::UpdateService::PreparedUpdate prepared,
@@ -3002,6 +3020,7 @@ void MainComponent::onHelpCheckUpdates()
                     updateProgressDialog->exitModalState(1);
                   updateProgressDialog.reset();
                 }
+                updateUiBlocking = false;
 
                 if (! preparedOk)
                 {
@@ -3013,76 +3032,73 @@ void MainComponent::onHelpCheckUpdates()
                       juce::AlertWindow::WarningIcon);
                   err->addButton(cuedeck::u8s(u8"Fechar"), 0,
                                  juce::KeyPress(juce::KeyPress::escapeKey));
+                  err->setAlwaysOnTop(true);
                   err->enterModalState(true, nullptr, true);
                   return;
                 }
 
-                if (prepared.alreadyLaunched)
-                {
-                  statusBar.setText(cuedeck::u8s(u8"Instalador iniciado."),
-                                    juce::dontSendNotification);
-                  auto* done = new juce::AlertWindow(
-                      cuedeck::u8s(u8"Atualização"),
-                      cuedeck::u8s(u8"O instalador foi iniciado.\n"
-                                   u8"Feche o CueDeck se o instalador o pedir."),
-                      juce::AlertWindow::InfoIcon);
-                  done->addButton(cuedeck::u8s(u8"Fechar"), 0,
-                                  juce::KeyPress(juce::KeyPress::returnKey));
-                  done->enterModalState(true, nullptr, true);
-                  return;
-                }
-
-                statusBar.setText(cuedeck::u8s(u8"Atualização pronta."),
+                statusBar.setText(cuedeck::u8s(u8"MSI pronto a instalar."),
                                   juce::dontSendNotification);
 
                 struct RestartToggle final : juce::Component
                 {
-                  juce::ToggleButton button { cuedeck::u8s(u8"Reiniciar a app") };
+                  juce::ToggleButton button { cuedeck::u8s(u8"Reiniciar a app após instalar") };
                   RestartToggle()
                   {
                     button.setToggleState(true, juce::dontSendNotification);
                     addAndMakeVisible(button);
-                    setSize(320, 28);
+                    setSize(360, 28);
                   }
                   void resized() override { button.setBounds(getLocalBounds()); }
                 };
 
                 auto* finish = new juce::AlertWindow(
-                    cuedeck::u8s(u8"Atualização pronta"),
-                    cuedeck::u8s(u8"A nova versão foi descarregada e preparada.\n")
+                    cuedeck::u8s(u8"Instalador MSI pronto"),
+                    cuedeck::u8s(u8"O instalador MSI foi descarregado.\n")
                         + cuedeck::u8s(u8"Versão: ")
                         + (prepared.version.isNotEmpty() ? prepared.version
                                                          : cuedeck::u8s(u8"(desconhecida)"))
                         + cuedeck::u8s(u8"\n\n"
-                                       u8"Se a opção estiver marcada, ao concluir a aplicação "
-                                       u8"reinicia com a versão nova."),
+                                       u8"Ao instalar, o CueDeck fecha e o Windows pede permissão "
+                                       u8"de administrador (UAC) para o MSI.\n"
+                                       u8"A instalação continua mesmo depois do fecho.\n"
+                                       u8"Se a opção estiver marcada, a app reabre sozinha."),
                     juce::AlertWindow::QuestionIcon);
                 auto* restartToggle = new RestartToggle();
                 finish->addCustomComponent(restartToggle);
-                finish->addButton(cuedeck::u8s(u8"Concluir"), 1,
+                finish->addButton(cuedeck::u8s(u8"Instalar MSI e fechar"), 1,
                                   juce::KeyPress(juce::KeyPress::returnKey));
-                finish->addButton(cuedeck::u8s(u8"Fechar"), 0,
+                finish->addButton(cuedeck::u8s(u8"Mais tarde"), 0,
                                   juce::KeyPress(juce::KeyPress::escapeKey));
+                finish->setAlwaysOnTop(true);
 
                 const auto helper = prepared.helperScript;
                 finish->enterModalState(true, juce::ModalCallbackFunction::create(
-                    [this, helper, restartToggle](int)
+                    [this, helper, restartToggle](int result)
                     {
                       const bool restart = restartToggle != nullptr
                                              && restartToggle->button.getToggleState();
-                      // AlertWindow não liberta custom components — nós libertamos.
                       delete restartToggle;
 
-                      if (! restart || ! helper.existsAsFile())
+                      if (result != 1)
                       {
                         statusBar.setText(
-                            cuedeck::u8s(u8"Atualização preparada. Reinicie quando quiser."),
+                            cuedeck::u8s(u8"MSI descarregado. Pode instalar mais tarde."),
+                            juce::dontSendNotification);
+                        return;
+                      }
+
+                      if (! helper.existsAsFile())
+                      {
+                        statusBar.setText(
+                            cuedeck::u8s(u8"Script de instalação MSI em falta."),
                             juce::dontSendNotification);
                         return;
                       }
 
                       juce::String launchError;
-                      if (! cuedeck::app::UpdateService::launchPreparedHelper(helper, launchError))
+                      if (! cuedeck::app::UpdateService::launchPreparedHelper(
+                              helper, restart, launchError))
                       {
                         statusBar.setText(launchError, juce::dontSendNotification);
                         auto* fail = new juce::AlertWindow(
@@ -3090,15 +3106,20 @@ void MainComponent::onHelpCheckUpdates()
                             launchError,
                             juce::AlertWindow::WarningIcon);
                         fail->addButton(cuedeck::u8s(u8"Fechar"), 0);
+                        fail->setAlwaysOnTop(true);
                         fail->enterModalState(true, nullptr, true);
                         return;
                       }
 
                       statusBar.setText(
-                          cuedeck::u8s(u8"A reiniciar com a nova versão…"),
+                          restart ? cuedeck::u8s(u8"A fechar para instalar MSI e reiniciar…")
+                                  : cuedeck::u8s(u8"A fechar para instalar MSI (sem reinício)…"),
                           juce::dontSendNotification);
+
+                      // Fecho directo (sem diálogo de sair): o MSI destacado completa a instalação.
+                      updateUiBlocking = false;
                       if (auto* app = juce::JUCEApplication::getInstance())
-                        app->systemRequestedQuit();
+                        app->quit();
                     }),
                     true);
               });

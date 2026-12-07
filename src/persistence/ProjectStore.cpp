@@ -94,7 +94,7 @@ juce::String migrateEndpointId(const juce::String& endpointId, int masterSlotInd
 Project ProjectStore::makeBlankProject()
 {
   Project p;
-  p.schemaVersion = 2;
+  p.schemaVersion = kProjectSchemaCurrent;
   p.id = newId();
   p.name = cuedeck::u8s(u8"Projecto novo");
   p.sampleRate = 48000;
@@ -1044,22 +1044,60 @@ juce::var ProjectStore::toVar() const
   return juce::var(root);
 }
 
+bool ProjectStore::migrateSchemaStep(Project& p, int fromVersion, juce::String& error)
+{
+  // fromVersion = N significa «já no schema N»; avançar para N+1.
+  if (fromVersion == 1)
+  {
+    // v1 → v2: endpoints legados → slots; garantir 4 deviceSlots.
+    ensureDeviceSlots(p);
+    migrateRoutingEndpoints(p);
+    p.schemaVersion = 2;
+    return true;
+  }
+
+  error = cuedeck::u8s(u8"Não há migração definida de schema ")
+          + juce::String(fromVersion) + cuedeck::u8s(u8" para ")
+          + juce::String(fromVersion + 1) + ".";
+  return false;
+}
+
 bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
 {
+  lastLoadFromSchema = 0;
+
   if (! root.isObject())
   {
     error = cuedeck::u8s(u8"Raiz JSON inválida.");
     return false;
   }
 
-  Project next;
-  next.schemaVersion = (int) root["schemaVersion"];
-  if (next.schemaVersion != 1 && next.schemaVersion != 2)
+  // Ficheiros muito antigos sem campo → tratar como schema 1.
+  int fileSchema = root.hasProperty("schemaVersion") ? (int) root["schemaVersion"] : 1;
+  if (fileSchema <= 0)
+    fileSchema = 1;
+
+  if (fileSchema > kProjectSchemaCurrent)
   {
-    error = cuedeck::u8s(u8"schemaVersion não suportada.");
+    error = cuedeck::u8s(u8"Este projecto foi gravado com uma versão mais recente do CueDeck (schema ")
+            + juce::String(fileSchema)
+            + cuedeck::u8s(u8").\n\nEsta aplicação só lê até ao schema ")
+            + juce::String(kProjectSchemaCurrent)
+            + cuedeck::u8s(u8".\nActualize o CueDeck para abrir este ficheiro.");
     return false;
   }
 
+  if (fileSchema < kProjectSchemaMinSupported)
+  {
+    error = cuedeck::u8s(u8"Este projecto usa um schema demasiado antigo (")
+            + juce::String(fileSchema) + cuedeck::u8s(u8").\n")
+            + cuedeck::u8s(u8"O mínimo suportado é ")
+            + juce::String(kProjectSchemaMinSupported) + ".";
+    return false;
+  }
+
+  Project next;
+  next.schemaVersion = fileSchema;
   next.id = root["id"].toString();
   next.name = root["name"].toString();
   next.sampleRate = (int) root["sampleRate"];
@@ -1079,7 +1117,6 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
     }
   }
   ensureDeviceSlots(next);
-  next.schemaVersion = 2;
   next.stopAllFadeSec = (double) root.getProperty("stopAllFadeSec", 0.1);
   next.midiInputDeviceId = root.getProperty("midiInputDeviceId", {}).toString();
   next.midiInputDeviceName = root.getProperty("midiInputDeviceName", {}).toString();
@@ -1243,12 +1280,30 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
     }
   }
 
+  // Compatibilidade defensiva: endpoints legados em qualquer schema ≥1.
   migrateRoutingEndpoints(next);
+
+  // Migração para a frente até kProjectSchemaCurrent.
+  for (int v = next.schemaVersion; v < kProjectSchemaCurrent; ++v)
+  {
+    if (! migrateSchemaStep(next, v, error))
+      return false;
+  }
+  next.schemaVersion = kProjectSchemaCurrent;
 
   // Chave legada "editor" (EditDocument) é ignorada de propósito.
 
   project = std::move(next);
-  dirty = false;
+  if (fileSchema < kProjectSchemaCurrent)
+  {
+    lastLoadFromSchema = fileSchema;
+    dirty = true; // próxima gravação escreve o schema actual
+  }
+  else
+  {
+    lastLoadFromSchema = 0;
+    dirty = false;
+  }
   return true;
 }
 
@@ -1331,7 +1386,7 @@ bool ProjectStore::loadFromFile(const juce::File& file, juce::String& error)
 {
   if (! file.existsAsFile())
   {
-    error = "Ficheiro inexistente.";
+    error = cuedeck::u8s(u8"Ficheiro inexistente.");
     return false;
   }
   const auto parsed = juce::JSON::parse(file);

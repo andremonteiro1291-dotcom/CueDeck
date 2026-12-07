@@ -15,12 +15,19 @@ param(
   [string]$PortableDir = "$PSScriptRoot\..\dist\CueDeck-portable",
   [string]$OutDir = "$PSScriptRoot\..\dist",
   [string]$WxsPath = "$PSScriptRoot\..\packaging\CueDeck.wxs",
-  [string]$BuildDir = "$PSScriptRoot\..\build"
+  # Preferir a pasta do preset Release (ficheiros cuedeck_version_*.txt).
+  [string]$BuildDir = "$PSScriptRoot\..\build\windows-msvc-release"
 )
 
 $ErrorActionPreference = "Stop"
 $PortableDir = (Resolve-Path $PortableDir).Path
 $WxsPath = (Resolve-Path $WxsPath).Path
+
+# Pré-flight encoding (falha o release se houver mojibake).
+& "$PSScriptRoot\Test-CueDeckEncoding.ps1" -RepoRoot (Resolve-Path "$PSScriptRoot\..").Path
+if ($LASTEXITCODE -ne 0) {
+  throw "Test-CueDeckEncoding falhou — corrija mojibake antes do MSI."
+}
 
 $ProductVersion = & "$PSScriptRoot\Get-CueDeckVersion.ps1" -BuildDir $BuildDir -BaseOnly
 $DisplayVersion = & "$PSScriptRoot\Get-CueDeckVersion.ps1" -BuildDir $BuildDir
@@ -37,6 +44,18 @@ foreach ($required in @("LICENSE", "LEIA-ME.txt")) {
     throw "Ficheiro obrigatório em falta no portátil: $required"
   }
 }
+
+# Ícone dos atalhos (tabela Icon + File CueDeck.ico). Sem isto o light/ICE50 falha ou o atalho fica sem ícone.
+$icoInPortable = Join-Path $PortableDir "CueDeck.ico"
+$icoRepo = Join-Path $PSScriptRoot "..\docs\CueDeck_Logo_Pads\ICO\CueDeck.ico"
+if (-not (Test-Path $icoInPortable)) {
+  if (-not (Test-Path $icoRepo)) {
+    throw "CueDeck.ico em falta. Esperado em $icoInPortable ou $icoRepo"
+  }
+  Copy-Item -LiteralPath (Resolve-Path $icoRepo).Path -Destination $icoInPortable -Force
+  Write-Host "Copiado CueDeck.ico para o pacote portátil: $icoInPortable"
+}
+Write-Host "Icon SourceFile (absoluto): $((Resolve-Path $icoInPortable).Path)"
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $msiFileStem = ("CueDeck-" + ($DisplayVersion -replace '[^0-9A-Za-z.+_-]', '_')) + "-x64"
@@ -71,16 +90,27 @@ if (-not $useV3 -and -not $wix) {
 Write-Host "Versão do produto (WiX): $ProductVersion"
 Write-Host "Versão de display (Git): $DisplayVersion"
 
+# License.rtf ao lado do .wxs (WixUI_Minimal).
+$licenseRtf = Join-Path (Split-Path $WxsPath -Parent) "License.rtf"
+if (-not (Test-Path $licenseRtf)) {
+  throw "License.rtf em falta para WixUI_Minimal: $licenseRtf"
+}
+
 if ($useV3 -and $wxsIsV3) {
   $obj = Join-Path $OutDir "CueDeck.wixobj"
   Write-Host "WiX v3 (candle/light) detectado. A compilar $WxsPath ..."
-  & $candleExe -nologo -arch x64 "-dPortableDir=$PortableDir" "-dProductVersion=$ProductVersion" -out $obj $WxsPath
-  if ($LASTEXITCODE -ne 0) {
-    throw "candle falhou com código $LASTEXITCODE"
-  }
-  & $lightExe -nologo -out $msiOut $obj
-  if ($LASTEXITCODE -ne 0) {
-    throw "light falhou com código $LASTEXITCODE"
+  Push-Location (Split-Path $WxsPath -Parent)
+  try {
+    & $candleExe -nologo -arch x64 "-dPortableDir=$PortableDir" "-dProductVersion=$ProductVersion" -ext WixUIExtension -out $obj $WxsPath
+    if ($LASTEXITCODE -ne 0) {
+      throw "candle falhou com código $LASTEXITCODE"
+    }
+    & $lightExe -nologo -ext WixUIExtension -cultures:en-us -out $msiOut $obj
+    if ($LASTEXITCODE -ne 0) {
+      throw "light falhou com código $LASTEXITCODE"
+    }
+  } finally {
+    Pop-Location
   }
 } elseif ($wix) {
   Write-Host "WiX CLI detectado. A compilar $WxsPath ..."

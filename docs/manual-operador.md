@@ -28,7 +28,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 ## Arranque
 
-1. Compile Release ou use o pacote portátil (`scripts/Package-CueDeckPortable.ps1`).
+1. Compile Release, gere o MSI (`Package-CueDeckPortable.ps1` + `Build-CueDeckMsi.ps1`) ou use o pacote portátil.
 2. Abra `CueDeck.exe`. Aparece o ecrã de boas-vindas: **Abrir recente**, **Abrir outro projecto…**, **Novo projecto** ou **Modelo (demo)** (sem autoplay).
 3. Vá a **Configurações** (separadores **Geral · Áudio · MIDI · Remoto · Sync**) e corrija o **Preflight check** em **Áudio**.
 4. Ao fechar a janela: diálogo **Sair do CueDeck** com **Guardar**, **Não guardar**, **Fechar mesmo** ou **Cancelar**.
@@ -126,8 +126,9 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 
 ## Instalador
 
-- O artefacto overnight é o **folder portátil**.
-- `packaging/CueDeck.wxs` + `scripts/Build-CueDeckMsi.ps1` geram MSI só se o WiX estiver no PATH. Sem WiX → saída 2, sem MSI inventado. Sem assinatura Authenticode neste marco.
+- O artefacto de instalação recomendado nas Releases é o **MSI** (atualização in-app).
+- O folder/zip portátil continua disponível como alternativa manual.
+- `packaging/CueDeck.wxs` + `scripts/Build-CueDeckMsi.ps1` geram MSI com WiX no PATH. Sem WiX → saída 2. Sem assinatura Authenticode neste marco.
 
 ## Ficheiro
 

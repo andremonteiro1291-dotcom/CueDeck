@@ -9,19 +9,19 @@
 Prepare o espetáculo, organize as cues e controle a reprodução num único espaço de trabalho.
 
 ![Plataforma: Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat-square)
-![Versão: 0.9.1](https://img.shields.io/badge/vers%C3%A3o-0.9.1-2EA44F?style=flat-square)
+![Versão: 0.9.2](https://img.shields.io/badge/vers%C3%A3o-0.9.2-2EA44F?style=flat-square)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square)
 ![JUCE 9.0.5](https://img.shields.io/badge/JUCE-9.0.5-80C342?style=flat-square)
 [![Licença: AGPLv3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-663399?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/andremonteiro1291-dotcom/CueDeck?style=flat-square)](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/latest)
 
-[Instalação](#instalação) · [Funcionalidades](#funcionalidades) · [Compilar](#compilar-a-partir-do-código) · [Estrutura](#estrutura-do-projeto) · [Licenças](#licença) · [Manual](docs/manual/index.html)
+[Instalação](#instalação) · [Compatibilidade de projectos](#compatibilidade-de-projectos-cuedeck) · [Funcionalidades](#funcionalidades) · [Compilar](#compilar-a-partir-do-código) · [Estrutura](#estrutura-do-projeto) · [Licenças](#licença) · [Manual](docs/manual/index.html)
 
 </div>
 
 ---
 
-> **CueDeck v0.9.1** (desenvolvimento ativo)
+> **CueDeck v0.9.2** (desenvolvimento ativo)
 >
 > Ainda não é um produto final nem está certificado para operação de espetáculos. Valide sempre o computador, os dispositivos e o projeto antes de uma utilização ao vivo. Detalhe das limitações: [docs/limitacoes.md](docs/limitacoes.md).
 
@@ -50,7 +50,7 @@ A operação é local; não exige cloud para reproduzir áudio.
 - Vários envios por cue; saídas com dispositivo e canais configuráveis.
 - Preflight (`Ctrl+P`), snapshots de ganhos de bus, gravação atómica de projeto.
 
-### Plugins e FX (v0.9.1)
+### Plugins e FX (v0.9.2)
 
 | Tipo | Plugins |
 |------|---------|
@@ -61,26 +61,54 @@ A operação é local; não exige cloud para reproduzir áudio.
 - Painel **Debug** (Ajuda / `F12`) para rastrear carga de plugins e editores.
 - Os ZL vêm **no repositório e no pacote** (`third_party/zl_bundled` → `plugins/`); não dependem de pastas VST3 do utilizador.
 
+## Compatibilidade de projectos (`.cuedeck`)
+
+Os ficheiros de projecto são **JSON** (extensão `.cuedeck` ou `.json`) com um campo inteiro `schemaVersion`. A versão da app (ex. 0.9.0 / 0.9.1) e o schema do ficheiro são conceitos distintos: várias releases da app podem partilhar o mesmo schema.
+
+| Schema | Introduzido aproximadamente | Notas |
+|--------|------------------------------|--------|
+| **1** | CueDeck ≤ 0.9.0 | Formato base; `deviceSlots` podem estar em falta |
+| **2** | CueDeck 0.9.1 | Slots de dispositivo normalizados; routing migrado de endpoints legados |
+
+**Política (sempre):**
+
+1. **Para a frente:** um projecto com schema *antigo* (desde o mínimo suportado) **abre** numa app mais recente. A app migra em memória para o schema actual e marca o projecto como modificado; a próxima gravação escreve o schema novo.
+2. **Para trás / futuro:** um projecto com schema *superior* ao que a app conhece **não abre**. Surge um diálogo a pedir actualização do CueDeck — não há “downgrade” silencioso nem corrupção do ficheiro.
+3. Ficheiros sem `schemaVersion` são tratados como schema **1**.
+4. Constantes no código: `kProjectSchemaCurrent` / `kProjectSchemaMinSupported` em `src/persistence/ProjectStore.h`.
+
+**Na prática (0.9.0 ↔ 0.9.1):** ambos usam schema compatível (1→2). Um `.cuedeck` da 0.9.0 abre na 0.9.1 com migração. Um ficheiro já gravado como schema 2 na 0.9.1 **não** abre numa build antiga que só conheça schema 1.
+
+Ao adicionar campos incompatíveis no futuro, **incremente** `kProjectSchemaCurrent` e acrescente um passo em `ProjectStore::migrateSchemaStep`.
+
 ## Instalação
 
-### Pacote portátil (recomendado)
+### MSI (recomendado — atualizações in-app)
 
-1. Descarregue o zip em [Releases](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/latest) (`CueDeck-*-windows-x64-portable.zip`).
-2. Extraia para uma pasta à sua escolha (ex. `D:\CueDeck\`).
-3. Execute `CueDeck.exe`. A pasta `plugins\` (ZL) deve ficar **ao lado** do executável.
+1. Descarregue o **MSI** em [Releases](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/latest) (`CueDeck-*-x64.msi`).
+2. Execute o instalador (pode pedir UAC). Destino: `%ProgramFiles%\CueDeck\`.
+3. Abra o CueDeck pelo menu Iniciar.
 
-O pacote não instala drivers de áudio nem regista VST3 no sistema.
+**Ajuda → Verificar atualizações** descarrega o MSI da release mais recente, mostra um diálogo modal com a **versão de destino destacada**, as **notas da release** (corpo GitHub), barra de progresso, e corre o instalador por cima da versão actual (com UAC). O checkbox «Reiniciar a app» (pré-seleccionado) reabre o CueDeck após o MSI.
 
-### MSI (opcional)
+**Convenção de release:** nenhuma build enviada ao GitHub fica completa sem a janela de updates mostrar versão + release notes da tag (ver `AGENTS.md`).
 
-Com WiX instalado, após gerar o portátil:
+Com WiX no PATH, a partir do código:
 
 ```powershell
 .\scripts\Package-CueDeckPortable.ps1
 .\scripts\Build-CueDeckMsi.ps1
 ```
 
-Sem WiX no PATH o script de MSI sai com código 2 (comportamento esperado). Sem assinatura Authenticode nesta fase.
+Sem assinatura Authenticode nesta fase. O MSI não instala drivers de áudio nem regista VST3 no sistema.
+
+### Pacote portátil (alternativa)
+
+1. Descarregue o zip (`CueDeck-*-windows-x64-portable.zip`) na mesma página de Releases.
+2. Extraia para uma pasta à sua escolha (ex. `D:\CueDeck\`) e execute `CueDeck.exe`.
+3. A pasta `plugins\` (ZL) deve ficar **ao lado** do executável.
+
+A atualização automática in-app **não** usa o zip — apenas o MSI.
 
 ### Primeiro ensaio
 

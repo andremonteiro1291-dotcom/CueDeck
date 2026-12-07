@@ -19,3 +19,21 @@ Sempre que for feita **qualquer** atualização ao projeto (código, plugins, fu
 ## Idioma
 
 Respostas e textos de produto/UI: **português de Portugal (pt-PT)**. Código/APIs em inglês quando for convenção.
+
+## Encoding UTF-8 (anti-mojibake)
+
+- Fontes C++/headers e docs: **UTF-8 sem BOM**.
+- MSVC: `add_compile_options(/utf-8)` no `CMakeLists.txt` (source + execution charset).
+- Literais com acentos pt-PT: `u8"…"` + `cuedeck::u8s(...)` (nunca depender da code page do sistema).
+- Antes de build/release: `scripts/Test-CueDeckEncoding.ps1` (também via alvo CMake `cuedeck_encoding_check` e `Build-CueDeckMsi.ps1`). Se falhar, **não** publicar.
+
+## Janela de atualizações (obrigatório em builds para GitHub)
+
+Sempre que for pedida uma **build nova para enviar ao GitHub** (Release, MSI, portátil, retag):
+
+1. A janela de descarga (`UpdateProgressDialog`) **tem** de mostrar:
+   - a **versão de destino** de forma destacada (ex.: «Vai atualizar para a versão 0.9.1»);
+   - as **release notes** do corpo da release GitHub da tag mais recente (`ReleaseInfo::body`), formatadas de forma legível.
+2. **Nunca** publicar ou declarar pronta uma build de atualização sem esta informação na UI de updates.
+3. Manter barra de progresso, bloqueio de fecho durante a descarga, e checkbox «Reiniciar a app» (pré-seleccionado) no fluxo pós-descarga.
+4. O `UpdateService` continua a obter o body via API `/releases/latest`; não inventar notas estáticas no binário.

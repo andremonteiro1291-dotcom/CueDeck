@@ -151,9 +151,14 @@ struct UiWindowState
   bool windowMaximised = false;
 };
 
+/** Versão actual do JSON do projecto (.cuedeck / .json). Incrementar só com migração. */
+inline constexpr int kProjectSchemaCurrent = 2;
+/** Versão mínima que esta app ainda consegue migrar para a frente. */
+inline constexpr int kProjectSchemaMinSupported = 1;
+
 struct Project
 {
-  int schemaVersion = 2;
+  int schemaVersion = kProjectSchemaCurrent;
   juce::String id;
   juce::String name;
   int sampleRate = 48000;
@@ -210,7 +215,15 @@ public:
   bool restoreFromLatestBackup(const juce::File& file, juce::String& error);
 
   juce::var toVar() const;
+  /**
+   * Carrega JSON do projecto. Projectos com schema ≤ actual são migrados para
+   * kProjectSchemaCurrent. Schema > actual é rejeitado (app demasiado antiga).
+   * Se houve migração, isDirty() fica true e lastLoadMigratedFromSchema() > 0.
+   */
   bool fromVar(const juce::var& root, juce::String& error);
+
+  /** Schema do ficheiro antes da migração (0 = sem migração nesta carga). */
+  int lastLoadMigratedFromSchema() const noexcept { return lastLoadFromSchema; }
 
   bool updateSelectedCueGainFade(const juce::String& cueId, double gainDb, double fadeSec);
   bool updateCueRegion(const juce::String& cueId,
@@ -305,7 +318,11 @@ public:
   bool cycleGroupMode(const juce::String& cueId);
 
 private:
+  /** Aplica um passo de migração (fromVersion → fromVersion+1). */
+  static bool migrateSchemaStep(Project& p, int fromVersion, juce::String& error);
+
   Project project;
   bool dirty = false;
+  int lastLoadFromSchema = 0;
 };
 }

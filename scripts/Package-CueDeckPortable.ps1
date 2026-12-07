@@ -14,6 +14,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+& "$PSScriptRoot\Test-CueDeckEncoding.ps1" -RepoRoot (Resolve-Path "$PSScriptRoot\..").Path
+if ($LASTEXITCODE -ne 0) {
+  throw "Test-CueDeckEncoding falhou — corrija mojibake antes do pacote."
+}
+
 $exe = Join-Path $BuildDir "CueDeck.exe"
 if (-not (Test-Path $exe)) {
   throw "CueDeck.exe não encontrado em $BuildDir. Compile Release primeiro."

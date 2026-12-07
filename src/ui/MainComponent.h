@@ -21,6 +21,7 @@
 #include "ui/views/SettingsView.h"
 #include "ui/views/StartupWelcomePanel.h"
 #include "ui/DebugTraceWindow.h"
+#include "ui/UpdateProgressDialog.h"
 
 namespace cuedeck::ui
 {
@@ -175,8 +176,10 @@ private:
   std::unique_ptr<DebugTraceWindow> debugTraceWindow;
 
   /** Diálogo modal de progresso da atualização (barra + estado). */
-  std::unique_ptr<juce::AlertWindow> updateProgressDialog;
+  std::unique_ptr<UpdateProgressDialog> updateProgressDialog;
   double updateDownloadProgress { 0.0 };
+  /** true enquanto o fluxo de atualização exige bloquear o fecho. */
+  bool updateUiBlocking { false };
 
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
