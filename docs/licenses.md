@@ -1,29 +1,46 @@
 # Licenças — CueDeck
 
-Data: 2026-11-12. Verificar novamente ao actualizar qualquer dependência.
+Atualizado: 2026-12-07 (v0.9.1). Verificar novamente ao actualizar qualquer dependência.
 
 ## Produto
 
 | Componente | Licença | Notas |
 |---|---|---|
-| CueDeck (código deste repositório) | GNU Affero GPL v3.0 | Ver `LICENSE` na raiz |
+| CueDeck (código deste repositório) | **GNU Affero GPL v3.0** | Ver `LICENSE` na raiz |
 
-## Dependências previstas / em uso
+## Dependências em uso
 
-| Dependência | Versão pinada | Licença | Distribuição | Estado |
+| Dependência | Local / versão | Licença | URL | Distribuição |
 |---|---|---|---|---|
-| JUCE | 9.0.5 | AGPLv3 (uso open-source) ou comercial | Código + notices JUCE | Em uso (FetchContent) |
-| Steinberg VST3 SDK | a pinar | Steinberg VST3 / proprietária com termos de host | Notices + headers conforme SDK | Pendente integração M0/M4 |
-| ASIO SDK | sob pedido Steinberg | Steinberg ASIO License Agreement | Não redistribuir SDK completo sem termos | **Ausente** neste ambiente |
-| libltc | a pinar | LGPL-3.0 | Compatível com AGPL se dinâmica/estática conforme LGPL | Prova M0 |
-| Codecs via JUCE (WAV/AIFF/FLAC/Ogg/MP3) | via JUCE 9.0.5 | Conforme módulos JUCE activados | Documentar flags CMake | WAV em M0 |
-| Frequalizer | vendor `third_party/Frequalizer` | BSD-3-Clause | Código + assets | Built-in EQ |
-| ff_meters | vendor `third_party/ff_meters` | BSD-3-Clause | Módulo JUCE | Medidores |
-| ZL Equalizer 2 / Compressor / Limiter | `third_party/zl_bundled` (binários oficiais) | AGPLv3 (logos ZL excluídos) | VST3 em `plugins/` junto do EXE; fonte em GitHub ZL-Audio | Built-ins empacotados |
+| **JUCE** | FetchContent **9.0.5** (`d60b7a78…`) | AGPLv3 (uso open-source) ou licença comercial JUCE | https://github.com/juce-framework/JUCE | Código + notices JUCE |
+| **Steinberg VST3 SDK** | Embutido no JUCE (host) | Termos Steinberg VST3 Hosting | https://github.com/steinbergmedia/vst3sdk | Headers/SDK via JUCE; não redistribuir SDK completo à parte |
+| **ASIO SDK** | Não ligado (`JUCE_ASIO=0`) | Steinberg ASIO License | Pedido à Steinberg | **Ausente** neste build |
+| **Codecs** (WAV/AIFF/FLAC/Ogg/MP3) | Módulos JUCE 9.0.5 | Conforme JUCE | — | Flags CMake do alvo CueDeck |
+| **Frequalizer** | `third_party/Frequalizer` | **BSD-3-Clause** | https://github.com/ffAudio/Frequalizer | Fonte + assets; EQ built-in |
+| **ff_meters** | `third_party/ff_meters` | **BSD-3-Clause** | https://github.com/ffAudio/ff_meters | Módulo JUCE |
+| **ZL Equalizer 2** | `third_party/zl_bundled` (binário 1.4.2) | **AGPLv3** (logos ZL excluídos) | https://github.com/ZL-Audio/ZLEqualizer | VST3 oficial → `plugins/` |
+| **ZL Compressor** | `third_party/zl_bundled` (binário 0.6.1) | **AGPLv3** (logos ZL excluídos) | https://github.com/ZL-Audio/ZLCompressor | VST3 oficial → `plugins/` |
+| **ZL Limiter** | `third_party/zl_bundled` (binário 0.1.0) | **AGPLv3** (logos ZL excluídos) | https://github.com/ZL-Audio/ZLLimiter | VST3 oficial → `plugins/` |
+| **qrcodegen** (Nayuki) | `third_party/qrcodegen` | **MIT** | https://www.nayuki.io/page/qr-code-generator-library | QR do remoto HTTP |
+
+Textos de licença no tree: `Frequalizer/LICENSE.md`, `ff_meters/LICENSE.md`, cabeçalhos `qrcodegen.*`, `NOTICE.txt`; ZL: textos AGPL nos repositórios ZL-Audio (binários oficiais não modificados).
+
+## Não vendorado neste marco
+
+Estas bibliotecas foram avaliadas ou mencionadas em investigação, mas **não** estão em `third_party/` nem no instalador:
+
+| Nome | Licença típica | Notas |
+|---|---|---|
+| Airwindows | MIT (projecto Airwindows) | https://github.com/airwindows/airwindows — sem GUI rica; não empacotado |
+| Monakai / kits UI de terceiros | Varia | Não vendorado no CueDeck v0.9.1 |
+| 3D_knob_lnf / sound_meter | MIT / BSD (origem) | Removidos do tree de distribuição; não referenciados no CMake |
 
 ## Avisos
 
-- “Gratuito” ≠ redistribuível sob qualquer licença. MultiPlay e software de referência **não** são fontes de código.
-- VST3 **externos** escolhidos pelo utilizador não vão no instalador; o projecto guarda paths/estado. Os ZL oficiais em `zl_bundled/` **são** redistribuídos com o CueDeck.
-- Build AGPL implica disponibilizar fonte correspondente da aplicação que usa JUCE sob AGPL.
+- “Gratuito” ≠ redistribuível sob qualquer licença. Software de referência comercial **não** é fonte de código.
+- VST3 **externos** escolhidos pelo utilizador **não** vão no instalador; o projecto guarda paths/estado. Os **ZL** em `zl_bundled/` **são** redistribuídos com o CueDeck.
+- Build sob AGPL (JUCE open-source) implica disponibilizar a fonte correspondente da aplicação.
+- Carregar VST3 ZL **não modificados** num host não obriga, por si, a relicenciar o CueDeck; modificar ou ligar estaticamente código ZL exige cumprimento do AGPLv3.
 - Se no futuro for usada licença comercial JUCE, actualizar este ficheiro e o README antes de alterar a licença do produto.
+
+Ver também: [third_party/THIRD_PARTY_UI_LICENSES.md](../third_party/THIRD_PARTY_UI_LICENSES.md).

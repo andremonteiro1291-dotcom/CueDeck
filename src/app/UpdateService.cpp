@@ -23,7 +23,23 @@ juce::StringArray versionParts(const juce::String& version)
     parts.add("0");
   return parts;
 }
+
+/** Descarga com redirects (GitHub → CDN). */
+std::unique_ptr<juce::InputStream> openDownloadStream(const juce::String& urlString, juce::String& error)
+{
+  juce::URL url(urlString);
+  // browser_download_url público: Accept genérico; octet-stream na API de assets exige token.
+  auto opts = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
+                  .withConnectionTimeoutMs(60000)
+                  .withNumRedirectsToFollow(10)
+                  .withExtraHeaders("User-Agent: CueDeck-UpdateService\r\n"
+                                    "Accept: */*\r\n");
+  std::unique_ptr<juce::InputStream> stream(url.createInputStream(opts));
+  if (stream == nullptr)
+    error = cuedeck::u8s(u8"Falha ao descarregar o pacote (sem resposta do servidor).");
+  return stream;
 }
+} // namespace
 
 juce::String UpdateService::currentVersion()
 {
@@ -39,6 +55,10 @@ juce::String UpdateService::stripVersionPrefix(juce::String v)
   v = v.trim();
   if (v.startsWithIgnoreCase("v"))
     v = v.substring(1).trim();
+  // SemVer com +meta (ex. 0.9.0+1) — comparar só a base.
+  const auto plus = v.indexOfChar('+');
+  if (plus > 0)
+    v = v.substring(0, plus);
   return v;
 }
 
@@ -147,14 +167,11 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
       {
         error = cuedeck::u8s(u8"Resposta inválida da API do GitHub.");
       }
-      else if (root.hasProperty("message")
-               && ! root.hasProperty("tag_name"))
+      else if (root.hasProperty("message") && ! root.hasProperty("tag_name"))
       {
-        // GitHub devolve "Not Found" (404) sem releases / repo inacessível.
         const auto msg = root.getProperty("message", {}).toString().trim();
         if (msg.equalsIgnoreCase("Not Found") || msg.containsIgnoreCase("Not Found"))
         {
-          // Mensagem amigável (evita mostrar o "Not Found" cru da API).
           error = cuedeck::u8s(
               u8"Ainda não há releases publicadas neste repositório GitHub,\n"
               u8"ou o repositório está inacessível.\n\n"
@@ -182,7 +199,6 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
         }
         else
         {
-          // A verificação de versão não depende de anexos; o asset só é preciso para instalar.
           juce::String assetError;
           if (! pickAsset(root.getProperty("assets", juce::var()), info, assetError))
           {
@@ -202,23 +218,27 @@ void UpdateService::checkForUpdates(std::function<void(bool, ReleaseInfo, juce::
   });
 }
 
-bool UpdateService::launchInstaller(const juce::File& downloaded, const ReleaseInfo& info, juce::String& error)
+bool UpdateService::prepareDownloadedPackage(const juce::File& downloaded, const ReleaseInfo& info,
+                                             PreparedUpdate& out, juce::String& error)
 {
+  out.downloadedFile = downloaded;
+  out.version = info.version;
+  out.helperScript = {};
+  out.alreadyLaunched = false;
+
   const auto lower = downloaded.getFileExtension().toLowerCase();
   if (lower == ".msi")
   {
     juce::StringArray args;
     args.add("/i");
     args.add(downloaded.getFullPathName());
-    if (! juce::Process::openDocument("msiexec", args.joinIntoString(" ")))
+    if (! juce::Process::openDocument("msiexec", args.joinIntoString(" "))
+        && ! downloaded.startAsProcess())
     {
-      // Fallback: abrir o MSI com o associador do Windows.
-      if (! downloaded.startAsProcess())
-      {
-        error = cuedeck::u8s(u8"Não foi possível iniciar o instalador MSI.");
-        return false;
-      }
+      error = cuedeck::u8s(u8"Não foi possível iniciar o instalador MSI.");
+      return false;
     }
+    out.alreadyLaunched = true;
     return true;
   }
 
@@ -229,14 +249,19 @@ bool UpdateService::launchInstaller(const juce::File& downloaded, const ReleaseI
       error = cuedeck::u8s(u8"Não foi possível iniciar o instalador.");
       return false;
     }
+    out.alreadyLaunched = true;
     return true;
   }
 
-  // ZIP / portátil: extrair sob Local\CueDeck\temp e pedir substituição após fechar.
+  // ZIP portátil → extrair + script de substituição (reinício opcional na UI).
   const auto destDir = AppPaths::tempDirectory()
                            .getChildFile("CueDeck-update-" + info.version);
   destDir.deleteRecursively();
-  destDir.createDirectory();
+  if (! destDir.createDirectory())
+  {
+    error = cuedeck::u8s(u8"Não foi possível criar a pasta temporária de atualização.");
+    return false;
+  }
 
   juce::ZipFile zip(downloaded);
   if (zip.getNumEntries() <= 0)
@@ -252,48 +277,72 @@ bool UpdateService::launchInstaller(const juce::File& downloaded, const ReleaseI
     return false;
   }
 
+  // Se o ZIP tiver uma única pasta raiz, usar essa como origem do xcopy.
+  juce::File copyFrom = destDir;
+  {
+    juce::Array<juce::File> children;
+    destDir.findChildFiles(children, juce::File::findFilesAndDirectories, false);
+    juce::Array<juce::File> dirs;
+    for (const auto& c : children)
+      if (c.isDirectory() && c.getFileName() != "__MACOSX")
+        dirs.add(c);
+    if (dirs.size() == 1 && destDir.getChildFile("CueDeck.exe").existsAsFile() == false)
+      copyFrom = dirs.getFirst();
+  }
+
   const auto appDir = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
                           .getParentDirectory();
   const auto helper = destDir.getChildFile("aplicar-atualizacao.cmd");
   const auto script =
       "@echo off\r\n"
+      "chcp 65001 >nul\r\n"
       "echo A aguardar o encerramento do CueDeck...\r\n"
       "timeout /t 2 /nobreak >nul\r\n"
-      "xcopy /E /Y /I \"" + destDir.getFullPathName() + "\\*\" \""
+      "xcopy /E /Y /I \"" + copyFrom.getFullPathName() + "\\*\" \""
       + appDir.getFullPathName() + "\\\"\r\n"
       "start \"\" \"" + appDir.getChildFile("CueDeck.exe").getFullPathName() + "\"\r\n"
       "del \"%~f0\"\r\n";
 
   if (! helper.replaceWithText(script))
   {
-    // Se o script falhar, abrir a pasta extraída para cópia manual.
     destDir.revealToUser();
     error = cuedeck::u8s(u8"Pacote extraído. Copie manualmente para a pasta da aplicação e reinicie.");
     return false;
   }
 
-  juce::StringArray cmdArgs;
-  cmdArgs.add("/c");
-  cmdArgs.add(helper.getFullPathName());
-  if (! juce::Process::openDocument("cmd.exe", cmdArgs.joinIntoString(" ")))
-  {
-    destDir.revealToUser();
-    error = cuedeck::u8s(u8"Não foi possível lançar o script de atualização. Pasta aberta.");
-    return false;
-  }
-
-  juce::ignoreUnused(info);
+  out.helperScript = helper;
   return true;
 }
 
-void UpdateService::downloadAndInstall(const ReleaseInfo& info,
+bool UpdateService::launchPreparedHelper(const juce::File& helperScript, juce::String& error)
+{
+  if (! helperScript.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Script de atualização em falta.");
+    return false;
+  }
+
+  juce::StringArray cmdArgs;
+  cmdArgs.add("/c");
+  cmdArgs.add(helperScript.getFullPathName());
+  if (! juce::Process::openDocument("cmd.exe", cmdArgs.joinIntoString(" ")))
+  {
+    helperScript.getParentDirectory().revealToUser();
+    error = cuedeck::u8s(u8"Não foi possível lançar o script de atualização. Pasta aberta.");
+    return false;
+  }
+  return true;
+}
+
+void UpdateService::downloadAndPrepare(const ReleaseInfo& info,
                                        std::function<void(double)> onProgress,
-                                       std::function<void(bool, juce::String)> onFinished)
+                                       std::function<void(bool, PreparedUpdate, juce::String)> onFinished)
 {
   cancelFlag.store(false);
   pool.addJob([this, info, onProgress, onFinished]()
   {
     juce::String error;
+    PreparedUpdate prepared;
     bool ok = false;
 
     if (info.assetDownloadUrl.isEmpty())
@@ -302,22 +351,12 @@ void UpdateService::downloadAndInstall(const ReleaseInfo& info,
     }
     else
     {
-      const auto temp = AppPaths::tempDirectory()
-                            .getChildFile("CueDeck-" + info.assetName);
+      const auto tempRoot = AppPaths::ensureDirectory(AppPaths::tempDirectory());
+      const auto temp = tempRoot.getChildFile("CueDeck-" + info.assetName);
       temp.deleteFile();
 
-      juce::URL url(info.assetDownloadUrl);
-      auto opts = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
-                      .withConnectionTimeoutMs(30000)
-                      .withExtraHeaders("User-Agent: CueDeck-UpdateService\r\n"
-                                        "Accept: application/octet-stream\r\n");
-
-      std::unique_ptr<juce::InputStream> in(url.createInputStream(opts));
-      if (in == nullptr)
-      {
-        error = cuedeck::u8s(u8"Falha ao descarregar o pacote.");
-      }
-      else
+      std::unique_ptr<juce::InputStream> in(openDownloadStream(info.assetDownloadUrl, error));
+      if (in != nullptr)
       {
         juce::FileOutputStream out(temp);
         if (! out.openedOk())
@@ -356,17 +395,19 @@ void UpdateService::downloadAndInstall(const ReleaseInfo& info,
           }
           else
           {
-            ok = launchInstaller(temp, info, error);
+            if (onProgress)
+              juce::MessageManager::callAsync([onProgress]() { onProgress(1.0); });
+            ok = prepareDownloadedPackage(temp, info, prepared, error);
             if (! ok && error.isEmpty())
-              error = cuedeck::u8s(u8"Instalação não iniciada.");
+              error = cuedeck::u8s(u8"Preparação da atualização não concluída.");
           }
         }
       }
     }
 
-    juce::MessageManager::callAsync([onFinished, ok, error]()
+    juce::MessageManager::callAsync([onFinished, ok, prepared, error]()
     {
-      onFinished(ok, error);
+      onFinished(ok, prepared, error);
     });
   });
 }

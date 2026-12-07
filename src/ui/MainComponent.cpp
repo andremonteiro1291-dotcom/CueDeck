@@ -2904,26 +2904,27 @@ void MainComponent::onHelpCheckUpdates()
           cuedeck::u8s(u8"Atualizações"),
           error.isNotEmpty() ? error : cuedeck::u8s(u8"Falha na verificação."),
           juce::AlertWindow::WarningIcon);
-      ask->addButton(cuedeck::u8s(u8"Abrir no GitHub"), 1);
-      ask->addButton(cuedeck::u8s(u8"Fechar"), 0);
+      ask->addButton(cuedeck::u8s(u8"Abrir no GitHub"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+      ask->addButton(cuedeck::u8s(u8"Fechar"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
       ask->enterModalState(true, juce::ModalCallbackFunction::create(
           [releasesUrl](int result)
           {
             if (result == 1)
               juce::URL(releasesUrl).launchInDefaultBrowser();
-          }));
+          }),
+          true);
       return;
     }
 
     if (! info.newerThanCurrent)
     {
-      statusBar.setText(cuedeck::u8s(u8"Versão actualizada (")
+      statusBar.setText(cuedeck::u8s(u8"Versão atualizada (")
                             + cuedeck::app::UpdateService::currentVersion() + ").",
                         juce::dontSendNotification);
       juce::AlertWindow::showMessageBoxAsync(
           juce::AlertWindow::InfoIcon,
           cuedeck::u8s(u8"Atualizações"),
-          cuedeck::u8s(u8"A versão está actualizada.\n\nVersão instalada: ")
+          cuedeck::u8s(u8"A versão está atualizada.\n\nVersão instalada: ")
               + cuedeck::app::UpdateService::currentVersion()
               + cuedeck::u8s(u8"\nÚltima release no GitHub: ")
               + (info.tagName.isNotEmpty() ? info.tagName : cuedeck::u8s(u8"(desconhecida)")));
@@ -2938,15 +2939,15 @@ void MainComponent::onHelpCheckUpdates()
             + cuedeck::u8s(u8"Disponível: ") + info.tagName + "\n"
             + (canInstall
                  ? (cuedeck::u8s(u8"Pacote: ") + info.assetName + "\n\n"
-                    + cuedeck::u8s(u8"Quer actualizar agora? A aplicação pode precisar de reiniciar."))
+                    + cuedeck::u8s(u8"Descarregar e preparar a atualização agora?"))
                  : cuedeck::u8s(
-                       u8"\nEsta release não tem instalador anexado.\n"
+                       u8"\nEsta release não tem pacote anexado.\n"
                        u8"Pode abrir a página no GitHub para descarregar manualmente.")),
         juce::AlertWindow::QuestionIcon);
     if (canInstall)
-      ask->addButton(cuedeck::u8s(u8"Atualizar"), 1);
+      ask->addButton(cuedeck::u8s(u8"Descarregar"), 1, juce::KeyPress(juce::KeyPress::returnKey));
     ask->addButton(cuedeck::u8s(u8"Abrir no GitHub"), 2);
-    ask->addButton("Cancelar", 0);
+    ask->addButton(cuedeck::u8s(u8"Fechar"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     ask->enterModalState(true, juce::ModalCallbackFunction::create(
         [this, info](int result)
         {
@@ -2959,34 +2960,151 @@ void MainComponent::onHelpCheckUpdates()
           if (result != 1)
             return;
 
+          updateDownloadProgress = 0.0;
+          updateProgressDialog = std::make_unique<juce::AlertWindow>(
+              cuedeck::u8s(u8"A descarregar atualização"),
+              cuedeck::u8s(u8"A descarregar… 0%"),
+              juce::AlertWindow::InfoIcon);
+          updateProgressDialog->addProgressBarComponent(updateDownloadProgress);
+          updateProgressDialog->addButton(cuedeck::u8s(u8"Cancelar"), 0,
+                                          juce::KeyPress(juce::KeyPress::escapeKey));
+          updateProgressDialog->enterModalState(true, juce::ModalCallbackFunction::create(
+              [this](int r)
+              {
+                if (r == 0)
+                  updateService.cancel();
+                updateProgressDialog.reset();
+              }),
+              true);
+
           statusBar.setText(cuedeck::u8s(u8"A descarregar atualização…"), juce::dontSendNotification);
-          updateService.downloadAndInstall(
+          updateService.downloadAndPrepare(
               info,
               [this](double progress)
               {
+                updateDownloadProgress = progress;
+                if (updateProgressDialog != nullptr)
+                {
+                  updateProgressDialog->setMessage(
+                      cuedeck::u8s(u8"A descarregar… ")
+                      + juce::String((int) std::round(progress * 100.0)) + "%");
+                }
                 statusBar.setText(cuedeck::u8s(u8"A descarregar atualização… ")
                                       + juce::String((int) std::round(progress * 100.0)) + "%",
                                   juce::dontSendNotification);
               },
-              [this](bool installed, juce::String installError)
+              [this](bool preparedOk, cuedeck::app::UpdateService::PreparedUpdate prepared,
+                     juce::String prepareError)
               {
-                if (! installed)
+                if (updateProgressDialog != nullptr)
                 {
-                  statusBar.setText(installError, juce::dontSendNotification);
-                  juce::AlertWindow::showMessageBoxAsync(
-                      juce::AlertWindow::WarningIcon,
+                  if (updateProgressDialog->isCurrentlyModal())
+                    updateProgressDialog->exitModalState(1);
+                  updateProgressDialog.reset();
+                }
+
+                if (! preparedOk)
+                {
+                  statusBar.setText(prepareError, juce::dontSendNotification);
+                  auto* err = new juce::AlertWindow(
                       cuedeck::u8s(u8"Atualização"),
-                      installError);
+                      prepareError.isNotEmpty() ? prepareError
+                                                : cuedeck::u8s(u8"Falha na descarga ou preparação."),
+                      juce::AlertWindow::WarningIcon);
+                  err->addButton(cuedeck::u8s(u8"Fechar"), 0,
+                                 juce::KeyPress(juce::KeyPress::escapeKey));
+                  err->enterModalState(true, nullptr, true);
                   return;
                 }
 
-                statusBar.setText(cuedeck::u8s(u8"Instalador iniciado. A aplicação vai sair."),
+                if (prepared.alreadyLaunched)
+                {
+                  statusBar.setText(cuedeck::u8s(u8"Instalador iniciado."),
+                                    juce::dontSendNotification);
+                  auto* done = new juce::AlertWindow(
+                      cuedeck::u8s(u8"Atualização"),
+                      cuedeck::u8s(u8"O instalador foi iniciado.\n"
+                                   u8"Feche o CueDeck se o instalador o pedir."),
+                      juce::AlertWindow::InfoIcon);
+                  done->addButton(cuedeck::u8s(u8"Fechar"), 0,
+                                  juce::KeyPress(juce::KeyPress::returnKey));
+                  done->enterModalState(true, nullptr, true);
+                  return;
+                }
+
+                statusBar.setText(cuedeck::u8s(u8"Atualização pronta."),
                                   juce::dontSendNotification);
-                if (auto* app = juce::JUCEApplication::getInstance())
-                  app->systemRequestedQuit();
+
+                struct RestartToggle final : juce::Component
+                {
+                  juce::ToggleButton button { cuedeck::u8s(u8"Reiniciar a app") };
+                  RestartToggle()
+                  {
+                    button.setToggleState(true, juce::dontSendNotification);
+                    addAndMakeVisible(button);
+                    setSize(320, 28);
+                  }
+                  void resized() override { button.setBounds(getLocalBounds()); }
+                };
+
+                auto* finish = new juce::AlertWindow(
+                    cuedeck::u8s(u8"Atualização pronta"),
+                    cuedeck::u8s(u8"A nova versão foi descarregada e preparada.\n")
+                        + cuedeck::u8s(u8"Versão: ")
+                        + (prepared.version.isNotEmpty() ? prepared.version
+                                                         : cuedeck::u8s(u8"(desconhecida)"))
+                        + cuedeck::u8s(u8"\n\n"
+                                       u8"Se a opção estiver marcada, ao concluir a aplicação "
+                                       u8"reinicia com a versão nova."),
+                    juce::AlertWindow::QuestionIcon);
+                auto* restartToggle = new RestartToggle();
+                finish->addCustomComponent(restartToggle);
+                finish->addButton(cuedeck::u8s(u8"Concluir"), 1,
+                                  juce::KeyPress(juce::KeyPress::returnKey));
+                finish->addButton(cuedeck::u8s(u8"Fechar"), 0,
+                                  juce::KeyPress(juce::KeyPress::escapeKey));
+
+                const auto helper = prepared.helperScript;
+                finish->enterModalState(true, juce::ModalCallbackFunction::create(
+                    [this, helper, restartToggle](int)
+                    {
+                      const bool restart = restartToggle != nullptr
+                                             && restartToggle->button.getToggleState();
+                      // AlertWindow não liberta custom components — nós libertamos.
+                      delete restartToggle;
+
+                      if (! restart || ! helper.existsAsFile())
+                      {
+                        statusBar.setText(
+                            cuedeck::u8s(u8"Atualização preparada. Reinicie quando quiser."),
+                            juce::dontSendNotification);
+                        return;
+                      }
+
+                      juce::String launchError;
+                      if (! cuedeck::app::UpdateService::launchPreparedHelper(helper, launchError))
+                      {
+                        statusBar.setText(launchError, juce::dontSendNotification);
+                        auto* fail = new juce::AlertWindow(
+                            cuedeck::u8s(u8"Atualização"),
+                            launchError,
+                            juce::AlertWindow::WarningIcon);
+                        fail->addButton(cuedeck::u8s(u8"Fechar"), 0);
+                        fail->enterModalState(true, nullptr, true);
+                        return;
+                      }
+
+                      statusBar.setText(
+                          cuedeck::u8s(u8"A reiniciar com a nova versão…"),
+                          juce::dontSendNotification);
+                      if (auto* app = juce::JUCEApplication::getInstance())
+                        app->systemRequestedQuit();
+                    }),
+                    true);
               });
         }),
         true);
   });
 }
 }
+

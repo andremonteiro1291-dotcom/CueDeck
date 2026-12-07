@@ -284,7 +284,7 @@ target_link_libraries(CueDeck PRIVATE
 )
 
 # ZL Audio (AGPLv3): VST3 oficiais empacotados junto do EXE (DSP + editor originais).
-# Fontes: third_party/ZLEqualizer, ZLCompressor, ZLLimiter. Binários: third_party/zl_bundled.
+# Binários: third_party/zl_bundled. Fonte AGPL: repositórios GitHub ZL-Audio (mesmas versões).
 set(CUEDECK_ZL_BUNDLED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zl_bundled")
 set(CUEDECK_ZL_PLUGIN_BUNDLES
   "ZL Equalizer 2.vst3"

@@ -28,6 +28,15 @@ public:
     bool newerThanCurrent = false;
   };
 
+  /** Resultado da descarga + preparação (antes do reinício opcional). */
+  struct PreparedUpdate
+  {
+    juce::File downloadedFile;
+    juce::File helperScript; // .cmd para ZIP portátil; vazio para MSI/EXE já lançados
+    bool alreadyLaunched = false; // true se MSI/EXE foi iniciado
+    juce::String version;
+  };
+
   /** Versão embutida (PROJECT_VERSION / JUCE_APPLICATION_VERSION_STRING). */
   static juce::String currentVersion();
 
@@ -41,13 +50,16 @@ public:
   void checkForUpdates(std::function<void(bool ok, ReleaseInfo info, juce::String error)> onFinished);
 
   /**
-   * Descarrega o asset para um ficheiro temporário e prepara a instalação
-   * (MSI → msiexec; ZIP/EXE portátil → script de substituição + relaunch).
-   * onProgress 0..1; onFinished na message thread.
+   * Descarrega o asset para pasta temporária, extrai ZIP / prepara instalação.
+   * Não reinicia a app. onProgress 0..1; onFinished na message thread.
+   * Para ZIP: escreve helperScript; para MSI/EXE: alreadyLaunched pode ser true.
    */
-  void downloadAndInstall(const ReleaseInfo& info,
+  void downloadAndPrepare(const ReleaseInfo& info,
                           std::function<void(double progress)> onProgress,
-                          std::function<void(bool ok, juce::String error)> onFinished);
+                          std::function<void(bool ok, PreparedUpdate prepared, juce::String error)> onFinished);
+
+  /** Lança o script de substituição do pacote portátil (após o utilizador escolher reiniciar). */
+  static bool launchPreparedHelper(const juce::File& helperScript, juce::String& error);
 
   void cancel();
 
@@ -57,6 +69,7 @@ private:
 
   static juce::String stripVersionPrefix(juce::String v);
   static bool pickAsset(const juce::var& assets, ReleaseInfo& info, juce::String& error);
-  static bool launchInstaller(const juce::File& downloaded, const ReleaseInfo& info, juce::String& error);
+  static bool prepareDownloadedPackage(const juce::File& downloaded, const ReleaseInfo& info,
+                                       PreparedUpdate& out, juce::String& error);
 };
 }

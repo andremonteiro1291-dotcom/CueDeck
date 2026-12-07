@@ -174,6 +174,10 @@ private:
   juce::TooltipWindow tooltipWindow { this, 700 };
   std::unique_ptr<DebugTraceWindow> debugTraceWindow;
 
+  /** Diálogo modal de progresso da atualização (barra + estado). */
+  std::unique_ptr<juce::AlertWindow> updateProgressDialog;
+  double updateDownloadProgress { 0.0 };
+
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
   double autosaveAccumSec { 0.0 };

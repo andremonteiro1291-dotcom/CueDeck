@@ -9,32 +9,31 @@
 Prepare o espetáculo, organize as cues e controle a reprodução num único espaço de trabalho.
 
 ![Plataforma: Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat-square)
-![Estado: em desenvolvimento](https://img.shields.io/badge/estado-em%20desenvolvimento-D99A20?style=flat-square)
+![Versão: 0.9.1](https://img.shields.io/badge/vers%C3%A3o-0.9.1-2EA44F?style=flat-square)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square)
 ![JUCE 9.0.5](https://img.shields.io/badge/JUCE-9.0.5-80C342?style=flat-square)
 [![Licença: AGPLv3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-663399?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/andremonteiro1291-dotcom/CueDeck?style=flat-square)](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/latest)
 
-[Começar](#começar) · [Funcionalidades](#funcionalidades) · [Compilar](#compilar-a-partir-do-código) · [Manual](docs/manual-operador.md) · [Limitações](docs/limitacoes.md)
+[Instalação](#instalação) · [Funcionalidades](#funcionalidades) · [Compilar](#compilar-a-partir-do-código) · [Estrutura](#estrutura-do-projeto) · [Licenças](#licença) · [Manual](docs/manual/index.html)
 
 </div>
 
 ---
 
-> **Versão de desenvolvimento · 0.1.0**
+> **CueDeck v0.9.1** (desenvolvimento ativo)
 >
-> O CueDeck ainda não é um produto final nem está certificado para operação de espetáculos. Funcionalidades disponíveis, protótipos e metas futuras estão separados abaixo. Valide sempre o seu computador, dispositivos e projeto antes de uma utilização ao vivo.
+> Ainda não é um produto final nem está certificado para operação de espetáculos. Valide sempre o computador, os dispositivos e o projeto antes de uma utilização ao vivo. Detalhe das limitações: [docs/limitacoes.md](docs/limitacoes.md).
 
 ## O que é o CueDeck?
 
-O CueDeck é uma aplicação desktop para preparar e operar sequências de áudio: entradas de cena, ambientes, efeitos, música e transições. Combina uma lista de cues, pads, biblioteca de áudio, mixer e configuração de saídas numa interface local baseada em JUCE.
+O CueDeck é uma aplicação desktop para preparar e operar sequências de áudio: entradas de cena, ambientes, efeitos, música e transições. Combina lista de cues, pads, biblioteca, mixer, plugins e configuração de saídas numa interface local baseada em JUCE.
 
-Foi pensado para quem precisa de **saber o que está selecionado, o que vai tocar a seguir e o que já está em reprodução**, sem confundir edição com disparo.
+- **Teatro e dança:** cenas, ambientes e efeitos por sequência.
+- **Eventos e apresentações:** entradas, separadores e momentos musicais.
+- **Música ao vivo e ensaio:** pads, MIDI e saídas configuráveis, dentro das limitações atuais.
 
-- **Teatro e dança:** organização de cenas, ambientes e efeitos por sequência.
-- **Eventos e apresentações:** reprodução de entradas, separadores e momentos musicais.
-- **Música ao vivo e ensaio:** disparos por pads, controlo MIDI e saídas configuráveis, dentro das limitações atuais.
-
-A operação é local; não exige um serviço cloud para reproduzir áudio.
+A operação é local; não exige cloud para reproduzir áudio.
 
 ## Funcionalidades
 
@@ -42,89 +41,83 @@ A operação é local; não exige um serviço cloud para reproduzir áudio.
 
 - Lista de cues com criação, renomeação, duplicação, reordenação, pesquisa, cores e notas.
 - Separação entre **seleção**, **cue preparada para GO** e **instâncias em reprodução**.
-- Reprodução direta da seleção ou disparo sequencial com GO.
-- Pausa, retoma, repetição e paragem por cue, além dos controlos globais de transporte.
-- Cues de espera, grupos paralelos/sequenciais e transições Manual, AutoContinue e AutoFollow.
-- Pads para disparo e painel **Em reprodução** com acompanhamento das instâncias ativas.
+- GO, pausa, stop, PANIC; pads; painel **Em reprodução**.
+- Espera, grupos e transições Manual / AutoContinue / AutoFollow.
 
-### Biblioteca e edição
+### Biblioteca, mixer e saídas
 
-- Importação de vários ficheiros e por arrastar e largar.
-- Criação de cues a partir da biblioteca ou atribuição de áudio a uma cue existente.
-- Inspetor organizado em **Geral**, **Áudio**, **Saídas** e **Notas**.
-- Regiões de áudio e estrutura de edição não destrutiva.
-- Timeline com divisão no playhead; as restantes ferramentas de edição ainda não estão completas.
-- Painéis e divisórias ajustáveis, com layout guardado nesta máquina.
+- Importação de media, inspetor (Geral / Áudio / Saídas / Notas), mixer com mute/solo.
+- Vários envios por cue; saídas com dispositivo e canais configuráveis.
+- Preflight (`Ctrl+P`), snapshots de ganhos de bus, gravação atómica de projeto.
 
-### Áudio e saídas
+### Plugins e FX (v0.9.1)
 
-- Mixer com ganhos, mute e solo de buses.
-- Saídas com nomes, dispositivo e canais configuráveis.
-- Vários envios por cue, com níveis independentes, a partir de uma única voz.
-- Saída secundária estéreo com ASRC parcial; utilização com duas interfaces ainda por certificar.
-- Gravação de masters; preview e click não entram nessa gravação.
-- Pool de vozes de omissão: **16**. Metas superiores dependem de medições, não de promessas.
+| Tipo | Plugins |
+|------|---------|
+| **Built-in** | **Frequalizer EQ** (compilado, BSD-3) · **ZL Equalizer 2** · **ZL Compressor** · **ZL Limiter** (VST3 oficiais AGPLv3 em `plugins/` junto do EXE) |
+| **Externos** | Qualquer VST3 no host (ex. TDR Nova); editores IPlugView corrigidos |
 
-### Controlo e proteção da sessão
+- Removidos do catálogo os compressores/gates CueDeck com UI caseira.
+- Painel **Debug** (Ajuda / `F12`) para rastrear carga de plugins e editores.
+- Os ZL vêm **no repositório e no pacote** (`third_party/zl_bundled` → `plugins/`); não dependem de pastas VST3 do utilizador.
 
-- Atalhos de teclado, seleção de portas MIDI e MIDI Learn.
-- Envio MIDI por cue e suporte limitado de MSC Sound/MMC.
-- Snapshots de ganhos de bus — sem estado de plugins.
-- Modos de preparação, ensaio e espetáculo, com restrições de edição durante a operação ao vivo.
-- Preflight para identificar bloqueios e avisos antes de operar.
-- Gravação atómica do projeto, backups rotativos e recuperação sem reprodução automática.
-- Exportação de folha de cues, mapa MIDI e diagnóstico local.
+## Instalação
 
-## Começar
+### Pacote portátil (recomendado)
 
-### Obter a aplicação
+1. Descarregue o zip em [Releases](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/latest) (`CueDeck-*-windows-x64-portable.zip`).
+2. Extraia para uma pasta à sua escolha (ex. `D:\CueDeck\`).
+3. Execute `CueDeck.exe`. A pasta `plugins\` (ZL) deve ficar **ao lado** do executável.
 
-O caminho documentado nesta fase é **compilar o código e gerar o pacote portátil**. Consulte as [releases do repositório](https://github.com/andremonteiro1291-dotcom/CueDeck/releases) para verificar se existe um binário publicado; a presença deste link não garante uma release disponível.
+O pacote não instala drivers de áudio nem regista VST3 no sistema.
+
+### MSI (opcional)
+
+Com WiX instalado, após gerar o portátil:
+
+```powershell
+.\scripts\Package-CueDeckPortable.ps1
+.\scripts\Build-CueDeckMsi.ps1
+```
+
+Sem WiX no PATH o script de MSI sai com código 2 (comportamento esperado). Sem assinatura Authenticode nesta fase.
 
 ### Primeiro ensaio
 
-1. Abra `CueDeck.exe`. A demonstração carrega sem iniciar a reprodução automaticamente.
-2. Em **Configurações → Áudio**, escolha o dispositivo e confirme sample rate e buffer.
-3. Execute o **Preflight** com `Ctrl+P` e resolva os bloqueios apresentados.
-4. Importe os ficheiros na **Biblioteca** e crie ou configure as cues.
-5. Em **Saídas**, confirme dispositivos e canais; no inspetor, ajuste os envios de cada cue.
-6. Selecione uma cue e use **Preparar GO** ou `Enter` na lista. Prima `Espaço` para disparar a cue preparada.
-7. Guarde o projeto e ensaie a sequência completa antes de entrar em **Espetáculo**.
+1. Abra `CueDeck.exe` (a demo não inicia áudio sozinha).
+2. **Configurações → Áudio:** dispositivo, sample rate e buffer.
+3. **Preflight** (`Ctrl+P`) e resolva bloqueios.
+4. Importe media na **Biblioteca**; confirme **Saídas** e envios no inspetor.
+5. Prepare GO (`Enter` na lista) e dispare com `Espaço`. Ensaie antes do modo **Espetáculo**.
 
-**Selecionar não é disparar.** Clicar numa linha serve para a selecionar. **Reproduzir** dispara a seleção; **GO** dispara a cue preparada.
+**Selecionar não é disparar.** **Reproduzir** usa a seleção; **GO** usa a cue preparada.
 
 ### Atalhos essenciais
 
-- `Espaço` — GO.
-- `Enter` na lista — preparar a cue para GO.
-- `Ctrl+Espaço` — pausa global.
-- `Ctrl+.` — Stop global.
-- `Esc` — PANIC; com PANIC ativo, `R` rearma sem disparar.
-- `Ctrl+S` — guardar o projeto.
-- `Ctrl+O` — abrir um projeto.
-- `Ctrl+F` na lista — pesquisar cues.
-- `F2` — renomear a seleção.
-- `Ctrl+P` — abrir o Preflight.
-- `Ctrl+1` a `Ctrl+6` — alternar entre as seis vistas principais.
+| Tecla | Ação |
+|-------|------|
+| `Espaço` | GO |
+| `Enter` (lista) | Preparar GO |
+| `Ctrl+Espaço` | Pausa global |
+| `Ctrl+.` | Stop global |
+| `Esc` | PANIC (`R` rearma) |
+| `Ctrl+S` / `Ctrl+O` | Guardar / Abrir |
+| `Ctrl+P` | Preflight |
+| `F12` | Painel Debug |
+| `Ctrl+1`…`6` | Vistas principais |
 
-O contexto de foco e o modo de operação podem limitar atalhos. Consulte o [manual do operador](docs/manual-operador.md) para os restantes comandos.
+Manual completo: [docs/manual/index.html](docs/manual/index.html) (também na pasta `manual\` do pacote).
 
 ## Compilar a partir do código
 
 ### Requisitos
 
-- **Windows 10/11 x64**.
-- **Git**, para obter o projeto e a dependência JUCE.
-- **CMake 3.28 ou superior**, respeitando também os requisitos do gerador Visual Studio instalado.
-- **Visual Studio / Build Tools** com ferramentas de C++ e Windows SDK.
-- **C++20** e **JUCE 9.0.5**, obtido pelo CMake através de FetchContent.
-- Acesso à Internet na configuração inicial para obter dependências.
-
-**Atenção ao gerador:** os presets atuais usam `Visual Studio 18 2026`. Para outra versão do Visual Studio, adapte o gerador em `CMakePresets.json` antes de configurar. O ambiente registado no projeto usa CMake 4.3.2 e VS Build Tools 2026.
+- Windows 10/11 **x64**
+- Git, **CMake ≥ 3.28**, Visual Studio / Build Tools com C++ e Windows SDK
+- **C++20**; **JUCE 9.0.5** via FetchContent (Internet na primeira configuração)
+- Preset atual: gerador `Visual Studio 18 2026` em `CMakePresets.json` (adapte se a sua VS for outra)
 
 ### Release
-
-Num Developer PowerShell com o ambiente MSVC disponível, execute a partir da pasta do projeto:
 
 ```powershell
 git clone https://github.com/andremonteiro1291-dotcom/CueDeck.git
@@ -134,104 +127,78 @@ cmake --build --preset windows-msvc-release --config Release
 ctest --preset windows-msvc-release --output-on-failure
 ```
 
-Executável gerado:
-
-`build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe`
+EXE: `build/windows-msvc-release/CueDeck_artefacts/Release/CueDeck.exe`  
+O POST_BUILD copia os VST3 ZL para `…/Release/plugins/`.
 
 ### Debug
 
 ```powershell
 cmake --preset windows-msvc-debug
 cmake --build --preset windows-msvc-debug --config Debug
-ctest --preset windows-msvc-debug --output-on-failure
 ```
 
-### Smoke test
-
-```powershell
-.\build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe --smoke
-```
-
-### Pacote portátil
-
-Depois de compilar Release:
+### Pacote a partir do build
 
 ```powershell
 .\scripts\Package-CueDeckPortable.ps1
 ```
 
-O pacote fica em `dist/CueDeck-portable`, incluindo executável, recursos de demonstração, licença e documentação de operação. O script **recria a pasta de destino**; não guarde aí projetos ou ficheiros que pretenda preservar.
+Saída: `dist/CueDeck-portable` (recria a pasta de destino).
 
-O pacote não instala drivers de áudio. A criação de MSI tem um [script próprio](scripts/Build-CueDeckMsi.ps1), depende de WiX e não equivale a um instalador certificado ou assinado.
-
-## Estado e validação
-
-O [registo de progresso](PROGRESS.md) documenta **39/39 CTests aprovados em Release MSVC x64 na revisão de 12/11/2026**. Este número descreve essa execução registada, não um estado de CI em tempo real nem uma certificação das alterações posteriores.
-
-A suite inclui verificações de scheduler, persistência de projetos, routing de áudio em memória, interação com cues, pads, segurança de caminhos, protocolos MIDI e arranque da aplicação.
-
-**Testes de software não substituem** ensaios com interfaces de áudio reais, controladores físicos, carga prolongada ou validação interativa da janela completa.
-
-### Limitações importantes
-
-- **ASIO desativado no build atual** (`JUCE_ASIO=0`); não existe certificação de hardware ASIO. WASAPI está ativado.
-- **LTC/MTC desativados e desenvolvimento suspenso** por decisão do projeto. Cues Timecode estão bloqueadas; fixtures de teste não representam sincronização de hardware disponível.
-- **OSC não implementado:** não existe servidor ativo nem envio de rede pelas cues OscSend.
-- **Stream Deck / Companion:** investigação, sem integração de produto.
-- **VST3 sem isolamento fora de processo:** um crash de plugin pode afetar a aplicação; não assumir uma cadeia de plugins de produção completa.
-- **Grupos Stems:** sem cursor único de reprodução; esse modo não reproduz no GO.
-- **Timeline parcial:** cortar, silêncio, normalização, exportação e pré-escuta ainda não estão disponíveis como ferramentas completas.
-- **Desempenho por validar:** 128 vozes, 32 masters e ensaios de quatro horas continuam a ser metas, não garantias.
-- **MSI e distribuição:** dependência de WiX, sem assinatura Authenticode nesta fase.
-
-A lista detalhada está em [Limitações honestas](docs/limitacoes.md). Quando documentação histórica divergir, considere as atualizações datadas mais recentes e o comportamento do código.
+Smoke: `.\build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe --smoke`
 
 ## Estrutura do projeto
 
-- `src/app` — arranque, sessão e coordenação de serviços.
-- `src/audio` — motor, renderização, gravação e ASRC.
-- `src/cues` — scheduler, cues e pads.
-- `src/devices` — gestão de endpoints de áudio.
-- `src/control` — comandos e controlo MIDI.
-- `src/media` — importação, biblioteca, regiões e religações de media.
-- `src/persistence` — projetos, serialização e projetos recentes.
-- `src/plugins` — componentes de hosting de plugins.
-- `src/ui` — interface JUCE e vistas de operação.
-- `src/diagnostics` — exportação de diagnóstico.
-- `tests` — testes unitários, áudio e interface.
-- `scripts` — build auxiliar, empacotamento e medição.
-- `docs` — arquitetura, contratos, manual e investigação.
+```
+CueDeck/
+├── src/                 # Aplicação (app, audio, cues, plugins, ui, …)
+├── tests/               # CTest (unitário / áudio / UI)
+├── locales/             # Traduções da UI (JSON)
+├── scripts/             # Portátil, MSI, toolchain, relatórios
+├── packaging/           # CueDeck.wxs (MSI), manifesto Windows
+├── cmake/               # Versionamento Git
+├── docs/                # Manual HTML, licenças, arquitetura, investigação
+├── assets/demo/         # Media de demonstração
+├── third_party/         # Dependências vendorizadas (ver README lá)
+│   ├── zl_bundled/      # VST3 oficiais ZL (EQ / Comp / Limiter)
+│   ├── Frequalizer/     # EQ built-in (fonte + assets)
+│   ├── ff_meters/       # Medidores (módulo JUCE)
+│   └── qrcodegen/       # QR do remoto HTTP
+├── CMakeLists.txt
+├── CMakePresets.json
+└── LICENSE              # AGPLv3 do CueDeck
+```
 
-A separação entre interface, domínio e motor mantém as regras de operação fora dos componentes visuais. Consulte a [arquitetura](docs/architecture.md) e os [contratos](docs/contracts/) para os limites entre módulos.
+- `build/` e `dist/` são gerados localmente (não versionados).
+- Host VST3: `CUEDECK_WITH_VST3=ON` nos presets (SDK embutido no JUCE).
+
+Detalhe de módulos: [docs/architecture.md](docs/architecture.md). Layout de instalação: [docs/instalacao-estrutura.md](docs/instalacao-estrutura.md).
+
+## Limitações (resumo)
+
+- ASIO desativado (`JUCE_ASIO=0`); WASAPI ativo.
+- LTC/MTC e OSC não disponíveis como produto; Stream Deck/Companion só investigação.
+- VST3 **sem** isolamento fora de processo.
+- Desempenho alvo (muitas vozes / ensaios longos) ainda por certificar.
+
+Lista completa: [docs/limitacoes.md](docs/limitacoes.md).
 
 ## Documentação
 
-- [Manual do operador](docs/manual-operador.md) — preparação, transporte, projetos e controlos.
-- [Limitações honestas](docs/limitacoes.md) — funções incompletas e validação pendente.
-- [Progresso](PROGRESS.md) — checkpoints e resultados registados.
-- [Arquitetura](docs/architecture.md) — módulos, fluxo de dados e threads.
-- [Rastreabilidade de requisitos](REQUIREMENTS_TRACEABILITY.md) — ligação entre requisitos e implementação.
-- [Especificação de referência](Prompt_Cursor_Audio_Show_Windows.md) — âmbito e objetivos do produto.
-- [Decisões de arquitetura](docs/adr/) — decisões técnicas documentadas.
-- [Licenças de terceiros](docs/licenses.md) — dependências e condições de distribuição.
-- [Mockups de referência](docs/mockups/) — propostas visuais; **não são capturas que comprovem funcionalidades implementadas**.
+- [Manual HTML](docs/manual/index.html) · [Manual rápido](docs/manual-operador.md)
+- [Licenças de terceiros](docs/licenses.md) · [UI / FX de terceiros](third_party/THIRD_PARTY_UI_LICENSES.md)
+- [Progresso](PROGRESS.md) · [Rastreabilidade](REQUIREMENTS_TRACEABILITY.md) · [ADRs](docs/adr/)
 
-## Contribuir e comunicar problemas
+## Contribuir
 
-Encontrou um problema? Abra uma [issue](https://github.com/andremonteiro1291-dotcom/CueDeck/issues) com:
-
-- Passos para reproduzir, resultado esperado e resultado observado.
-- Versão ou commit utilizado e versão do Windows.
-- Interface de áudio, driver, sample rate e buffer, quando relevantes.
-- Diagnóstico exportado pela aplicação, revisto para remover informação pessoal ou caminhos sensíveis.
-
-Para contribuir com código, consulte primeiro as limitações e a arquitetura. Prefira alterações pequenas, inclua testes adequados e descreva o que foi validado num [pull request](https://github.com/andremonteiro1291-dotcom/CueDeck/pulls). Não inclua credenciais, builds locais ou media sem autorização de distribuição.
+Abra uma [issue](https://github.com/andremonteiro1291-dotcom/CueDeck/issues) com passos, versão/commit, Windows e dispositivo de áudio. PRs pequenos, com testes e sem credenciais, builds locais ou media sem autorização.
 
 ## Licença
 
-O CueDeck é software livre sob a **GNU Affero General Public License v3.0 (AGPLv3)**. Consulte o texto integral em [LICENSE](LICENSE).
+O CueDeck é **GNU Affero GPL v3.0** — ver [LICENSE](LICENSE).
 
-JUCE e outras dependências têm condições próprias. Consulte [Licenças de terceiros](docs/licenses.md) antes de redistribuir binários ou modificar a configuração de dependências.
+Dependências (JUCE, ZL Audio, Frequalizer, ff_meters, qrcodegen, etc.): [docs/licenses.md](docs/licenses.md).  
+Os VST3 ZL redistribuídos são AGPLv3 (binários oficiais não modificados); a fonte correspondente está nos repositórios [ZL-Audio](https://github.com/ZL-Audio).
 
 ---
 
@@ -239,6 +206,6 @@ JUCE e outras dependências têm condições próprias. Consulte [Licenças de t
 
 **Prepare com clareza. Ensaie com rigor. Opere com controlo.**
 
-[Explorar o código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Comunicar um problema](https://github.com/andremonteiro1291-dotcom/CueDeck/issues) · [Ler o manual](docs/manual-operador.md)
+[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.1](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.1) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
 
 </div>

@@ -1,21 +1,38 @@
-# Licenças de UI/medidores de terceiros (CueDeck)
+# Licenças de UI / FX / utilitários de terceiros (CueDeck)
 
-| Componente | Origem | Licença |
-|------------|--------|---------|
-| ff_meters | https://github.com/ffAudio/ff_meters | BSD-3-Clause |
-| Frequalizer (DSP + editor) | https://github.com/ffAudio/Frequalizer | BSD-3-Clause |
-| 3D rotary knob LookAndFeel (adaptado) | https://github.com/SoundDevelopment/3D_knob_lnf | MIT |
-| ZL Equalizer 2 | https://github.com/ZL-Audio/ZLEqualizer | AGPLv3 (logos excluídos) |
-| ZL Compressor | https://github.com/ZL-Audio/ZLCompressor | AGPLv3 (logos excluídos) |
-| ZL Limiter | https://github.com/ZL-Audio/ZLLimiter | AGPLv3 (logos excluídos) |
+Atualizado: 2026-12-07 (v0.9.1).
 
-Cópias dos textos de licença: `ff_meters/LICENSE.md`, `Frequalizer/LICENSE.md`, `3D_knob_lnf/README.md` (MIT),
-`ZLEqualizer/LICENSE.md`, `ZLCompressor/LICENSE.md`, `ZLLimiter/LICENSE.md`.
+| Componente | Origem | Licença | No pacote CueDeck |
+|------------|--------|---------|-------------------|
+| Frequalizer (DSP + editor) | https://github.com/ffAudio/Frequalizer | BSD-3-Clause | Sim — compilado no EXE |
+| ff_meters | https://github.com/ffAudio/ff_meters | BSD-3-Clause | Sim — módulo ligado |
+| ZL Equalizer 2 | https://github.com/ZL-Audio/ZLEqualizer | AGPLv3 (logos excluídos) | Sim — `zl_bundled` → `plugins/` |
+| ZL Compressor | https://github.com/ZL-Audio/ZLCompressor | AGPLv3 (logos excluídos) | Sim — `zl_bundled` → `plugins/` |
+| ZL Limiter | https://github.com/ZL-Audio/ZLLimiter | AGPLv3 (logos excluídos) | Sim — `zl_bundled` → `plugins/` |
+| qrcodegen | https://www.nayuki.io/page/qr-code-generator-library | MIT | Sim — remoto HTTP/QR |
+| JUCE | https://github.com/juce-framework/JUCE | AGPLv3 / comercial | FetchContent (não vendorizado em disco no git) |
+
+Cópias locais dos textos: `Frequalizer/LICENSE.md`, `ff_meters/LICENSE.md`, `qrcodegen/NOTICE.txt` + cabeçalhos MIT.
+
+## Pasta `third_party/` (layout)
+
+| Pasta | Conteúdo |
+|-------|----------|
+| `zl_bundled/` | Bundles VST3 oficiais Windows x64 (não modificados) |
+| `Frequalizer/` | Fonte + recursos do EQ built-in |
+| `ff_meters/` | Módulo de medidores |
+| `qrcodegen/` | Geração de QR |
+
+Não fazem parte do tree de distribuição: clones de fonte ZL, extracções MSI, Airwindows, Monakai, sound_meter, 3D_knob_lnf.
 
 ## Nota ZL Audio (AGPLv3)
 
-Os plugins ZL são distribuídos como VST3 oficiais não modificados em `zl_bundled/` e
-copiados para `plugins/` junto do CueDeck.exe. O código-fonte correspondente está em
-`third_party/ZLEqualizer`, `ZLCompressor` e `ZLLimiter` (oferta AGPL). Carregar VST3
-não modificados num host não obriga o CueDeck a relicenciar-se; derivados/modificações
-do código ZL exigem AGPLv3.
+Os plugins ZL são VST3 oficiais não modificados em `zl_bundled/`, copiados para `plugins/` junto do `CueDeck.exe` (POST_BUILD, pacote portátil e MSI).
+
+**Oferta de fonte AGPL:** repositórios oficiais [ZL-Audio](https://github.com/ZL-Audio) (ZLEqualizer, ZLCompressor, ZLLimiter) nas versões dos binários empacotados. Os logos ZL não estão cobertos pela AGPL do código.
+
+## Não incluídos
+
+- **Airwindows** (MIT) — não vendorado.
+- **Monakai / UI kits** — não vendorados.
+- Plugins VST3 instalados pelo utilizador no sistema — fora do pacote CueDeck.
