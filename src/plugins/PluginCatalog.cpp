@@ -1,5 +1,6 @@
 #include "PluginCatalog.h"
 
+#include "app/AppPaths.h"
 #include "app/Utf8.h"
 
 #include <algorithm>
@@ -85,10 +86,8 @@ bool PluginCatalog::rescan(juce::String& statusMessage)
 
   knownList.clear();
   juce::FileSearchPath searchPath = vst3->getDefaultLocationsToSearch();
-  const juce::File deadMansPedal = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                     .getChildFile("CueDeck")
+  const juce::File deadMansPedal = cuedeck::app::AppPaths::roamingRoot()
                                      .getChildFile("plugin-scan-failed.txt");
-  deadMansPedal.getParentDirectory().createDirectory();
 
   juce::PluginDirectoryScanner scanner(knownList, *vst3, searchPath, true, deadMansPedal, true);
   juce::String nameBeingScanned;

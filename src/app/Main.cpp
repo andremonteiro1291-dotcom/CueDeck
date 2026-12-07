@@ -1,6 +1,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "BrandData.h"
+#include "app/CrashDump.h"
 #include "app/UpdateService.h"
 #include "ui/MainComponent.h"
 #include "ui/LookAndFeelTokens.h"
@@ -17,6 +18,8 @@ public:
 
   void initialise(const juce::String& commandLine) override
   {
+    cuedeck::app::installCrashDumpHandler();
+
     if (commandLine.containsWholeWordIgnoreCase("--smoke"))
     {
       // Arranque mínimo sem bloquear CI/CTest numa janela interactiva.
@@ -26,6 +29,14 @@ public:
     }
 
     mainWindow = std::make_unique<MainWindow>(getApplicationName());
+    openProjectFromCommandLine(commandLine);
+  }
+
+  void anotherInstanceStarted(const juce::String& commandLine) override
+  {
+    openProjectFromCommandLine(commandLine);
+    if (mainWindow != nullptr)
+      mainWindow->toFront(true);
   }
 
   void shutdown() override
@@ -92,6 +103,32 @@ public:
   };
 
 private:
+  void openProjectFromCommandLine(const juce::String& commandLine)
+  {
+    if (mainWindow == nullptr)
+      return;
+    auto* main = dynamic_cast<cuedeck::ui::MainComponent*>(mainWindow->getContentComponent());
+    if (main == nullptr)
+      return;
+
+    juce::StringArray tokens;
+    tokens.addTokens(commandLine.trim(), true);
+    for (const auto& token : tokens)
+    {
+      auto path = token.unquoted().trim();
+      if (path.isEmpty() || path.startsWithChar('-'))
+        continue;
+      const juce::File file(path);
+      if (! file.existsAsFile())
+        continue;
+      if (! (file.hasFileExtension(".cuedeck") || file.hasFileExtension(".json")))
+        continue;
+      juce::String error;
+      main->openProjectFromPath(file, error);
+      break;
+    }
+  }
+
   std::unique_ptr<MainWindow> mainWindow;
   bool smokeOk = false;
   bool forceQuit = false;

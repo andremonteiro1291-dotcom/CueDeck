@@ -15,7 +15,7 @@ class SettingsView final : public juce::Component
 {
 public:
   SettingsView();
-  ~SettingsView() override = default;
+  ~SettingsView() override;
 
   void paint(juce::Graphics& g) override;
   void resized() override;
@@ -35,6 +35,9 @@ public:
   std::function<void()> onExportDiagnostic;
   std::function<void()> onExportCueSheet;
   std::function<void()> onExportMidiMap;
+  std::function<void(bool enabled)> onAutoSaveEnabledChanged;
+  std::function<void(int minutes)> onAutoSaveIntervalChanged;
+  void setAutoSaveState(bool enabled, int intervalMinutes);
   std::function<void()> onCopyProjectPath;
   std::function<void()> onRestoreBackup;
   std::function<void()> onRelinkMedia;
@@ -82,6 +85,10 @@ public:
                          const juce::StringArray& cueIds = {});
   /** Abre a secção Áudio com o painel Preflight check expandido (atalho Ctrl+P). */
   void openPreflightPanel();
+  /** Secção Áudio activa; opcionalmente faz scroll ao patch de saídas (ex. atalho Saídas). */
+  void openAudioSection(bool scrollToRoutingOutputs = false);
+  bool isAudioSectionActive() const noexcept { return section == Section::Audio; }
+  void setRoutingPanel(juce::Component* panel);
   /** Primeira cueId associada a um item de preflight (vazia se nenhuma). */
   juce::String firstPreflightCueId() const;
   void setMasterRecordingStatus(const juce::String& status, bool recording);
@@ -158,6 +165,9 @@ private:
   juce::TextButton clearRecentButton { cuedeck::u8s(u8"Limpar recentes") };
   juce::TextButton resetDemoButton { cuedeck::u8s(u8"Carregar demo") };
   juce::TextButton resetBlankButton { cuedeck::u8s(u8"Projecto vazio") };
+  juce::ToggleButton autoSaveToggle { cuedeck::u8s(u8"Auto-save") };
+  juce::Label autoSaveIntervalCaption;
+  juce::ComboBox autoSaveIntervalBox;
   juce::Label snapshotCountLabel;
   juce::StringArray recentPaths;
 
@@ -184,6 +194,8 @@ private:
   };
   std::array<SlotRowUi, cuedeck::persistence::kMaxDeviceSlots> slotRows;
   juce::Label secondaryStatusLabel;
+  juce::Label routingOutputsCaption;
+  juce::Component* routingPanel { nullptr };
   juce::Label midiMapNote;
   juce::Label oscStatusLabel;
   juce::Label remoteCaption;

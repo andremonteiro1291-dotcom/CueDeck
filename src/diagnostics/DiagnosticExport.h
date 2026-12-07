@@ -4,7 +4,8 @@
 
 namespace cuedeck::diagnostics
 {
-/** Relatório local de diagnóstico. Sem telemetria. */
+/** Relatório local de diagnóstico. Sem telemetria.
+ *  Destino habitual: Documents\CueDeck (AppPaths::documentsRoot()). */
 struct DiagnosticSnapshot
 {
   /** Preencher com UpdateService::currentVersion() — sem hardcode. */

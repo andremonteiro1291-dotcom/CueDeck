@@ -606,7 +606,8 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
     const auto route = std::find_if(outputRouting.begin(), outputRouting.end(), [&](const auto& item) { return item.busId == send.busId; });
     if (route == outputRouting.end() || route->channels.empty())
     {
-      error = cuedeck::u8s(u8"A saída «") + bus->name + cuedeck::u8s(u8"» não tem dispositivo disponível. Configure-a em Saídas.");
+      error = cuedeck::u8s(u8"A saída «") + bus->name
+              + cuedeck::u8s(u8"» não tem dispositivo disponível. Configure em Configurações → Áudio.");
       return false;
     }
     // wasapi.default é omissão do PA — nunca válido para CLICK/PREVIEW.
@@ -614,7 +615,7 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
         && (isPreviewBus(send.busId) || isClickBus(send.busId)))
     {
       error = cuedeck::u8s(u8"A saída «") + bus->name
-              + cuedeck::u8s(u8"» não pode usar o endpoint WASAPI por omissão. Configure um slot em Saídas.");
+              + cuedeck::u8s(u8"» não pode usar o endpoint WASAPI por omissão. Configure um slot em Configurações → Áudio.");
       return false;
     }
     const int slot = resolveSlotIndex(route->deviceEndpointId);
@@ -622,7 +623,8 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
     const bool satOk = slot >= 0 && slot != masterSlot && isSlotOpen(slot);
     if (! masterOk && ! satOk)
     {
-      error = cuedeck::u8s(u8"A saída «") + bus->name + cuedeck::u8s(u8"» não tem dispositivo disponível. Configure-a em Saídas.");
+      error = cuedeck::u8s(u8"A saída «") + bus->name
+              + cuedeck::u8s(u8"» não tem dispositivo disponível. Configure em Configurações → Áudio.");
       return false;
     }
   }

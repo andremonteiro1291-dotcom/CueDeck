@@ -29,7 +29,7 @@ SideNav::SideNav()
     { AppView::Cues, "Cues", {} },
     { AppView::Pads, "Pads", {} },
     { AppView::Mixer, "Mixer", {} },
-    { AppView::Routing, cuedeck::u8s(u8"Saídas"), {} },
+    { AppView::Biblioteca, "Biblioteca", {} },
     { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },
   };
 
@@ -146,10 +146,14 @@ juce::String SideNav::getTooltip()
       return cuedeck::u8s(u8"Pads — disparo tátil por páginas (Ctrl+2)");
     case AppView::Mixer:
       return cuedeck::u8s(u8"Mixer — ganhos/mute/solo dos buses no PA (Ctrl+3)");
-    case AppView::Routing:
-      return cuedeck::u8s(u8"Routing — masters → dispositivos; sem fallback silencioso (Ctrl+4)");
+    case AppView::Biblioteca:
+      return cuedeck::u8s(u8"Biblioteca — media do projecto; arrastar ficheiros do Explorer (Ctrl+6)");
     case AppView::Settings:
-      return cuedeck::u8s(u8"Configurações — dispositivos, sync e exportações (Ctrl+5)");
+      return cuedeck::u8s(u8"Configurações — dispositivos, patch de saídas (Ctrl+4), sync (Ctrl+5)");
+    case AppView::Routing:
+      return {};
+    default:
+      break;
   }
   return {};
 }
@@ -218,6 +222,18 @@ void SideNav::drawItemIcon(juce::Graphics& g, cuedeck::app::AppView view,
                  area.getRight() - r * 2.0f, area.getY() + r, 1.5f);
       g.drawLine(area.getX() + r * 2.0f, area.getCentreY(),
                  area.getRight() - r * 2.0f, area.getBottom() - r, 1.5f);
+      break;
+    }
+    case AppView::Biblioteca:
+    {
+      const float gap = 3.5f;
+      const float h = 2.0f;
+      const float w = area.getWidth();
+      for (int i = 0; i < 3; ++i)
+      {
+        const float y = area.getY() + static_cast<float>(i) * (h + gap) + 1.0f;
+        g.fillRoundedRectangle(area.getX(), y, w * (0.95f - static_cast<float>(i) * 0.12f), h, 1.0f);
+      }
       break;
     }
     case AppView::Settings:

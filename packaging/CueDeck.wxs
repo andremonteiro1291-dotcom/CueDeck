@@ -4,26 +4,37 @@
   Empacota o folder portátil. Não instala drivers ASIO, não regista VST3,
   não escolhe dispositivos de áudio. Assinatura Authenticode fica fora deste ficheiro.
   Gerar só quando o WiX estiver no PATH (ver scripts/Build-CueDeckMsi.ps1).
+
+  Pastas (ver docs/instalacao-estrutura.md):
+  - INSTALLFOLDER = %ProgramFiles%\CueDeck  (só binário + assets; nunca dados de utilizador)
+  - Dados: %APPDATA%\CueDeck (roaming), %LOCALAPPDATA%\CueDeck (crashes/temp/logs),
+    Documents\CueDeck (exports). MSI e zip portátil usam a mesma árvore via AppPaths.
+  - HKCU\Software\CueDeck\InstallDir aponta para INSTALLFOLDER (atalhos / suporte).
+  - O MSI NÃO cria nem limpa AppData/Local/Documents — a app cria no primeiro arranque.
+  - Associação: .cuedeck → ProgId CueDeck.Project (abrir com CueDeck.exe "%1").
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- Version via -d ProductVersion=… (Build-CueDeckMsi.ps1 lê CMakeLists.txt). -->
   <Product Id="*"
            Name="CueDeck"
            Language="2070"
+           Codepage="65001"
            Version="$(var.ProductVersion)"
            Manufacturer="CueDeck"
            UpgradeCode="A7C3E91B-4D2F-4A8E-9B1C-6E5D4F3A2B10">
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perMachine"
-             Description="CueDeck — pacote de desenvolvimento (sem drivers)"
-             Comments="AGPLv3. Não é certificação de hardware." />
+             Platform="x64"
+             Description="CueDeck - pacote de desenvolvimento (sem drivers)"
+             Comments="AGPLv3. Nao e certificacao de hardware." />
 
-    <MajorUpgrade DowngradeErrorMessage="Já existe uma versão mais recente do CueDeck." />
+    <MajorUpgrade DowngradeErrorMessage="Ja existe uma versao mais recente do CueDeck." />
     <MediaTemplate EmbedCab="yes" />
 
     <Feature Id="ProductFeature" Title="CueDeck" Level="1">
       <ComponentGroupRef Id="CueDeckFiles" />
+      <ComponentRef Id="CueDeckFileAssociation" />
     </Feature>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -40,7 +51,7 @@
     </Directory>
 
     <ComponentGroup Id="CueDeckFiles">
-      <Component Id="CueDeckExe" Directory="INSTALLFOLDER" Guid="B1C2D3E4-F5A6-4789-8ABC-DEF012345678">
+      <Component Id="CueDeckExe" Directory="INSTALLFOLDER" Guid="B1C2D3E4-F5A6-4789-8ABC-DEF012345678" Win64="yes">
         <File Id="CueDeckExeFile"
               Source="$(var.PortableDir)\CueDeck.exe"
               KeyPath="yes"
@@ -51,7 +62,7 @@
                   WorkingDirectory="INSTALLFOLDER"
                   Advertise="yes" />
         <RemoveFolder Id="RemoveAppPrograms" Directory="ApplicationProgramsFolder" On="uninstall" />
-        <RegistryValue Root="HKCU"
+        <RegistryValue Root="HKLM"
                        Key="Software\CueDeck"
                        Name="InstallDir"
                        Type="string"
@@ -59,21 +70,73 @@
                        KeyPath="no" />
       </Component>
 
-      <Component Id="CueDeckLicense" Directory="INSTALLFOLDER" Guid="C2D3E4F5-A6B7-4890-9BCD-EF0123456789">
+      <Component Id="CueDeckIconFile" Directory="INSTALLFOLDER" Guid="A1B2C3D4-E5F6-4789-9ABC-0123456789AB" Win64="yes">
+        <File Id="CueDeckIcoFile"
+              Source="$(var.PortableDir)\CueDeck.ico"
+              KeyPath="yes" />
+      </Component>
+
+      <Component Id="CueDeckLicense" Directory="INSTALLFOLDER" Guid="C2D3E4F5-A6B7-4890-9BCD-EF0123456789" Win64="yes">
         <File Id="LicenseFile" Source="$(var.PortableDir)\LICENSE" KeyPath="yes" />
       </Component>
 
-      <Component Id="CueDeckLicensesMd" Directory="INSTALLFOLDER" Guid="D3E4F5A6-B7C8-4901-ACDE-F01234567890">
+      <Component Id="CueDeckLicensesMd" Directory="INSTALLFOLDER" Guid="D3E4F5A6-B7C8-4901-ACDE-F01234567890" Win64="yes">
         <File Id="LicensesMdFile" Source="$(var.PortableDir)\licenses.md" KeyPath="yes" />
       </Component>
 
-      <Component Id="CueDeckManual" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BCDE-012345678901">
+      <Component Id="CueDeckManual" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BCDE-012345678901" Win64="yes">
         <File Id="ManualFile" Source="$(var.PortableDir)\manual-operador.md" KeyPath="yes" />
       </Component>
 
-      <Component Id="CueDeckLeiaMe" Directory="INSTALLFOLDER" Guid="F5A6B7C8-D9E0-4123-CDEF-123456789012">
+      <Component Id="CueDeckLeiaMe" Directory="INSTALLFOLDER" Guid="F5A6B7C8-D9E0-4123-CDEF-123456789012" Win64="yes">
         <File Id="LeiaMeFile" Source="$(var.PortableDir)\LEIA-ME.txt" KeyPath="yes" />
       </Component>
     </ComponentGroup>
+
+    <!--
+      ProgID + extensão .cuedeck (HKCR via WiX).
+      Verb open → "[INSTALLFOLDER]CueDeck.exe" "%1"
+      Ícone dos ficheiros .cuedeck no Explorador.
+    -->
+    <Component Id="CueDeckFileAssociation"
+               Directory="INSTALLFOLDER"
+               Guid="0F1E2D3C-4B5A-6978-9ABC-DEF012345678"
+               Win64="yes">
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\.cuedeck"
+                     Value="CueDeck.Project"
+                     Type="string"
+                     KeyPath="yes" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\.cuedeck"
+                     Name="Content Type"
+                     Value="application/x-cuedeck-project"
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\.cuedeck\OpenWithProgids"
+                     Name="CueDeck.Project"
+                     Value=""
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\CueDeck.Project"
+                     Value="Projecto CueDeck"
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\CueDeck.Project\DefaultIcon"
+                     Value="[INSTALLFOLDER]CueDeck.ico,0"
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\CueDeck.Project\shell"
+                     Value="open"
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\CueDeck.Project\shell\open"
+                     Value="Abrir"
+                     Type="string" />
+      <RegistryValue Root="HKLM"
+                     Key="Software\Classes\CueDeck.Project\shell\open\command"
+                     Value="&quot;[INSTALLFOLDER]CueDeck.exe&quot; &quot;%1&quot;"
+                     Type="string" />
+    </Component>
   </Product>
 </Wix>

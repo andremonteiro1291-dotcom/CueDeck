@@ -27,7 +27,7 @@ FxRackPanel::FxRackPanel(cuedeck::plugins::PluginCatalog& catalogIn)
   addAndMakeVisible(busLabel);
 
   warningLabel.setText(cuedeck::u8s(u8"Único sítio para inserts: IComponent / IAudioProcessor / edit controller. ")
-                       + cuedeck::u8s(u8"Sample rate e dispositivos: Configurações → Áudio. Patch: vista Saídas. ")
+                       + cuedeck::u8s(u8"Sample rate, dispositivos e patch: Configurações → Áudio. ")
                        + cuedeck::u8s(u8"Bus principal estéreo (2 canais); aux/sidechain desactivados. Host em processo."),
                        juce::dontSendNotification);
   warningLabel.setFont(segoe(11.0f));

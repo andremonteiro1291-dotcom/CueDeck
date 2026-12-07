@@ -1,4 +1,5 @@
 #include "persistence/ProjectStore.h"
+#include "persistence/UiWindowStateStore.h"
 #include "app/Utf8.h"
 
 #include <algorithm>
@@ -911,6 +912,8 @@ juce::var ProjectStore::toVar() const
   root->setProperty("midiClockOutEnabled", project.midiClockOutEnabled);
   root->setProperty("midiClockOutBpm", project.midiClockOutBpm);
   root->setProperty("primaryClockLossPolicy", project.primaryClockLossPolicy);
+  if (project.windowState.present)
+    root->setProperty("windowState", UiWindowStateStore::toVar(project.windowState));
   {
     juce::Array<juce::var> midi;
     for (const auto& b : project.midiBindings)
@@ -1087,6 +1090,8 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
   next.primaryClockLossPolicy = root.getProperty("primaryClockLossPolicy", "ContinueInternal").toString();
   if (next.primaryClockLossPolicy.isEmpty())
     next.primaryClockLossPolicy = "ContinueInternal";
+  if (root.hasProperty("windowState"))
+    next.windowState = UiWindowStateStore::fromVar(root["windowState"]);
   if (auto* midi = root["midiBindings"].getArray())
   {
     for (const auto& item : *midi)

@@ -1,6 +1,9 @@
 #include "app/AppSession.h"
+#include "app/AppPaths.h"
 #include "app/UpdateService.h"
 #include "app/Utf8.h"
+#include "persistence/ProjectPackage.h"
+#include "persistence/ProjectVersionHistory.h"
 #include "control/PrimaryClockLossPolicy.h"
 #include "media/MediaRelinker.h"
 
@@ -26,10 +29,12 @@ void AppSession::initialise()
       u8"A sessão anterior não fechou limpo. Projecto parado (sem autoplay). Ver backups .bak se preciso.");
   }
   recentStore.load();
+  appPreferences.load();
+  autoSaveAccumSec = 0.0;
   mediaRoot = juce::File(CUEDECK_SOURCE_DIR).getChildFile("assets/demo");
   demoWav = mediaRoot.getChildFile("sine_440.wav");
-  demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                  .getChildFile("cuedeck_demo_project.json");
+  demoProject = cuedeck::app::AppPaths::tempDirectory()
+                  .getChildFile("cuedeck_demo_project.cuedeck");
 
   auto project = cuedeck::persistence::ProjectStore::makeDemoProject();
   projectStore.setProject(project);
@@ -455,6 +460,83 @@ void AppSession::setMode(SessionMode next) noexcept
 void AppSession::tick(double deltaSec)
 {
   midiClockTx.advance(deltaSec);
+  maybeAutoSave(deltaSec);
+}
+
+std::vector<cuedeck::persistence::ProjectVersionHistory::Entry> AppSession::projectVersionHistory() const
+{
+  return cuedeck::persistence::ProjectVersionHistory::list(demoProject);
+}
+
+bool AppSession::restoreProjectVersion(const juce::File& historyEntry, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se restaura histórico de versões.");
+    statusMessage = error;
+    return false;
+  }
+  if (! cuedeck::persistence::ProjectVersionHistory::restoreEntry(demoProject, historyEntry, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+  if (! loadProjectFromFile(demoProject, error))
+    return false;
+  statusMessage = cuedeck::u8s(u8"Versão restaurada do histórico.");
+  return true;
+}
+
+void AppSession::setAutoSaveEnabled(bool enabled)
+{
+  appPreferences.setAutoSaveEnabled(enabled);
+  autoSaveAccumSec = 0.0;
+  statusMessage = enabled
+                    ? (cuedeck::u8s(u8"Auto-save activo: a cada ")
+                       + juce::String(appPreferences.autoSaveIntervalMinutes)
+                       + cuedeck::u8s(u8" min."))
+                    : cuedeck::u8s(u8"Auto-save desactivado (guardar manual).");
+}
+
+void AppSession::setAutoSaveIntervalMinutes(int minutes)
+{
+  appPreferences.setAutoSaveIntervalMinutes(minutes);
+  autoSaveAccumSec = 0.0;
+  if (appPreferences.autoSaveEnabled)
+    statusMessage = cuedeck::u8s(u8"Intervalo de auto-save: ")
+                    + juce::String(appPreferences.autoSaveIntervalMinutes)
+                    + cuedeck::u8s(u8" min.");
+}
+
+void AppSession::maybeAutoSave(double deltaSec)
+{
+  if (! appPreferences.autoSaveEnabled)
+  {
+    autoSaveAccumSec = 0.0;
+    return;
+  }
+  if (! projectStore.isDirty())
+  {
+    autoSaveAccumSec = 0.0;
+    return;
+  }
+  // Só grava se já existir um ficheiro de projecto permanente (não scratch de temp).
+  if (! demoProject.existsAsFile())
+    return;
+  if (demoProject.isAChildOf(AppPaths::tempDirectory()))
+    return;
+
+  autoSaveAccumSec += deltaSec;
+  const double intervalSec = (double) juce::jmax(1, appPreferences.autoSaveIntervalMinutes) * 60.0;
+  if (autoSaveAccumSec < intervalSec)
+    return;
+
+  autoSaveAccumSec = 0.0;
+  juce::String error;
+  if (saveProject(error))
+    statusMessage = cuedeck::u8s(u8"Auto-save: ") + demoProject.getFileName();
+  else if (error.isNotEmpty())
+    statusMessage = cuedeck::u8s(u8"Auto-save falhou: ") + error;
 }
 
 void AppSession::setPrimaryClockLossPolicy(const juce::String& policyId)
@@ -530,11 +612,127 @@ bool AppSession::saveProjectToFile(const juce::File& file, juce::String& error)
   }
   captureOutputEffectStates();
   projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
-  if (! projectStore.saveToFile(file, error))
+  const auto target = cuedeck::persistence::ProjectPackage::withProjectExtension(file);
+  if (! cuedeck::persistence::ProjectPackage::saveProjectOnly(projectStore, target, error))
     return false;
-  demoProject = file;
-  recentStore.touch(file);
-  statusMessage = cuedeck::u8s(u8"Projecto guardado: ") + file.getFileName();
+  demoProject = target;
+  cuedeck::media::MediaLibrary::setProjectRoot(demoProject.getParentDirectory());
+  recentStore.touch(demoProject);
+  {
+    juce::String histError;
+    cuedeck::persistence::ProjectVersionHistory::pushSnapshot(demoProject, histError);
+  }
+  statusMessage = cuedeck::u8s(u8"Projecto guardado (só ficheiro): ") + demoProject.getFileName();
+  return true;
+}
+
+bool AppSession::saveProjectWithLibrary(const juce::File& packageRootOrFile,
+                                        bool asZip,
+                                        juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se guarda pacote com biblioteca.");
+    statusMessage = error;
+    return false;
+  }
+  if (packageRootOrFile.getFullPathName().isEmpty())
+  {
+    error = cuedeck::u8s(u8"Caminho de pacote vazio.");
+    statusMessage = error;
+    return false;
+  }
+
+  captureOutputEffectStates();
+  projectStore.getProjectMutable().midiBindings = midiRouter.exportBindings();
+
+  cuedeck::persistence::PackageResult result;
+  if (asZip)
+  {
+    juce::File zipFile;
+    if (! cuedeck::persistence::ProjectPackage::saveProjectWithLibraryZip(
+          projectStore, packageRootOrFile, result, zipFile, error))
+    {
+      statusMessage = error;
+      return false;
+    }
+    demoProject = result.projectFile;
+    cuedeck::media::MediaLibrary::setProjectRoot(result.packageFolder);
+    recentStore.touch(demoProject);
+    statusMessage = cuedeck::u8s(u8"Pacote com biblioteca + ZIP: ")
+                    + juce::String(result.copiedFiles) + cuedeck::u8s(u8" ficheiro(s)")
+                    + (result.skippedMissing > 0
+                         ? (cuedeck::u8s(u8", ") + juce::String(result.skippedMissing)
+                            + cuedeck::u8s(u8" em falta"))
+                         : juce::String())
+                    + cuedeck::u8s(u8". ZIP: ") + zipFile.getFileName();
+    return true;
+  }
+
+  if (! cuedeck::persistence::ProjectPackage::saveProjectWithLibrary(
+        projectStore, packageRootOrFile, result, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+  demoProject = result.projectFile;
+  cuedeck::media::MediaLibrary::setProjectRoot(result.packageFolder);
+  recentStore.touch(demoProject);
+  {
+    juce::String histError;
+    cuedeck::persistence::ProjectVersionHistory::pushSnapshot(demoProject, histError);
+  }
+  statusMessage = cuedeck::u8s(u8"Pacote com biblioteca: ")
+                  + juce::String(result.copiedFiles) + cuedeck::u8s(u8" media em ")
+                  + result.packageFolder.getFullPathName()
+                  + (result.skippedMissing > 0
+                       ? (cuedeck::u8s(u8" (") + juce::String(result.skippedMissing)
+                          + cuedeck::u8s(u8" em falta)"))
+                       : juce::String());
+  return true;
+}
+
+std::vector<cuedeck::persistence::MissingMediaEntry> AppSession::missingAudioMedia() const
+{
+  return cuedeck::persistence::ProjectPackage::listMissingAudio(
+    projectStore.getProject(), demoProject.getParentDirectory());
+}
+
+bool AppSession::resolveMissingCueMedia(const juce::String& cueId,
+                                        const juce::File& replacement,
+                                        juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se substitui media em falta.");
+    statusMessage = error;
+    return false;
+  }
+  if (! cuedeck::persistence::ProjectPackage::replaceCueMediaPath(
+        projectStore.getProjectMutable(), cueId, replacement, error))
+  {
+    statusMessage = error;
+    return false;
+  }
+  projectStore.markDirty();
+  scheduler.setCues(projectStore.getProject().cues);
+
+  // Decisão: o resolvedor grava o novo caminho no ficheiro do projecto.
+  if (demoProject.existsAsFile() || demoProject.getParentDirectory().isDirectory())
+  {
+    juce::String saveError;
+    if (! projectStore.saveToFile(demoProject, saveError))
+    {
+      error = saveError.isNotEmpty()
+                ? saveError
+                : cuedeck::u8s(u8"Media actualizada em memória, mas falhou a gravação do projecto.");
+      statusMessage = error;
+      return false;
+    }
+  }
+
+  statusMessage = cuedeck::u8s(u8"Media substituída e projecto gravado: ")
+                  + replacement.getFileName();
   return true;
 }
 
@@ -549,9 +747,14 @@ bool AppSession::loadProjectFromFile(const juce::File& file, juce::String& error
     return false;
 
   demoProject = file;
+  cuedeck::media::MediaLibrary::setProjectRoot(demoProject.getParentDirectory());
   applyLoadedProjectState();
   recentStore.touch(file);
+  const auto missing = missingAudioMedia();
   statusMessage = cuedeck::u8s(u8"Projecto reaberto (sem autoplay).");
+  if (! missing.empty())
+    statusMessage += cuedeck::u8s(u8" ") + juce::String((int) missing.size())
+                     + cuedeck::u8s(u8" ficheiro(s) de media em falta.");
   return true;
 }
 
@@ -568,8 +771,8 @@ bool AppSession::resetToDemoProject(juce::String& error)
   projectStore.setProject(project);
   projectStore.markDirty();
   padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
-  demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                  .getChildFile("cuedeck_demo_project.json");
+  demoProject = cuedeck::app::AppPaths::tempDirectory()
+                  .getChildFile("cuedeck_demo_project.cuedeck");
   applyLoadedProjectState();
   statusMessage = cuedeck::u8s(u8"Projecto demo carregado (sem autoplay). Guardar como… para ficheiro permanente.");
   error.clear();
@@ -589,8 +792,8 @@ bool AppSession::resetToBlankProject(juce::String& error)
   projectStore.setProject(project);
   projectStore.markDirty();
   padBank.setPads({});
-  demoProject = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                  .getChildFile("cuedeck_blank_project.json");
+  demoProject = cuedeck::app::AppPaths::tempDirectory()
+                  .getChildFile("cuedeck_blank_project.cuedeck");
   applyLoadedProjectState();
   statusMessage = cuedeck::u8s(u8"Projecto vazio (só buses). Guardar como… para ficheiro permanente.");
   error.clear();
@@ -1273,9 +1476,7 @@ bool AppSession::exportDiagnostic(juce::File& outFile, juce::String& error)
                                : cuedeck::u8s(u8" → armStandby")));
   }
 
-  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                     .getChildFile("CueDeck");
-  dir.createDirectory();
+  const auto dir = AppPaths::documentsRoot();
   outFile = dir.getChildFile("diagnostico-"
                              + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
                              + ".md");
@@ -1308,9 +1509,8 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
          << cell(cue.mediaPath) << "\n";
   }
 
-  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                     .getChildFile("CueDeck");
-  if (! dir.createDirectory() && ! dir.isDirectory())
+  const auto dir = AppPaths::documentsRoot();
+  if (! dir.isDirectory())
   {
     error = cuedeck::u8s(u8"Não foi possível criar Documentos/CueDeck.");
     statusMessage = error;
@@ -1368,9 +1568,8 @@ bool AppSession::exportMidiMap(juce::File& outFile, juce::String& error)
          << (b.command.isNotEmpty() ? b.command : "(armStandby)") << "\n";
   }
 
-  const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                     .getChildFile("CueDeck");
-  if (! dir.createDirectory() && ! dir.isDirectory())
+  const auto dir = AppPaths::documentsRoot();
+  if (! dir.isDirectory())
   {
     error = cuedeck::u8s(u8"Não foi possível criar Documentos/CueDeck.");
     statusMessage = error;
@@ -2023,9 +2222,7 @@ PreflightResult AppSession::runPreflight()
 
 bool AppSession::startMasterRecording(juce::String& error)
 {
-  const auto directory = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                           .getChildFile("CueDeck")
-                           .getChildFile("Recordings");
+  const auto directory = AppPaths::ensureDirectory(AppPaths::documentsRoot().getChildFile("Recordings"));
   if (! audioEngine.startMasterRecording(directory, {}, 24, error))
   {
     statusMessage = error;

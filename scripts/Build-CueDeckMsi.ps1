@@ -7,34 +7,25 @@
   Exige o folder portátil (Package-CueDeckPortable.ps1). Se o WiX não estiver
   no PATH, sai com código 2 e mensagem clara — não inventa um MSI vazio.
   Com candle/light (WiX v3) ou wix (v4+), compila packaging/CueDeck.wxs.
-  A versão do MSI vem de `project(CueDeck VERSION …)` no CMakeLists.txt.
+  ProductVersion (WiX) = base SemVer (0.9.0). Display/nome do MSI usam a versão
+  completa derivada do Git (0.9.0+N) via Get-CueDeckVersion.ps1.
   Não assina Authenticode. Não instala drivers.
 #>
 param(
   [string]$PortableDir = "$PSScriptRoot\..\dist\CueDeck-portable",
   [string]$OutDir = "$PSScriptRoot\..\dist",
   [string]$WxsPath = "$PSScriptRoot\..\packaging\CueDeck.wxs",
-  [string]$CMakeLists = "$PSScriptRoot\..\CMakeLists.txt"
+  [string]$BuildDir = "$PSScriptRoot\..\build"
 )
 
 $ErrorActionPreference = "Stop"
 $PortableDir = (Resolve-Path $PortableDir).Path
 $WxsPath = (Resolve-Path $WxsPath).Path
-$CMakeLists = (Resolve-Path $CMakeLists).Path
 
-function Get-CueDeckVersion {
-  param([string]$Path)
-  $line = Select-String -Path $Path -Pattern 'project\s*\(\s*CueDeck\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)' |
-          Select-Object -First 1
-  if (-not $line) {
-    throw "Não foi possível ler a versão em $Path (project(CueDeck VERSION x.y.z))."
-  }
-  return $line.Matches[0].Groups[1].Value
-}
-
-$ProductVersion = Get-CueDeckVersion -Path $CMakeLists
+$ProductVersion = & "$PSScriptRoot\Get-CueDeckVersion.ps1" -BuildDir $BuildDir -BaseOnly
+$DisplayVersion = & "$PSScriptRoot\Get-CueDeckVersion.ps1" -BuildDir $BuildDir
 if ($ProductVersion -notmatch '^\d+\.\d+\.\d+$') {
-  throw "Versão inválida (semver major.minor.patch esperado): $ProductVersion"
+  throw "Versão base inválida (semver major.minor.patch esperado): $ProductVersion"
 }
 
 if (-not (Test-Path (Join-Path $PortableDir "CueDeck.exe"))) {
@@ -48,42 +39,58 @@ foreach ($required in @("LICENSE", "LEIA-ME.txt")) {
 }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$msiOut = Join-Path $OutDir "CueDeck-$ProductVersion-x64.msi"
+$msiFileStem = ("CueDeck-" + ($DisplayVersion -replace '[^0-9A-Za-z.+_-]', '_')) + "-x64"
+$msiOut = Join-Path $OutDir "$msiFileStem.msi"
 
-$wix = Get-Command wix -ErrorAction SilentlyContinue
+# CueDeck.wxs usa schema WiX v3 (2006/wi). Preferir candle/light 3.14.
+$wix3Bin = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
+$candlePath = Join-Path $wix3Bin "candle.exe"
+$lightPath = Join-Path $wix3Bin "light.exe"
 $candle = Get-Command candle -ErrorAction SilentlyContinue
 $light = Get-Command light -ErrorAction SilentlyContinue
+$wix = Get-Command wix -ErrorAction SilentlyContinue
 
-if (-not $wix -and -not $candle) {
+if (Test-Path $candlePath) { $candleExe = $candlePath }
+elseif ($candle) { $candleExe = $candle.Source }
+else { $candleExe = $null }
+
+if (Test-Path $lightPath) { $lightExe = $lightPath }
+elseif ($light) { $lightExe = $light.Source }
+else { $lightExe = $null }
+
+$useV3 = ($candleExe -and $lightExe)
+$wxsIsV3 = (Select-String -Path $WxsPath -Pattern 'schemas\.microsoft\.com/wix/2006/wi' -Quiet)
+
+if (-not $useV3 -and -not $wix) {
   Write-Host "WiX não está instalado neste PATH."
   Write-Host "O CueDeck overnight entrega o folder portátil, não um MSI."
   Write-Host "Ver docs/research/praticas-msi-wix.md e packaging/CueDeck.wxs."
   exit 2
 }
 
-Write-Host "Versão do produto: $ProductVersion"
+Write-Host "Versão do produto (WiX): $ProductVersion"
+Write-Host "Versão de display (Git): $DisplayVersion"
 
-if ($wix) {
+if ($useV3 -and $wxsIsV3) {
+  $obj = Join-Path $OutDir "CueDeck.wixobj"
+  Write-Host "WiX v3 (candle/light) detectado. A compilar $WxsPath ..."
+  & $candleExe -nologo -arch x64 "-dPortableDir=$PortableDir" "-dProductVersion=$ProductVersion" -out $obj $WxsPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "candle falhou com código $LASTEXITCODE"
+  }
+  & $lightExe -nologo -out $msiOut $obj
+  if ($LASTEXITCODE -ne 0) {
+    throw "light falhou com código $LASTEXITCODE"
+  }
+} elseif ($wix) {
   Write-Host "WiX CLI detectado. A compilar $WxsPath ..."
   & $wix.Source build $WxsPath -d PortableDir="$PortableDir" -d ProductVersion="$ProductVersion" -o $msiOut
   if ($LASTEXITCODE -ne 0) {
     throw "wix build falhou com código $LASTEXITCODE"
   }
 } else {
-  if (-not $light) {
-    Write-Host "candle encontrado sem light. Instale o WiX Toolset completo."
-    exit 2
-  }
-  $obj = Join-Path $OutDir "CueDeck.wixobj"
-  Write-Host "WiX v3 (candle/light) detectado. A compilar $WxsPath ..."
-  & $candle.Source -nologo -dPortableDir="$PortableDir" -dProductVersion="$ProductVersion" -out $obj $WxsPath
-  if ($LASTEXITCODE -ne 0) {
-    throw "candle falhou com código $LASTEXITCODE"
-  }
-  & $light.Source -nologo -out $msiOut $obj
-  if ($LASTEXITCODE -ne 0) {
-    throw "light falhou com código $LASTEXITCODE"
-  }
+  Write-Host "candle/light incompletos e sem wix CLI."
+  exit 2
 }
 
 if (-not (Test-Path $msiOut)) {

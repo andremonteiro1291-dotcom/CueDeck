@@ -3,6 +3,7 @@
 
 #include "ui/LookAndFeelTokens.h"
 #include "ui/UiRefreshGuard.h"
+#include "ui/views/RoutingView.h"
 
 namespace cuedeck::ui
 {
@@ -123,7 +124,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(openRecentButton);
   clearRecentButton.setColour(juce::TextButton::buttonColourId, surface);
   clearRecentButton.setColour(juce::TextButton::textColourOffId, text);
-  clearRecentButton.setTooltip(cuedeck::u8s(u8"Limpa a lista de recentes nesta máquina — não apaga ficheiros .json"));
+  clearRecentButton.setTooltip(cuedeck::u8s(u8"Limpa a lista de recentes nesta máquina — não apaga ficheiros .cuedeck"));
   clearRecentButton.onClick = [this]
   {
     if (onClearRecentProjects)
@@ -150,7 +151,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(resetBlankButton);
   exportDiagButton.setColour(juce::TextButton::buttonColourId, accent);
   exportDiagButton.setColour(juce::TextButton::textColourOffId, background);
-  exportDiagButton.setTooltip(cuedeck::u8s(u8"Markdown em Documentos/CueDeck — só local, sem telemetria; não substitui Guardar o .json"));
+  exportDiagButton.setTooltip(cuedeck::u8s(u8"Markdown em Documentos/CueDeck — só local, sem telemetria; não substitui Guardar o .cuedeck"));
   exportDiagButton.onClick = [this]
   {
     if (onExportDiagnostic)
@@ -160,7 +161,7 @@ SettingsView::SettingsView()
   exportCueSheetButton.setColour(juce::TextButton::buttonColourId, surface);
   exportCueSheetButton.setColour(juce::TextButton::textColourOffId, text);
   exportCueSheetButton.setTooltip(
-      cuedeck::u8s(u8"TSV da lista de cues (+ clipboard) — não substitui Guardar o projecto .json"));
+      cuedeck::u8s(u8"TSV da lista de cues (+ clipboard) — não substitui Guardar o projecto .cuedeck"));
   exportCueSheetButton.onClick = [this]
   {
     if (onExportCueSheet)
@@ -177,10 +178,36 @@ SettingsView::SettingsView()
       onExportMidiMap();
   };
   addAndMakeVisible(exportMidiMapButton);
+  autoSaveToggle.setTooltip(cuedeck::u8s(
+    u8"Guarda o .cuedeck automaticamente quando há alterações. Por omissão: só manual."));
+  autoSaveToggle.onClick = [this]
+  {
+    autoSaveIntervalBox.setEnabled(autoSaveToggle.getToggleState());
+    if (onAutoSaveEnabledChanged)
+      onAutoSaveEnabledChanged(autoSaveToggle.getToggleState());
+  };
+  addAndMakeVisible(autoSaveToggle);
+  autoSaveIntervalCaption.setText(cuedeck::u8s(u8"Intervalo (min)"), juce::dontSendNotification);
+  autoSaveIntervalCaption.setFont(segoe(12.0f));
+  autoSaveIntervalCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(autoSaveIntervalCaption);
+  autoSaveIntervalBox.addItem("1", 1);
+  autoSaveIntervalBox.addItem("2", 2);
+  autoSaveIntervalBox.addItem("5", 5);
+  autoSaveIntervalBox.addItem("10", 10);
+  autoSaveIntervalBox.addItem("15", 15);
+  autoSaveIntervalBox.addItem("30", 30);
+  autoSaveIntervalBox.setSelectedId(5, juce::dontSendNotification);
+  autoSaveIntervalBox.onChange = [this]
+  {
+    if (onAutoSaveIntervalChanged)
+      onAutoSaveIntervalChanged(autoSaveIntervalBox.getSelectedId());
+  };
+  addAndMakeVisible(autoSaveIntervalBox);
   copyProjectPathButton.setColour(juce::TextButton::buttonColourId, surface);
   copyProjectPathButton.setColour(juce::TextButton::textColourOffId, text);
   copyProjectPathButton.setTooltip(cuedeck::u8s(
-      u8"Copia o caminho absoluto do .json para a área de transferência — não guarda o projecto"));
+      u8"Copia o caminho absoluto do .cuedeck para a área de transferência — não guarda o projecto"));
   copyProjectPathButton.onClick = [this]
   {
     if (onCopyProjectPath)
@@ -296,6 +323,12 @@ SettingsView::SettingsView()
   secondaryStatusLabel.setMinimumHorizontalScale(0.65f);
   secondaryStatusLabel.setText(cuedeck::u8s(u8"Satélites: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(secondaryStatusLabel);
+
+  routingOutputsCaption.setText(cuedeck::u8s(u8"Patch de saídas (masters → canais)"),
+                                juce::dontSendNotification);
+  routingOutputsCaption.setFont(segoe(12.0f, juce::Font::bold));
+  routingOutputsCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(routingOutputsCaption);
 
   midiMapNote.setText(cuedeck::u8s(u8"MIDI: Note On 36=GO, 37=Stop, 38=Panic, 39=Pause, 40=avançar standby. Velocity 0 não dispara."),
                       juce::dontSendNotification);
@@ -750,6 +783,7 @@ SettingsView::SettingsView()
   }
   adopt(clockNote);
   adopt(secondaryStatusLabel);
+  adopt(routingOutputsCaption);
   adopt(midiMapNote);
   adopt(oscStatusLabel);
   adopt(remoteCaption);
@@ -802,6 +836,33 @@ SettingsView::SettingsView()
 
   wireDraftDirtyCallbacks();
   selectSection(Section::Audio);
+}
+
+SettingsView::~SettingsView()
+{
+  setRoutingPanel(nullptr);
+}
+
+void SettingsView::setRoutingPanel(juce::Component* panel)
+{
+  if (routingPanel != nullptr)
+    formHost.removeChildComponent(routingPanel);
+  routingPanel = panel;
+  if (routingPanel != nullptr)
+    formHost.addAndMakeVisible(*routingPanel);
+  updateSectionVisibility();
+  layoutFormHost();
+}
+
+void SettingsView::openAudioSection(bool scrollToRoutingOutputs)
+{
+  selectSection(Section::Audio);
+  if (scrollToRoutingOutputs && routingPanel != nullptr)
+  {
+    layoutFormHost();
+    const int targetY = juce::jmax(0, routingPanel->getY() - 8);
+    contentViewport.setViewPosition(0, targetY);
+  }
 }
 
 void SettingsView::markDraftDirty()
@@ -938,6 +999,13 @@ void SettingsView::layoutFormHost()
     rowDiag.removeFromLeft(8);
     exportMidiMapButton.setBounds(rowDiag.removeFromLeft(160));
     content.removeFromTop(8);
+    auto rowAuto = content.removeFromTop(28);
+    autoSaveToggle.setBounds(rowAuto.removeFromLeft(110));
+    rowAuto.removeFromLeft(10);
+    autoSaveIntervalCaption.setBounds(rowAuto.removeFromLeft(100));
+    rowAuto.removeFromLeft(6);
+    autoSaveIntervalBox.setBounds(rowAuto.removeFromLeft(80));
+    content.removeFromTop(8);
     auto rowPath = content.removeFromTop(28);
     copyProjectPathButton.setBounds(rowPath.removeFromLeft(220));
     rowPath.removeFromLeft(8);
@@ -982,7 +1050,19 @@ void SettingsView::layoutFormHost()
     clockNote.setBounds(content.removeFromTop(28));
     content.removeFromTop(4);
     secondaryStatusLabel.setBounds(content.removeFromTop(22));
-    content.removeFromTop(8);
+    content.removeFromTop(12);
+    routingOutputsCaption.setBounds(content.removeFromTop(20));
+    content.removeFromTop(6);
+    if (routingPanel != nullptr)
+    {
+      const int routingH = dynamic_cast<RoutingView*>(routingPanel) != nullptr
+                             ? static_cast<RoutingView*>(routingPanel)->preferredContentHeight()
+                             : 420;
+      routingPanel->setBounds(content.removeFromTop(routingH).withWidth(usableW));
+      routingPanel->setSize(routingPanel->getWidth(), routingH);
+      routingPanel->resized();
+      content.removeFromTop(12);
+    }
     {
       auto pfRow = content.removeFromTop(24);
       preflightToggle.setBounds(pfRow.removeFromLeft(140));
@@ -1581,15 +1661,28 @@ juce::String SettingsView::getSelectedMidiOutputName() const
   return {};
 }
 
+void SettingsView::setAutoSaveState(bool enabled, int intervalMinutes)
+{
+  autoSaveToggle.setToggleState(enabled, juce::dontSendNotification);
+  const int id = autoSaveIntervalBox.getNumItems() > 0
+                   ? juce::jlimit(1, 30, intervalMinutes)
+                   : 5;
+  if (autoSaveIntervalBox.indexOfItemId(id) >= 0)
+    autoSaveIntervalBox.setSelectedId(id, juce::dontSendNotification);
+  else
+    autoSaveIntervalBox.setSelectedId(5, juce::dontSendNotification);
+  autoSaveIntervalBox.setEnabled(enabled);
+}
+
 juce::String SettingsView::sectionHintText(Section section)
 {
   switch (section)
   {
     case Section::Geral:
-      return cuedeck::u8s(u8"Projecto, recentes, exportações, backup e snapshots (só gains).");
+      return cuedeck::u8s(u8"Projecto, recentes, auto-save, exportações, backup e snapshots.");
     case Section::Audio:
-      return cuedeck::u8s(u8"Dispositivos, sample rate, buffer, preflight check e gravação. ")
-             + cuedeck::u8s(u8"Inserts VST3: vista Mixer. Patch de saídas: vista Saídas.");
+      return cuedeck::u8s(u8"Dispositivos, sample rate, buffer, patch de saídas, preflight e gravação. ")
+             + cuedeck::u8s(u8"Inserts VST3: vista Mixer.");
     case Section::Midi:
       return cuedeck::u8s(u8"Portas MIDI, Learn e Clock. Sem fallback silencioso de dispositivo.");
     case Section::Remoto:
@@ -1672,6 +1765,10 @@ void SettingsView::updateSectionVisibility()
   exportDiagButton.setVisible(geral);
   exportCueSheetButton.setVisible(geral);
   exportMidiMapButton.setVisible(geral);
+  autoSaveToggle.setVisible(geral);
+  autoSaveIntervalCaption.setVisible(geral);
+  autoSaveIntervalBox.setVisible(geral);
+  autoSaveIntervalBox.setEnabled(autoSaveToggle.getToggleState());
   copyProjectPathButton.setVisible(geral);
   restoreBackupButton.setVisible(geral);
   relinkMediaButton.setVisible(geral);
@@ -1696,6 +1793,9 @@ void SettingsView::updateSectionVisibility()
   }
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
+  routingOutputsCaption.setVisible(audio);
+  if (routingPanel != nullptr)
+    routingPanel->setVisible(audio);
   preflightToggle.setVisible(audio);
   jumpPreflightCueButton.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);

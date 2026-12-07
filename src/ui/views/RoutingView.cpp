@@ -118,6 +118,35 @@ RoutingView::RoutingView()
   updateEndpointDependentUi();
 }
 
+void RoutingView::setEmbeddedInSettings(bool embedded)
+{
+  embeddedInSettings = embedded;
+  titleLabel.setVisible(! embedded);
+  noteLabel.setText(embedded
+                      ? cuedeck::u8s(u8"Patch do host: cada master → slot activo e canais físicos. "
+                                    u8"Inserts VST3: Mixer. Sem fallback silencioso se o endpoint faltar.")
+                      : cuedeck::u8s(u8"Patch do host: cada master vai a um slot activo e a canais físicos. ")
+                        + cuedeck::u8s(u8"Dispositivos e sample rate: Configurações → Áudio. ")
+                        + cuedeck::u8s(u8"Inserts VST3: Mixer. Sem fallback silencioso se o endpoint faltar."),
+                    juce::dontSendNotification);
+  resized();
+  repaint();
+}
+
+int RoutingView::preferredContentHeight() const
+{
+  int h = embeddedInSettings ? 6 : 14 + 24 + 4;
+  h += 40 + 18;
+  if (clockWarningLabel.isVisible())
+    h += 18;
+  if (lockedNote.isVisible())
+    h += 20;
+  h += 8 + 16 + 30 + 16 + 30 + 16 + 32 + 8 + 32;
+  h += juce::jmax(1, (int) rows.size()) * 36;
+  h += 14;
+  return h;
+}
+
 void RoutingView::setShowLockedHint(bool locked)
 {
   showLocked = locked;
@@ -126,10 +155,13 @@ void RoutingView::setShowLockedHint(bool locked)
          &busBox, &endpointBox, &nameEditor, &leftChannel, &rightChannel, &applyButton })
     component->setEnabled(! locked);
   updateEndpointDependentUi();
-  titleLabel.setText(locked
-                       ? cuedeck::u8s(u8"Saídas de áudio — Espetáculo")
-                       : cuedeck::u8s(u8"Routing — Masters → dispositivos"),
-                     juce::dontSendNotification);
+  if (! embeddedInSettings)
+  {
+    titleLabel.setText(locked
+                         ? cuedeck::u8s(u8"Saídas de áudio — Espetáculo")
+                         : cuedeck::u8s(u8"Routing — Masters → dispositivos"),
+                       juce::dontSendNotification);
+  }
   resized();
 }
 
@@ -246,11 +278,14 @@ void RoutingView::paint(juce::Graphics& g)
 {
   using namespace tokens;
 
-  g.fillAll(background);
-  g.setColour(panel);
-  g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f);
-  g.setColour(border);
-  g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f, 1.0f);
+  if (! embeddedInSettings)
+  {
+    g.fillAll(background);
+    g.setColour(panel);
+    g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 10.0f, 1.0f);
+  }
 
   if (tableBounds.isEmpty())
     return;
@@ -334,9 +369,12 @@ void RoutingView::paint(juce::Graphics& g)
 
 void RoutingView::resized()
 {
-  auto area = getLocalBounds().reduced(14);
-  titleLabel.setBounds(area.removeFromTop(24));
-  area.removeFromTop(4);
+  auto area = getLocalBounds().reduced(embeddedInSettings ? 0 : 14);
+  if (! embeddedInSettings)
+  {
+    titleLabel.setBounds(area.removeFromTop(24));
+    area.removeFromTop(4);
+  }
   noteLabel.setBounds(area.removeFromTop(40));
   hardwareInfoLabel.setBounds(area.removeFromTop(18));
   if (clockWarningLabel.isVisible())

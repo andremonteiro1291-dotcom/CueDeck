@@ -6,6 +6,7 @@
 
 #include "app/AppSession.h"
 #include "app/UpdateService.h"
+#include "persistence/UiWindowStateStore.h"
 #include "ui/SideNav.h"
 #include "ui/LookAndFeelTokens.h"
 #include "ui/TopBar.h"
@@ -15,6 +16,7 @@
 #include "ui/views/CuesView.h"
 #include "ui/views/MixerView.h"
 #include "ui/views/PadsView.h"
+#include "ui/views/LibraryView.h"
 #include "ui/views/RoutingView.h"
 #include "ui/views/SettingsView.h"
 #include "ui/views/StartupWelcomePanel.h"
@@ -36,6 +38,9 @@ public:
 
   /** true = pode sair já; false = diálogo assíncrono em curso (callback chama quit). */
   bool requestQuit(std::function<void()> onConfirmed);
+
+  /** Abre .cuedeck / .json (duplo-clique / CLI). Devolve false se falhar. */
+  bool openProjectFromPath(const juce::File& file, juce::String& error);
 
   juce::StringArray getMenuBarNames() override;
   juce::PopupMenu getMenuForIndex(int topLevelIndex, const juce::String& menuName) override;
@@ -64,6 +69,7 @@ private:
   void refreshAll();
   void showView(cuedeck::app::AppView view);
   void wireCallbacks();
+  void wireLibraryPanel(CueLibraryPanel& panel);
   void layoutCuesWorkspace(juce::Rectangle<int> area);
   void styleMixerToggle();
   void applyLibraryMediaPath(const juce::String& path);
@@ -76,7 +82,14 @@ private:
   void onPanic();
   void onSave();
   void onSaveAs();
+  /** Guarda projecto + pasta media/ (ZIP opcional no diálogo). */
+  void onSaveWithLibrary();
   void onLoad();
+  /** Após abrir: pedir substituição e gravar o projecto se o utilizador localizar ficheiros. */
+  void promptResolveMissingMedia();
+  cuedeck::persistence::UiWindowState captureWindowState() const;
+  void applyWindowState(const cuedeck::persistence::UiWindowState& state);
+  void persistWindowStateEverywhere();
   void onOpenPlugin();
   juce::String effectChainStatus(const juce::String& busId);
   void onImportCueMedia();
@@ -93,12 +106,15 @@ private:
     cmdFileOpen,
     cmdFileSave,
     cmdFileSaveAs,
+    cmdFileSaveWithLibrary,
+    cmdFileHistoryBase = 900, // 900…909 = até 10 versões
     cmdFileImport,
     cmdFileQuit,
     cmdViewCues,
     cmdViewPads,
     cmdViewMixer,
     cmdViewRouting,
+    cmdViewBiblioteca,
     cmdViewSettings,
     cmdPanelLibrary,
     cmdPanelInspector,
@@ -133,12 +149,12 @@ private:
   WorkspaceDivider libraryDivider, inspectorDivider, mixerDivider;
   bool libraryOpen = false, inspectorOpen = true;
   int libraryWidth = 240, inspectorWidth = 360, mixerHeight = 236;
-  juce::ApplicationProperties layoutProperties;
   std::unique_ptr<juce::FileChooser> libraryChooser;
   bool cuesMixerOpen = false;
 
   PadsView padsView;
   MixerView mixerView;
+  LibraryView libraryView;
   RoutingView routingView;
   SettingsView settingsView;
   StartupWelcomePanel startupWelcome;
@@ -154,6 +170,8 @@ private:
   double autosaveAccumSec { 0.0 };
   int lastHighlightedPad { -1 };
   bool quitDialogOpen { false };
+  /** Cue ids saltados no resolvedor de media nesta sessão. */
+  juce::StringArray skippedMissingCueIds;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

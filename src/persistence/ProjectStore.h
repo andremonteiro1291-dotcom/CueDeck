@@ -26,7 +26,8 @@ struct PluginDefinition
   juce::String id;
   juce::String name;
   juce::String pluginIdentifier; // absolute .vst3 path (host module path)
-  juce::String stateXml;         // Base64 IComponent state
+  /** Preset/estado VST3 embutido no .cuedeck (Base64 IComponent) — não ficheiro à parte. */
+  juce::String stateXml;
   bool enabled = true;           // host insert bypass (not the plug-in kIsBypass parameter)
 };
 
@@ -131,6 +132,25 @@ struct SnapshotDefinition
   std::vector<BusGainSnapshot> busGains;
 };
 
+/** Estado da janela / painéis (também espelhado por máquina em AppData). */
+struct UiWindowState
+{
+  bool present = false;
+  int layoutVersion = 2;
+  bool playbackOpen = false;
+  bool libraryOpen = false;
+  bool inspectorOpen = true;
+  bool mixerOpen = false;
+  int libraryWidth = 240;
+  int inspectorWidth = 360;
+  int mixerHeight = 236;
+  int windowX = -1;
+  int windowY = -1;
+  int windowW = 1440;
+  int windowH = 900;
+  bool windowMaximised = false;
+};
+
 struct Project
 {
   int schemaVersion = 2;
@@ -138,6 +158,8 @@ struct Project
   juce::String name;
   int sampleRate = 48000;
   int bufferSize = 256;
+  /** Opcional no JSON; se present=false ao abrir, usa estado por máquina. */
+  UiWindowState windowState;
   /** Até 4 slots; o master clock é o relógio do motor. */
   std::vector<DeviceSlotDefinition> deviceSlots;
   /** Fade de omissão do Stop All (segundos). 0 = ~100 ms no dispatcher. */

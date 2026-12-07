@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(CueDeck VERSION 0.1.0 LANGUAGES C CXX)
+# Versão a partir de git describe (tag vX.Y.Z + commits). Fallback 0.9.0.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CueDeckGitVersion.cmake")
+
+project(CueDeck VERSION ${CUEDECK_VERSION_BASE} LANGUAGES C CXX)
+
+# Artefactos legíveis por scripts (MSI / GitHub Release) sem re-parse do CMakeLists.
+file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_version_base.txt" "${CUEDECK_VERSION_BASE}\n")
+file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_version_full.txt" "${CUEDECK_VERSION_FULL}\n")
+file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_git_describe.txt" "${CUEDECK_GIT_DESCRIBE}\n")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -49,6 +57,10 @@ string(REPLACE "\\" "/" CUEDECK_SOURCE_DIR_POSIX "${CMAKE_SOURCE_DIR}")
 
 target_sources(CueDeck PRIVATE
   src/app/Main.cpp
+  src/app/CrashDump.cpp
+  src/app/CrashDump.h
+  src/app/AppPaths.cpp
+  src/app/AppPaths.h
   src/app/AppSession.cpp
   src/app/AppSession.h
   src/app/AppView.h
@@ -73,6 +85,8 @@ target_sources(CueDeck PRIVATE
   src/ui/views/CueInspector.h
   src/ui/views/CueLibraryPanel.cpp
   src/ui/views/CueLibraryPanel.h
+  src/ui/views/LibraryView.cpp
+  src/ui/views/LibraryView.h
   src/ui/views/PadsView.cpp
   src/ui/views/PadsView.h
   src/ui/views/MixerView.cpp
@@ -87,6 +101,14 @@ target_sources(CueDeck PRIVATE
   src/ui/views/StartupWelcomePanel.h
   src/persistence/ProjectStore.cpp
   src/persistence/ProjectStore.h
+  src/persistence/ProjectPackage.cpp
+  src/persistence/ProjectPackage.h
+  src/persistence/AppPreferences.cpp
+  src/persistence/AppPreferences.h
+  src/persistence/ProjectVersionHistory.cpp
+  src/persistence/ProjectVersionHistory.h
+  src/persistence/UiWindowStateStore.cpp
+  src/persistence/UiWindowStateStore.h
   src/persistence/RecentProjectsStore.cpp
   src/persistence/RecentProjectsStore.h
   src/diagnostics/DiagnosticExport.cpp
@@ -183,8 +205,8 @@ target_compile_definitions(CueDeck PRIVATE
   JUCE_DISPLAY_SPLASH_SCREEN=0
   JUCE_REPORT_APP_USAGE=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_PRODUCT_NAME>"
-  # Fonte única: property JUCE_VERSION (= PROJECT_VERSION / juce_add_gui_app VERSION).
-  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_VERSION>"
+  # Display SemVer completo (ex. 0.9.0+3). File/MSI usam PROJECT_VERSION (base).
+  JUCE_APPLICATION_VERSION_STRING="${CUEDECK_VERSION_FULL}"
   CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
   CUEDECK_WITH_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
 )
@@ -208,6 +230,22 @@ if(MSVC)
   # Fonte UTF-8 em todos os alvos: literais com acentos (pt-PT) sem mojibake.
   add_compile_options(/utf-8)
   target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
+
+  # Manifesto Win10/11 + DPI (substitui o manifesto por omissão do linker quando possível).
+  set(CUEDECK_WIN_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/CueDeck.manifest")
+  target_sources(CueDeck PRIVATE "${CUEDECK_WIN_MANIFEST}")
+  set_source_files_properties("${CUEDECK_WIN_MANIFEST}" PROPERTIES VS_TOOL_OVERRIDE "Manifest")
+  set_property(TARGET CueDeck PROPERTY VS_DPI_AWARE "PerMonitor")
+
+  # PDB em Release para simbolicar mini-dumps de campo.
+  target_compile_options(CueDeck PRIVATE $<$<CONFIG:Release>:/Zi>)
+  target_link_options(CueDeck PRIVATE
+    $<$<CONFIG:Release>:/DEBUG>
+    $<$<CONFIG:Release>:/OPT:REF>
+    $<$<CONFIG:Release>:/OPT:ICF>
+    "/MANIFEST:EMBED"
+    "/MANIFESTINPUT:${CUEDECK_WIN_MANIFEST}"
+  )
 endif()
 
 enable_testing()

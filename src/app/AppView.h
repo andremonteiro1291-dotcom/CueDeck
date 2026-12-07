@@ -8,6 +8,7 @@ enum class AppView
   Pads,
   Mixer,
   Routing,
+  Biblioteca,
   Settings
 };
 }

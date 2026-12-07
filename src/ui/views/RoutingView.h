@@ -41,6 +41,9 @@ public:
   void setDevices(const juce::StringArray& devices);
   /** Estado do hardware aberto por slot (até 4). */
   void setSlotHardware(const std::vector<SlotHardwareInfo>& slots);
+  /** Embebido em Configurações → Áudio (sem título duplicado). */
+  void setEmbeddedInSettings(bool embedded);
+  int preferredContentHeight() const;
   std::function<void(const juce::String&, const juce::String&, const juce::String&,
                      const juce::String&, int, int)> onApplyOutput;
 
@@ -72,6 +75,7 @@ private:
   std::vector<SlotHardwareInfo> slotHardware;
   bool secondaryDeviceOpen { false };
   bool showLocked = false;
+  bool embeddedInSettings { false };
 
   struct Row
   {

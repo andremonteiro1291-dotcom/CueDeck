@@ -84,6 +84,33 @@ void MediaLibrary::scanDemoFolder(const juce::File& root)
             { return a.relativePath.compareIgnoreCase(b.relativePath) < 0; });
 }
 
+juce::File& MediaLibrary::projectRootMutable()
+{
+  static juce::File root;
+  return root;
+}
+
+void MediaLibrary::setProjectRoot(const juce::File& projectDir)
+{
+  projectRootMutable() = projectDir.isDirectory() ? projectDir : juce::File();
+}
+
+juce::File MediaLibrary::projectRoot()
+{
+  return projectRootMutable();
+}
+
+MediaLibrary::ScopedProjectRoot::ScopedProjectRoot(const juce::File& projectDir)
+  : previous(projectRootMutable())
+{
+  setProjectRoot(projectDir);
+}
+
+MediaLibrary::ScopedProjectRoot::~ScopedProjectRoot()
+{
+  projectRootMutable() = previous;
+}
+
 juce::File MediaLibrary::resolvePath(const juce::String& relativeOrAbsolute)
 {
   if (relativeOrAbsolute.isEmpty())
@@ -94,6 +121,18 @@ juce::File MediaLibrary::resolvePath(const juce::String& relativeOrAbsolute)
 
   if (! isSafeRelativeMediaPath(relativeOrAbsolute))
     return {};
+
+  // Pacote: relativo à pasta do .cuedeck (ex. media/foo.wav).
+  const auto proj = projectRootMutable();
+  if (proj.isDirectory())
+  {
+    const auto resolved = proj.getChildFile(relativeOrAbsolute);
+    if ((resolved.isAChildOf(proj) || resolved == proj) && resolved.existsAsFile())
+      return resolved;
+    // Mesmo sem existir, devolver candidato para detecção de em falta.
+    if (resolved.isAChildOf(proj) || resolved == proj)
+      return resolved;
+  }
 
   const auto root = juce::File(CUEDECK_SOURCE_DIR);
   const auto resolved = root.getChildFile(relativeOrAbsolute);

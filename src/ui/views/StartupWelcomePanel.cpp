@@ -65,7 +65,7 @@ StartupWelcomePanel::StartupWelcomePanel()
     if (onOpenOtherProject)
       onOpenOtherProject();
   };
-  openOtherButton.setTooltip(cuedeck::u8s(u8"Escolher um ficheiro .json de projecto CueDeck"));
+  openOtherButton.setTooltip(cuedeck::u8s(u8"Escolher um ficheiro .cuedeck (ou .json legado)"));
   stylePrimary(openOtherButton, true);
   addAndMakeVisible(openOtherButton);
 
@@ -74,7 +74,7 @@ StartupWelcomePanel::StartupWelcomePanel()
     if (onNewBlankProject)
       onNewBlankProject();
   };
-  newBlankButton.setTooltip(cuedeck::u8s(u8"Projecto vazio só com buses — depois use Guardar como…"));
+  newBlankButton.setTooltip(cuedeck::u8s(u8"Projecto vazio só com buses — depois Guardar projecto ou com biblioteca"));
   stylePrimary(newBlankButton, false);
   addAndMakeVisible(newBlankButton);
 
@@ -87,7 +87,7 @@ StartupWelcomePanel::StartupWelcomePanel()
   stylePrimary(templateButton, false);
   addAndMakeVisible(templateButton);
 
-  footerNote.setText(cuedeck::u8s(u8"Pode mudar de projecto mais tarde em Ficheiro ou Configurações → Geral."),
+  footerNote.setText(cuedeck::u8s(u8"Depois: Guardar projecto (.cuedeck) ou Guardar com biblioteca (pasta media/)."),
                      juce::dontSendNotification);
   footerNote.setFont(segoe(11.0f));
   footerNote.setColour(juce::Label::textColourId, textSecondary);

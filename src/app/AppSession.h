@@ -18,7 +18,10 @@
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "diagnostics/DiagnosticExport.h"
+#include "persistence/AppPreferences.h"
+#include "persistence/ProjectPackage.h"
 #include "persistence/ProjectStore.h"
+#include "persistence/ProjectVersionHistory.h"
 #include "persistence/RecentProjectsStore.h"
 #include "platform/WindowsSleepGuard.h"
 #include "plugins/PluginHostController.h"
@@ -104,8 +107,21 @@ public:
   bool moveOutputEffect(const juce::String& busId, int effectIndex, int delta, juce::String& error);
   /** Copia stateXml das instâncias carregadas para o projecto (antes de guardar). */
   void captureOutputEffectStates();
-  /** Guarda para um ficheiro escolhido e passa a ser o projecto actual. */
+  /** Guarda só o ficheiro de projecto (sem copiar media). */
   bool saveProjectToFile(const juce::File& file, juce::String& error);
+  /**
+   * Guarda projecto + biblioteca numa pasta (media/ + caminhos relativos).
+   * asZip=true cria também um .zip ao lado da pasta.
+   */
+  bool saveProjectWithLibrary(const juce::File& packageRootOrFile,
+                              bool asZip,
+                              juce::String& error);
+  /** Media de áudio em falta no projecto actual (após abrir). */
+  std::vector<cuedeck::persistence::MissingMediaEntry> missingAudioMedia() const;
+  /** Substitui o ficheiro de uma cue em falta; marca dirty. */
+  bool resolveMissingCueMedia(const juce::String& cueId,
+                              const juce::File& replacement,
+                              juce::String& error);
   bool loadProject(juce::String& error);
   /** Reabre a partir de .bak1–.bak3 junto do projecto. Sem autoplay. */
   bool restoreProjectFromBackup(juce::String& error);
@@ -253,7 +269,20 @@ public:
   /** Grava no projecto as ligações MIDI actuais (após Learn). */
   void persistMidiBindings();
 
+  /** Preferências da app (auto-save, etc.). Fora do .cuedeck. */
+  cuedeck::persistence::AppPreferences& preferences() noexcept { return appPreferences; }
+  const cuedeck::persistence::AppPreferences& preferences() const noexcept { return appPreferences; }
+  void setAutoSaveEnabled(bool enabled);
+  void setAutoSaveIntervalMinutes(int minutes);
+  bool isAutoSaveEnabled() const noexcept { return appPreferences.autoSaveEnabled; }
+  int autoSaveIntervalMinutes() const noexcept { return appPreferences.autoSaveIntervalMinutes; }
+
+  /** Histórico FIFO (máx. 10) em Local\CueDeck\history\. */
+  std::vector<cuedeck::persistence::ProjectVersionHistory::Entry> projectVersionHistory() const;
+  bool restoreProjectVersion(const juce::File& historyEntry, juce::String& error);
+
 private:
+  void maybeAutoSave(double deltaSec);
   void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
   void openMidiInputFromPreference();
   bool openMidiInputById(const juce::String& deviceId,
@@ -285,6 +314,8 @@ private:
   static constexpr int kRemoteControlPort = 8765;
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::persistence::RecentProjectsStore recentStore;
+  cuedeck::persistence::AppPreferences appPreferences;
+  double autoSaveAccumSec = 0.0;
   cuedeck::audio::AudioEngine audioEngine;
   cuedeck::cues::CueScheduler scheduler;
   cuedeck::cues::PadBank padBank;

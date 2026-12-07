@@ -29,6 +29,11 @@ Copy-Item $exe (Join-Path $OutDir "CueDeck.exe")
 Get-ChildItem $BuildDir -Filter "*.dll" -ErrorAction SilentlyContinue |
   ForEach-Object { Copy-Item $_.FullName $OutDir }
 
+$icoSrc = Join-Path $PSScriptRoot "..\docs\CueDeck_Logo_Pads\ICO\CueDeck.ico"
+if (Test-Path $icoSrc) {
+  Copy-Item $icoSrc (Join-Path $OutDir "CueDeck.ico")
+}
+
 $demoSrc = Join-Path $PSScriptRoot "..\assets\demo"
 Get-ChildItem $demoSrc -File -ErrorAction SilentlyContinue |
   Where-Object { $_.Name -notlike "imported*" } |

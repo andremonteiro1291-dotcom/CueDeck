@@ -1,4 +1,5 @@
 #include "persistence/RecentProjectsStore.h"
+#include "app/AppPaths.h"
 #include "app/Utf8.h"
 
 #include <algorithm>
@@ -7,9 +8,7 @@ namespace cuedeck::persistence
 {
 juce::File RecentProjectsStore::preferencesFile() const
 {
-  return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-    .getChildFile("CueDeck")
-    .getChildFile("recent-projects.json");
+  return cuedeck::app::AppPaths::roamingRoot().getChildFile("recent-projects.json");
 }
 
 void RecentProjectsStore::load()

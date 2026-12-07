@@ -1,4 +1,5 @@
 #include "app/UpdateService.h"
+#include "app/AppPaths.h"
 #include "app/Utf8.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -205,8 +206,8 @@ bool UpdateService::launchInstaller(const juce::File& downloaded, const ReleaseI
     return true;
   }
 
-  // ZIP / portátil: extrair ao lado e pedir ao utilizador para substituir após fechar.
-  const auto destDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+  // ZIP / portátil: extrair sob Local\CueDeck\temp e pedir substituição após fechar.
+  const auto destDir = AppPaths::tempDirectory()
                            .getChildFile("CueDeck-update-" + info.version);
   destDir.deleteRecursively();
   destDir.createDirectory();
@@ -275,7 +276,7 @@ void UpdateService::downloadAndInstall(const ReleaseInfo& info,
     }
     else
     {
-      const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+      const auto temp = AppPaths::tempDirectory()
                             .getChildFile("CueDeck-" + info.assetName);
       temp.deleteFile();
 

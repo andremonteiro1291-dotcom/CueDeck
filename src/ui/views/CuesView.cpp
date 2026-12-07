@@ -209,6 +209,24 @@ CuesView::CuesView()
   list.setClickingTogglesRowSelection(false);
   list.setOutlineThickness(0);
   list.addKeyListener(this);
+  list.setTooltip(cuedeck::u8s(u8"Arraste uma cue para reordenar (bloqueado com filtro ou em Espetáculo)."));
+  list.onInterested = [this](const juce::DragAndDropTarget::SourceDetails& details)
+  {
+    return canReorderByDrag() && isCueReorderDrag(details.description.toString());
+  };
+  list.onDragMove = [this](const juce::DragAndDropTarget::SourceDetails& details)
+  {
+    handleCueReorderDragMove(details);
+  };
+  list.onDropped = [this](const juce::DragAndDropTarget::SourceDetails& details)
+  {
+    handleCueReorderDrop(details);
+  };
+  list.onDragExit = [this]
+  {
+    list.dragInsertRow = -1;
+  };
+  list.onPaintInsertLine = [this](juce::Graphics& g) { paintCueReorderInsertLine(g); };
   addAndMakeVisible(list);
 }
 
@@ -1045,6 +1063,104 @@ void CuesView::prepareCue(int cueIndex)
   list.repaint();
   if (onArmStandby)
     onArmStandby(cueIndex);
+}
+
+bool CuesView::canReorderByDrag() const
+{
+  // Com filtro activo a ordem visível ≠ ordem do projecto — só permitir sem filtro.
+  return ! liveShowHint && filterEditor.getText().trim().isEmpty();
+}
+
+bool CuesView::isCueReorderDrag(const juce::String& description)
+{
+  return description.startsWith("cuedeck-cue:");
+}
+
+int CuesView::cueIndexFromDragDescription(const juce::var& description) const
+{
+  const auto text = description.toString();
+  if (! isCueReorderDrag(text))
+    return -1;
+  const auto cueId = text.fromFirstOccurrenceOf("cuedeck-cue:", false, false);
+  for (int i = 0; i < (int) cues.size(); ++i)
+    if (cues[(size_t) i].id == cueId)
+      return i;
+  return -1;
+}
+
+juce::var CuesView::getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe)
+{
+  if (! canReorderByDrag() || rowsToDescribe.size() != 1)
+    return {};
+  const int row = rowsToDescribe[0];
+  const int cueIndex = cueIndexForRow(row);
+  if (cueIndex < 0)
+    return {};
+  return juce::var("cuedeck-cue:" + cues[(size_t) cueIndex].id);
+}
+
+bool CuesView::mayDragToExternalWindows() const
+{
+  // Reordenação interna: não arrastar cues para fora da aplicação.
+  return false;
+}
+
+void CuesView::handleCueReorderDragMove(const juce::DragAndDropTarget::SourceDetails& details)
+{
+  if (! canReorderByDrag())
+  {
+    list.dragInsertRow = -1;
+    return;
+  }
+  const auto pos = details.localPosition;
+  const int insertRow = list.getInsertionIndexForPosition(pos.x, pos.y);
+  if (insertRow == list.dragInsertRow)
+    return;
+  list.dragInsertRow = insertRow;
+  list.repaint();
+}
+
+void CuesView::handleCueReorderDrop(const juce::DragAndDropTarget::SourceDetails& details)
+{
+  list.dragInsertRow = -1;
+  if (! canReorderByDrag() || ! onMoveCueToIndex)
+    return;
+
+  const int fromCueIndex = cueIndexFromDragDescription(details.description);
+  if (fromCueIndex < 0)
+    return;
+
+  const auto pos = details.localPosition;
+  const int insertRow = list.getInsertionIndexForPosition(pos.x, pos.y);
+  if (insertRow < 0)
+    return;
+
+  const int fromVisibleRow = rowForCueIndex(fromCueIndex);
+  if (fromVisibleRow >= 0 && (insertRow == fromVisibleRow || insertRow == fromVisibleRow + 1))
+    return;
+
+  onMoveCueToIndex(fromCueIndex, insertRow);
+}
+
+void CuesView::paintCueReorderInsertLine(juce::Graphics& g) const
+{
+  if (list.dragInsertRow < 0 || ! canReorderByDrag())
+    return;
+
+  // Em método const: usar o modelo filtrado, não ListBox::getNumRows (inexistente).
+  const int numRows = (int) visibleRows.size();
+  int lineY = 0;
+  if (numRows <= 0)
+    return;
+
+  if (list.dragInsertRow >= numRows)
+    lineY = list.getRowPosition(numRows - 1, true).getBottom();
+  else
+    lineY = list.getRowPosition(list.dragInsertRow, true).getY();
+
+  g.setColour(tokens::accent);
+  const int pad = 6;
+  g.fillRect(pad, lineY - 1, list.getVisibleContentWidth() - pad * 2, 2);
 }
 
 }

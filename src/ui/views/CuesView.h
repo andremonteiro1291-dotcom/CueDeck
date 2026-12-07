@@ -57,6 +57,8 @@ public:
   std::function<void()> onInsertWaitCue;
   /** Alt+Up/Down: reordenar (−1 / +1). */
   std::function<void(int row, int delta)> onMoveCue;
+  /** Arrastar na lista: índice actual → índice de inserção (ProjectStore). */
+  std::function<void(int cueIndex, int insertIndex)> onMoveCueToIndex;
   /** Ctrl+M: novo Marcador. */
   std::function<void()> onInsertMarkerCue;
   /** Ctrl+T: ciclar transição. */
@@ -105,8 +107,16 @@ private:
   juce::String getTooltipForRow(int row) override;
   void listBoxItemClicked(int row, const juce::MouseEvent&) override;
   void selectedRowsChanged(int lastRowSelected) override;
+  juce::var getDragSourceDescription(const juce::SparseSet<int>& rowsToDescribe) override;
+  bool mayDragToExternalWindows() const override;
   void prepareCue(int cueIndex);
   void rebuildVisibleRows();
+  bool canReorderByDrag() const;
+  static bool isCueReorderDrag(const juce::String& description);
+  int cueIndexFromDragDescription(const juce::var& description) const;
+  void handleCueReorderDrop(const juce::DragAndDropTarget::SourceDetails& details);
+  void handleCueReorderDragMove(const juce::DragAndDropTarget::SourceDetails& details);
+  void paintCueReorderInsertLine(juce::Graphics& g) const;
   int cueIndexForRow(int visibleRow) const;
   int rowForCueIndex(int cueIndex) const;
 
@@ -140,7 +150,60 @@ private:
   juce::TextButton playButton { "Reproduzir" }, pauseButton { "Pausar / Retomar" }, stopButton { "Parar" };
   juce::TextButton loopButton { "Repetir" };
   juce::TextEditor filterEditor;
-  juce::ListBox list { "CuesView", this };
+
+  /** ListBox + alvo de drop para reordenar cues na mesma lista. */
+  class ReorderListBox final : public juce::ListBox, public juce::DragAndDropTarget
+  {
+  public:
+    ReorderListBox(const juce::String& name, juce::ListBoxModel* model)
+      : juce::ListBox(name, model)
+    {
+    }
+
+    std::function<bool(const juce::DragAndDropTarget::SourceDetails&)> onInterested;
+    std::function<void(const juce::DragAndDropTarget::SourceDetails&)> onDropped;
+    std::function<void(const juce::DragAndDropTarget::SourceDetails&)> onDragMove;
+    std::function<void()> onDragExit;
+    std::function<void(juce::Graphics&)> onPaintInsertLine;
+
+    int dragInsertRow = -1;
+
+    bool isInterestedInDragSource(const juce::DragAndDropTarget::SourceDetails& details) override
+    {
+      return onInterested != nullptr && onInterested(details);
+    }
+
+    void itemDropped(const juce::DragAndDropTarget::SourceDetails& details) override
+    {
+      dragInsertRow = -1;
+      repaint();
+      if (onDropped)
+        onDropped(details);
+    }
+
+    void itemDragMove(const juce::DragAndDropTarget::SourceDetails& details) override
+    {
+      if (onDragMove)
+        onDragMove(details);
+    }
+
+    void itemDragExit(const juce::DragAndDropTarget::SourceDetails&) override
+    {
+      dragInsertRow = -1;
+      repaint();
+      if (onDragExit)
+        onDragExit();
+    }
+
+    void paintOverChildren(juce::Graphics& g) override
+    {
+      juce::ListBox::paintOverChildren(g);
+      if (onPaintInsertLine)
+        onPaintInsertLine(g);
+    }
+  };
+
+  ReorderListBox list { "CuesView", this };
 
   std::vector<cuedeck::persistence::CueDefinition> cues;
   std::vector<int> visibleRows;

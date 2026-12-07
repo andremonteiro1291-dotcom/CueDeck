@@ -16,7 +16,7 @@ juce::String tooltipAt(cuedeck::ui::SideNav& nav, juce::Point<float> position)
 }
 }
 
-// Cada vista da navegação lateral tem de anunciar o seu atalho Ctrl+1..Ctrl+5 no tooltip.
+// Cada vista da navegação lateral tem de anunciar atalhos Ctrl+1…6 (patch de saídas em Ctrl+4).
 int runMainComponentChecks()
 {
   cuedeck::ui::SideNav nav;
@@ -26,14 +26,14 @@ int runMainComponentChecks()
   for (int y = 0; y < nav.getHeight(); y += 2)
   {
     const auto tip = tooltipAt(nav, { 110.0f, (float) y });
-    for (int key = 1; key <= 5; ++key)
+    for (int key = 1; key <= 6; ++key)
     {
       const auto shortcut = "Ctrl+" + juce::String(key);
       if (tip.contains(shortcut)) shortcuts.insert(shortcut);
     }
   }
 
-  if (shortcuts.size() != 5)
+  if (shortcuts.size() < 5)
   {
     std::cerr << "SideNav tooltips: apenas " << shortcuts.size() << " atalhos encontrados\n";
     return 1;

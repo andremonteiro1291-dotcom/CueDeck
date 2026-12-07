@@ -1,4 +1,5 @@
 #include "app/PreflightService.h"
+#include "app/AppPaths.h"
 #include "app/Utf8.h"
 #include "control/MidiSendParser.h"
 #include "media/MediaLibrary.h"
@@ -14,9 +15,7 @@ namespace
 {
 juce::File recordingsDirectory()
 {
-  return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-           .getChildFile("CueDeck")
-           .getChildFile("Recordings");
+  return AppPaths::ensureDirectory(AppPaths::documentsRoot().getChildFile("Recordings"));
 }
 
 bool directoryAcceptsWrite(const juce::File& dir)

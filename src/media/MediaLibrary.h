@@ -18,11 +18,26 @@ struct MediaEntry
 
 /**
  * Biblioteca de ficheiros de áudio (demo / project media).
- * Caminhos relativos resolvem-se via CUEDECK_SOURCE_DIR.
+ * Relativos: pasta do projecto (pacote), depois CUEDECK_SOURCE_DIR.
  */
 class MediaLibrary
 {
 public:
+  /** Raiz temporária para resolver caminhos relativos a um .cuedeck / pasta de pacote. */
+  struct ScopedProjectRoot
+  {
+    explicit ScopedProjectRoot(const juce::File& projectDir);
+    ~ScopedProjectRoot();
+    ScopedProjectRoot(const ScopedProjectRoot&) = delete;
+    ScopedProjectRoot& operator=(const ScopedProjectRoot&) = delete;
+  private:
+    juce::File previous;
+  };
+
+  /** Define a pasta do projecto aberto (pai do .cuedeck). Vazio = só CUEDECK_SOURCE_DIR. */
+  static void setProjectRoot(const juce::File& projectDir);
+  static juce::File projectRoot();
+
   /** Varre a pasta (ex. assets/demo) e preenche a lista de entradas. */
   void scanDemoFolder(const juce::File& root);
 
@@ -30,8 +45,8 @@ public:
   void clear() { entries.clear(); }
 
   /**
-   * Resolve caminho relativo (assets/demo/...) via CUEDECK_SOURCE_DIR,
-   * ou devolve o ficheiro absoluto se o caminho já o for.
+   * Absolute → devolve directamente.
+   * Relativo → projectRoot (pacote), depois CUEDECK_SOURCE_DIR.
    */
   static juce::File resolvePath(const juce::String& relativeOrAbsolute);
 
@@ -40,5 +55,6 @@ public:
 
 private:
   std::vector<MediaEntry> entries;
+  static juce::File& projectRootMutable();
 };
 }

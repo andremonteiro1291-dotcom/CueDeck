@@ -11,7 +11,7 @@
 namespace cuedeck::ui
 {
 /** Único sítio de configuração VST3: catálogo + cadeia IAudioProcessor do master seleccionado.
-    Sample rate / dispositivos ficam em Configurações → Áudio; patch em Saídas. */
+    Sample rate, dispositivos e patch ficam em Configurações → Áudio. */
 class FxRackPanel final : public juce::Component
 {
 public:
