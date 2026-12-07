@@ -27,13 +27,18 @@ Respostas e textos de produto/UI: **português de Portugal (pt-PT)**. Código/AP
 - Literais com acentos pt-PT: `u8"…"` + `cuedeck::u8s(...)` (nunca depender da code page do sistema).
 - Antes de build/release: `scripts/Test-CueDeckEncoding.ps1` (também via alvo CMake `cuedeck_encoding_check` e `Build-CueDeckMsi.ps1`). Se falhar, **não** publicar.
 
-## Janela de atualizações (obrigatório em builds para GitHub)
+## Builds para GitHub (obrigatório)
 
-Sempre que for pedida uma **build nova para enviar ao GitHub** (Release, MSI, portátil, retag):
+Sempre que for pedida uma **build nova para enviar ao GitHub** (Release, MSI, portátil, tag, release):
 
-1. A janela de descarga (`UpdateProgressDialog`) **tem** de mostrar:
-   - a **versão de destino** de forma destacada (ex.: «Vai atualizar para a versão 0.9.1»);
+1. **Documentação e licenças (permanente):** actualizar **sempre**, no mesmo ciclo da build:
+   - `README.md` — versão actual, instalação (MSI/portátil), built-ins/VST3, notas de release relevantes;
+   - `docs/licenses.md` e `third_party/THIRD_PARTY_UI_LICENSES.md` — **todas** as dependências com licença exacta, versão e URL;
+   - `third_party/README.md` / packaging se a árvore mudou.
+   Sem README + licenças actualizados, a build **não** se considera pronta para publicar.
+2. A janela de descarga (`UpdateProgressDialog`) **tem** de mostrar:
+   - a **versão de destino** de forma destacada (ex.: «Vai atualizar para a versão 0.9.2»);
    - as **release notes** do corpo da release GitHub da tag mais recente (`ReleaseInfo::body`), formatadas de forma legível.
-2. **Nunca** publicar ou declarar pronta uma build de atualização sem esta informação na UI de updates.
-3. Manter barra de progresso, bloqueio de fecho durante a descarga, e checkbox «Reiniciar a app» (pré-seleccionado) no fluxo pós-descarga.
-4. O `UpdateService` continua a obter o body via API `/releases/latest`; não inventar notas estáticas no binário.
+3. **Nunca** publicar ou declarar pronta uma build de atualização sem esta informação na UI de updates.
+4. Manter barra de progresso, bloqueio de fecho durante a descarga, e checkbox «Reiniciar a app» (pré-seleccionado) no fluxo pós-descarga.
+5. O `UpdateService` continua a obter o body via API `/releases/latest`; não inventar notas estáticas no binário.

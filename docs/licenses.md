@@ -1,6 +1,6 @@
 # Licenças — CueDeck
 
-Atualizado: 2026-12-07 (v0.9.1). Verificar novamente ao actualizar qualquer dependência.
+Atualizado: 2026-12-07 (v0.9.2). Verificar novamente ao actualizar qualquer dependência.
 
 ## Produto
 
@@ -32,7 +32,7 @@ Estas bibliotecas foram avaliadas ou mencionadas em investigação, mas **não**
 | Nome | Licença típica | Notas |
 |---|---|---|
 | Airwindows | MIT (projecto Airwindows) | https://github.com/airwindows/airwindows — sem GUI rica; não empacotado |
-| Monakai / kits UI de terceiros | Varia | Não vendorado no CueDeck v0.9.1 |
+| Monakai / kits UI de terceiros | Varia | Não vendorado no CueDeck v0.9.2 |
 | 3D_knob_lnf / sound_meter | MIT / BSD (origem) | Removidos do tree de distribuição; não referenciados no CMake |
 
 ## Avisos

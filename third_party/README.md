@@ -1,6 +1,6 @@
 # third_party — dependências vendorizadas
 
-Layout do CueDeck **v0.9.1**. Não mover pastas sem actualizar `CMakeLists.txt` e os scripts de packaging.
+Layout do CueDeck **v0.9.2**. Não mover pastas sem actualizar `CMakeLists.txt` e os scripts de packaging.
 
 ```
 third_party/

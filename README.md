@@ -91,7 +91,7 @@ Ao adicionar campos incompatíveis no futuro, **incremente** `kProjectSchemaCurr
 
 **Ajuda → Verificar atualizações** descarrega o MSI da release mais recente, mostra um diálogo modal com a **versão de destino destacada**, as **notas da release** (corpo GitHub), barra de progresso, e corre o instalador por cima da versão actual (com UAC). O checkbox «Reiniciar a app» (pré-seleccionado) reabre o CueDeck após o MSI.
 
-**Convenção de release:** nenhuma build enviada ao GitHub fica completa sem a janela de updates mostrar versão + release notes da tag (ver `AGENTS.md`).
+**Convenção de release (permanente — ver `AGENTS.md`):** cada build enviada ao GitHub actualiza `README.md` e os ficheiros de licenças (`docs/licenses.md`, `third_party/THIRD_PARTY_UI_LICENSES.md`) com dependências e versões actuais; a janela de updates mostra versão de destino + release notes da tag.
 
 Com WiX no PATH, a partir do código:
 
@@ -100,7 +100,7 @@ Com WiX no PATH, a partir do código:
 .\scripts\Build-CueDeckMsi.ps1
 ```
 
-Sem assinatura Authenticode nesta fase. O MSI não instala drivers de áudio nem regista VST3 no sistema.
+O MSI 0.9.2 inclui WixUI_Minimal (bem-vindo / progresso / conclusão), atalhos no menu Iniciar e Ambiente de Trabalho com ícone CueDeck, e arranque opcional da app no fim da instalação. Sem assinatura Authenticode nesta fase. Não instala drivers de áudio nem regista VST3 no sistema.
 
 ### Pacote portátil (alternativa)
 
@@ -234,6 +234,6 @@ Os VST3 ZL redistribuídos são AGPLv3 (binários oficiais não modificados); a 
 
 **Prepare com clareza. Ensaie com rigor. Opere com controlo.**
 
-[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.1](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.1) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
+[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.2](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.2) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
 
 </div>
