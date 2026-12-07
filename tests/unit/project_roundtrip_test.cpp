@@ -17,7 +17,7 @@ int main()
     cue.busSends = { { "bus.pa", -6.0 }, { "bus.palco", -12.0 } };
     project.buses.front().name = "Sala principal";
     project.buses.front().pluginChain.plugins = cue.pluginChain.plugins;
-    project.routing.front() = { "bus.pa", "dev.primary", "Interface de teste", { 2, 3 } };
+    project.routing.front() = { "bus.pa", "dev.slot.0", "Interface de teste", { 2, 3 } };
     cuedeck::persistence::ProjectStore source, copy;
     source.setProject(project);
     source.updateSelectedCueGainFade(id, -3.0, 0.5);
@@ -43,16 +43,42 @@ int main()
     const auto& sends = restored.cues.front().busSends;
     if (sends.size() != 2 || sends[0].gainDb != -3.0 || sends[1].gainDb != -9.0
         || restored.buses.front().name != "Sala principal"
-        || restored.routing.front().deviceEndpointId != "dev.primary"
+        || restored.routing.front().deviceEndpointId != "dev.slot.0"
         || restored.routing.front().channels != std::vector<int>({ 2, 3 }))
     {
       std::cerr << "Output configuration or independent send levels lost\n";
       return 1;
     }
   }
+
+  // Migração legado dev.primary/dev.secondary → slots + deviceSlots.
+  {
+    auto project = cuedeck::persistence::ProjectStore::makeBlankProject();
+    project.deviceSlots.clear();
+    project.routing = {
+      { "bus.pa", "dev.primary", "Placa A", { 0, 1 } },
+      { "bus.click", "dev.secondary", "Placa B", { 0, 1 } }
+    };
+    cuedeck::persistence::ProjectStore source, copy;
+    source.setProject(project);
+    juce::String reason;
+    if (! copy.fromVar(source.toVar(), reason))
+      return 30;
+    const auto& restored = copy.getProject();
+    if (restored.deviceSlots.size() != (size_t) cuedeck::persistence::kMaxDeviceSlots
+        || restored.routing[0].deviceEndpointId != "dev.slot.0"
+        || restored.routing[1].deviceEndpointId != "dev.slot.1"
+        || restored.deviceSlots[0].deviceName != "Placa A"
+        || restored.deviceSlots[1].deviceName != "Placa B"
+        || ! restored.deviceSlots[0].isMasterClock
+        || restored.deviceSlots[1].isMasterClock)
+    {
+      std::cerr << "Migração de endpoints legados falhou\n";
+      return 31;
+    }
+  }
   cuedeck::persistence::ProjectStore store;
   store.setProject(cuedeck::persistence::ProjectStore::makeDemoProject());
-  store.getProjectMutable().editor.setEditMode("ripple");
   store.getProjectMutable().midiInputDeviceId = "midi.test.device";
   store.getProjectMutable().midiInputDeviceName = "Teclado de teste";
   store.getProjectMutable().midiOutputDeviceId = "midi.out.test";
@@ -101,12 +127,6 @@ int main()
   if (loaded.isDirty())
   {
     std::cerr << "Load não deve ficar dirty\n";
-    return 1;
-  }
-
-  if (b.editor.editMode() != "ripple")
-  {
-    std::cerr << "A chave editor não sobreviveu ao save/load\n";
     return 1;
   }
 

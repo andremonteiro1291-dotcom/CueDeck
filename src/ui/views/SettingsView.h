@@ -3,12 +3,14 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "app/Utf8.h"
+#include "persistence/ProjectStore.h"
 
+#include <array>
 #include <functional>
 
 namespace cuedeck::ui
 {
-/** Configurações: secções Geral/Áudio, dispositivos, sync LTC e Aplicar/Cancelar. */
+/** Configurações: separadores Geral / Áudio / MIDI / Remoto / Sync + Aplicar/Cancelar. */
 class SettingsView final : public juce::Component
 {
 public:
@@ -47,6 +49,12 @@ public:
   int getMidiLearnCommandId() const;
 
   void refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames);
+  void setDeviceSlots(const std::vector<cuedeck::persistence::DeviceSlotDefinition>& slots,
+                      const juce::StringArray& slotStatuses);
+  std::vector<cuedeck::persistence::DeviceSlotDefinition> getDraftDeviceSlots() const;
+  /** Após Aplicar/Cancelar: permite o próximo refreshAll carregar o modelo. */
+  void clearDraftDirty() noexcept { draftDirty = false; }
+  bool isDraftDirty() const noexcept { return draftDirty; }
   void setMidiInputDevices(const juce::StringArray& names,
                            const juce::StringArray& ids,
                            const juce::String& selectedId);
@@ -69,16 +77,31 @@ public:
   /** Em Espetáculo: cabeçalho lembra que Aplicar/dispositivos estão bloqueados. */
   void setShowLockedHint(bool locked);
 
-  /** Linhas de preflight (+ cueIds opcionais alinhados). Vazio mostra «Preflight: sem avisos.». */
+  /** Linhas do preflight check (+ cueIds opcionais). Vazio mostra «Preflight check: sem avisos.». */
   void setPreflightLines(const juce::StringArray& lines,
                          const juce::StringArray& cueIds = {});
-  /** Abre a secção Áudio com o painel Preflight expandido (atalho Ctrl+P). */
+  /** Abre a secção Áudio com o painel Preflight check expandido (atalho Ctrl+P). */
   void openPreflightPanel();
   /** Primeira cueId associada a um item de preflight (vazia se nenhuma). */
   juce::String firstPreflightCueId() const;
   void setMasterRecordingStatus(const juce::String& status, bool recording);
 
   std::function<void()> onJumpFirstPreflightCue;
+
+  /** Controlo remoto HTTP — aplica de imediato (não passa por Aplicar/draftDirty). */
+  std::function<void(bool enabled)> onRemoteControlEnabledChanged;
+  std::function<void(const juce::String& bindAddress)> onRemoteControlBindAddressChanged;
+  std::function<void()> onRemoteControlRegenerateToken;
+  std::function<void(const juce::String& ip)> onRemoteControlBlockClient;
+  std::function<void(const juce::String& ip)> onRemoteControlUnblockClient;
+  void setRemoteControlStatus(bool running,
+                              const juce::StringArray& networkAddresses,
+                              const juce::String& bindAddress,
+                              const juce::String& url,
+                              const juce::String& status,
+                              int activeClients,
+                              const juce::StringArray& clientRows,
+                              const juce::Image& qr);
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
@@ -94,7 +117,10 @@ private:
   enum class Section
   {
     Geral,
-    Audio
+    Audio,
+    Midi,
+    Remoto,
+    Sync
   };
 
   Section section { Section::Audio };
@@ -102,11 +128,19 @@ private:
   bool syncLocked { false };
   /** Espetáculo: edição estrutural (dispositivos, Learn, Aplicar, …). */
   bool structureLocked { false };
+  /** true enquanto o utilizador edita — o timer refreshAll não pode reescrever o rascunho. */
+  bool draftDirty { false };
   juce::StringArray devices;
+  juce::Viewport contentViewport;
+  juce::Component formHost;
 
   juce::Label titleLabel;
   juce::TextButton geralButton { "Geral" };
   juce::TextButton audioButton { cuedeck::u8s(u8"Áudio") };
+  juce::TextButton midiButton { "MIDI" };
+  juce::TextButton remoteNavButton { cuedeck::u8s(u8"Remoto") };
+  juce::TextButton syncNavButton { "Sync" };
+  juce::Label sectionHintLabel;
   juce::Label projectNameCaption;
   juce::TextEditor projectNameEditor;
   juce::Label recentCaption;
@@ -134,11 +168,39 @@ private:
   juce::Label stopFadeCaption;
   juce::ComboBox stopFadeBox;
   juce::Label devicesCaption;
-  juce::ListBox deviceList { "Dispositivos" };
   juce::Label clockNote;
+  struct SlotRowUi
+  {
+    SlotRowUi()
+      : enable(cuedeck::u8s(u8"Activo")),
+        device("slot-device"),
+        master("Master clock")
+    {
+    }
+    juce::ToggleButton enable;
+    juce::ComboBox device;
+    juce::ToggleButton master;
+    juce::Label status;
+  };
+  std::array<SlotRowUi, cuedeck::persistence::kMaxDeviceSlots> slotRows;
   juce::Label secondaryStatusLabel;
   juce::Label midiMapNote;
   juce::Label oscStatusLabel;
+  juce::Label remoteCaption;
+  juce::ToggleButton remoteEnableToggle { cuedeck::u8s(u8"Servidor HTTP activo") };
+  juce::Label remoteIpCaption;
+  juce::ComboBox remoteIpBox;
+  juce::StringArray remoteIpAddresses;
+  juce::Label remoteUrlLabel;
+  juce::Label remoteStatusLabel;
+  juce::Label remoteClientsLabel;
+  juce::ComboBox remoteClientsBox;
+  juce::StringArray remoteClientIps;
+  juce::TextButton remoteBlockButton { cuedeck::u8s(u8"Bloquear IP") };
+  juce::TextButton remoteUnblockButton { cuedeck::u8s(u8"Desbloquear") };
+  juce::TextButton remoteRegenTokenButton { cuedeck::u8s(u8"Novo link secreto") };
+  juce::Label remoteSecurityNote;
+  juce::ImageComponent remoteQrImage;
   juce::Label midiInputCaption;
   juce::ComboBox midiInputBox;
   juce::StringArray midiInputIds;
@@ -185,26 +247,20 @@ private:
   juce::TextButton cancelButton { "Cancelar" };
   juce::TextButton applyButton { "Aplicar" };
 
-  class DeviceListModel final : public juce::ListBoxModel
-  {
-  public:
-    explicit DeviceListModel(SettingsView& owner) : owner(owner) {}
-    int getNumRows() override;
-    void paintListBoxItem(int rowNumber, juce::Graphics& g,
-                          int width, int height, bool rowIsSelected) override;
-
-  private:
-    SettingsView& owner;
-  };
-
-  DeviceListModel deviceModel { *this };
   juce::Rectangle<int> navBounds;
   juce::Rectangle<int> contentBounds;
   juce::Rectangle<int> syncBounds;
 
   void selectSection(Section next);
   void updateSectionVisibility();
+  void updateSectionHint();
   void styleNavButton(juce::TextButton& button, bool active);
+  static juce::String sectionHintText(Section section);
+  void rebuildSlotDeviceMenus();
+  void syncMasterExclusive(int masterIndex);
+  void markDraftDirty();
+  void wireDraftDirtyCallbacks();
+  void layoutFormHost();
   static juce::Font segoe(float height, int style = juce::Font::plain);
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SettingsView)

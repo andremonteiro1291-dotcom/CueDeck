@@ -40,6 +40,8 @@ public:
   std::function<void(int)> onCueSelected;
   /** Preparar GO não altera a seleção nem reproduz áudio. */
   std::function<void(int)> onArmStandby;
+  /** Clique em «sem ficheiro» / «ficheiro em falta»: atribuir áudio à cue. */
+  std::function<void(int)> onAssignMedia;
   /** Delete/Backspace na lista: apaga a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDeleteCue;
   /** Ctrl+D: duplica a cue seleccionada (AppSession decide o bloqueio). */
@@ -89,6 +91,7 @@ public:
 private:
   friend struct CueInteractionTestAccess;
   void showCueMenu();
+  void showCueMenuForIndex(int cueIndex, juce::Component* anchor);
   void updateActionState();
   juce::String listSignature;
   bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;

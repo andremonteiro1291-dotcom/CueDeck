@@ -149,7 +149,8 @@ void PadsView::NowPlayingPanel::paint(juce::Graphics& g)
   {
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(13.0f));
-    g.drawText("Nenhuma voz activa — disparar um pad para reproduzir", area, juce::Justification::centredTop, true);
+    g.drawText(cuedeck::u8s(u8"Nenhuma voz activa — disparar um pad para reproduzir"),
+               area, juce::Justification::centredTop, true);
     return;
   }
 
@@ -237,7 +238,7 @@ PadsView::PadsView()
   padsHelpLabel.setText(cuedeck::u8s(u8"Clique = disparo · páginas nos separadores · media via Ficheiro no pad seleccionado"),
                         juce::dontSendNotification);
   padsHelpLabel.setTooltip(cuedeck::u8s(
-      u8"Em Espetáculo o disparo continua; atribuir/trocar media só em Preparação/Ensaio."));
+      u8"Em Espetáculo o disparo continua; atribuir/trocar media só em Ensaio."));
   padsHelpLabel.setFont(juce::FontOptions(12.0f));
   padsHelpLabel.setColour(juce::Label::textColourId, textSecondary);
   padsHelpLabel.setJustificationType(juce::Justification::centredRight);

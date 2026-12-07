@@ -2,17 +2,19 @@
 
 namespace cuedeck::audio
 {
-bool resampleLinearStereo(const float* interleavedIn,
-                          int framesIn,
-                          float* interleavedOut,
-                          int framesOut) noexcept
+bool resampleLinearInterleaved(const float* interleavedIn,
+                               int framesIn,
+                               float* interleavedOut,
+                               int framesOut,
+                               int channels) noexcept
 {
-  if (interleavedIn == nullptr || interleavedOut == nullptr || framesIn <= 0 || framesOut <= 0)
+  if (interleavedIn == nullptr || interleavedOut == nullptr
+      || framesIn <= 0 || framesOut <= 0 || channels <= 0)
     return false;
 
   if (framesIn == framesOut)
   {
-    for (int i = 0; i < framesOut * 2; ++i)
+    for (int i = 0; i < framesOut * channels; ++i)
       interleavedOut[i] = interleavedIn[i];
     return true;
   }
@@ -20,10 +22,8 @@ bool resampleLinearStereo(const float* interleavedIn,
   if (framesIn == 1)
   {
     for (int i = 0; i < framesOut; ++i)
-    {
-      interleavedOut[i * 2] = interleavedIn[0];
-      interleavedOut[i * 2 + 1] = interleavedIn[1];
-    }
+      for (int ch = 0; ch < channels; ++ch)
+        interleavedOut[i * channels + ch] = interleavedIn[ch];
     return true;
   }
 
@@ -34,13 +34,21 @@ bool resampleLinearStereo(const float* interleavedIn,
     const int i0 = (int) pos;
     const int i1 = i0 + 1 < framesIn ? i0 + 1 : i0;
     const float frac = (float) (pos - (double) i0);
-    const float l0 = interleavedIn[i0 * 2];
-    const float r0 = interleavedIn[i0 * 2 + 1];
-    const float l1 = interleavedIn[i1 * 2];
-    const float r1 = interleavedIn[i1 * 2 + 1];
-    interleavedOut[i * 2] = l0 + (l1 - l0) * frac;
-    interleavedOut[i * 2 + 1] = r0 + (r1 - r0) * frac;
+    for (int ch = 0; ch < channels; ++ch)
+    {
+      const float a = interleavedIn[i0 * channels + ch];
+      const float b = interleavedIn[i1 * channels + ch];
+      interleavedOut[i * channels + ch] = a + (b - a) * frac;
+    }
   }
   return true;
+}
+
+bool resampleLinearStereo(const float* interleavedIn,
+                          int framesIn,
+                          float* interleavedOut,
+                          int framesOut) noexcept
+{
+  return resampleLinearInterleaved(interleavedIn, framesIn, interleavedOut, framesOut, 2);
 }
 }

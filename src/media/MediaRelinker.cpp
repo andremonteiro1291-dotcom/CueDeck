@@ -13,7 +13,7 @@ RelinkResult relinkMissingAudioByFileName(cuedeck::persistence::Project& project
   for (auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
-    if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase("Áudio"))
+    if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase(cuedeck::u8s(u8"Áudio")))
       continue;
     if (cue.mediaPath.isEmpty())
       continue;

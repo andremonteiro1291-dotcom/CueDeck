@@ -6,7 +6,6 @@ enum class AppView
 {
   Cues,
   Pads,
-  Timeline,
   Mixer,
   Routing,
   Settings

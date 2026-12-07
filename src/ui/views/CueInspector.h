@@ -12,7 +12,8 @@ namespace cuedeck::ui
 {
 /** Painel de detalhe do cue seleccionado: nome, waveform, região, fades, loop, ganho, saída e envios. */
 class CueInspector final : public juce::Component,
-                             public juce::FileDragAndDropTarget
+                             public juce::FileDragAndDropTarget,
+                             public juce::DragAndDropTarget
 {
 public:
   CueInspector();
@@ -22,6 +23,8 @@ public:
   void resized() override;
   bool isInterestedInFileDrag(const juce::StringArray& files) override;
   void filesDropped(const juce::StringArray& files, int x, int y) override;
+  bool isInterestedInDragSource(const SourceDetails& dragSourceDetails) override;
+  void itemDropped(const SourceDetails& dragSourceDetails) override;
 
   /** Actualiza o inspector; nullptr limpa o painel. */
   void setCue(const cuedeck::persistence::CueDefinition* cue);
@@ -46,6 +49,10 @@ public:
   std::function<void(const juce::String& cueId, const juce::String& notes)> onNotesChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
   std::function<void(const juce::File& file)> onFileDropped;
+  /** Caminho relativo/absoluto arrastado da Biblioteca. */
+  std::function<void(const juce::String& path)> onLibraryPathDropped;
+  /** Duplo clique em «ficheiro em falta» / zona sem média. */
+  std::function<void()> onRequestAssignMedia;
 
   /** Região de reprodução. endSec 0 = até ao fim.
       transition: Manual, AutoContinue ou AutoFollow. */
@@ -106,6 +113,9 @@ private:
     void setMedia(const juce::String& mediaPath, double startSec, double endSec, bool hasCue);
 
     void paint(juce::Graphics& g) override;
+    void mouseDoubleClick(const juce::MouseEvent& event) override;
+
+    std::function<void()> onActivateMissingFile;
 
   private:
     void run() override;

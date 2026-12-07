@@ -7,7 +7,8 @@ namespace cuedeck::diagnostics
 /** Relatório local de diagnóstico. Sem telemetria. */
 struct DiagnosticSnapshot
 {
-  juce::String appVersion { "0.1.0" };
+  /** Preencher com UpdateService::currentVersion() — sem hardcode. */
+  juce::String appVersion;
   juce::String osName;
   juce::String projectName;
   juce::String projectPath;

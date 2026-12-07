@@ -8,28 +8,28 @@ bool writeDiagnosticReport(const juce::File& outFile,
                            juce::String& error)
 {
   juce::String text;
-  text << "# CueDeck — diagnóstico local\n\n";
-  text << "Gerado: " << juce::Time::getCurrentTime().toString(true, true, true, true) << "\n";
-  text << "Versão: " << snap.appVersion << "\n";
+  text << cuedeck::u8s(u8"# CueDeck — diagnóstico local\n\n");
+  text << cuedeck::u8s(u8"Gerado: ") << juce::Time::getCurrentTime().toString(true, true, true, true) << "\n";
+  text << cuedeck::u8s(u8"Versão: ") << snap.appVersion << "\n";
   text << "SO: " << snap.osName << "\n";
   text << cuedeck::u8s(u8"Projecto: ") << (snap.projectName.isNotEmpty() ? snap.projectName : "(sem nome)") << "\n";
   text << cuedeck::u8s(u8"Caminho: ") << (snap.projectPath.isNotEmpty() ? snap.projectPath : "(sem ficheiro)") << "\n";
   text << "Modo: " << (snap.sessionMode.isNotEmpty() ? snap.sessionMode : "?") << "\n";
-  text << cuedeck::u8s(u8"Por guardar: ") << (snap.projectDirty ? "sim" : "não") << "\n";
-  text << "PANIC: " << (snap.panicked ? "sim" : "não") << "\n";
+  text << cuedeck::u8s(u8"Por guardar: ") << (snap.projectDirty ? cuedeck::u8s(u8"sim") : cuedeck::u8s(u8"não")) << "\n";
+  text << "PANIC: " << (snap.panicked ? cuedeck::u8s(u8"sim") : cuedeck::u8s(u8"não")) << "\n";
   text << "Cues: " << snap.cueCount << "\n";
   text << "Snapshots: " << snap.snapshotCount << "\n";
   if (! snap.snapshotNames.isEmpty())
   {
     text << cuedeck::u8s(u8"Nomes: ") << snap.snapshotNames.joinIntoString(", ") << "\n";
   }
-  text << "\n## Áudio\n\n";
+  text << cuedeck::u8s(u8"\n## Áudio\n\n");
   text << "- Sample rate: " << snap.sampleRate << "\n";
   text << "- Buffer: " << snap.bufferSize << "\n";
-  text << "- Vozes activas / tecto: " << snap.activeVoices << " / " << snap.maxVoices << "\n";
-  text << "- PA aberto: " << (snap.primaryOpen ? "sim" : "não") << "\n";
+  text << cuedeck::u8s(u8"- Vozes activas / tecto: ") << snap.activeVoices << " / " << snap.maxVoices << "\n";
+  text << cuedeck::u8s(u8"- PA aberto: ") << (snap.primaryOpen ? cuedeck::u8s(u8"sim") : cuedeck::u8s(u8"não")) << "\n";
   text << "- PA: " << snap.deviceStatus << "\n";
-  text << "- Secundária: " << snap.secondaryStatus << "\n";
+  text << cuedeck::u8s(u8"- Secundária: ") << snap.secondaryStatus << "\n";
   text << "- ASRC overflow (frames): " << snap.secondaryOverflowFrames << "\n";
   text << "- ASRC underflow (blocos): " << snap.secondaryUnderflowBlocks << "\n\n";
   text << "## MIDI / Sync\n\n";
@@ -38,7 +38,7 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "- Clock: " << snap.midiClockStatus << "\n";
   text << "- MTC: " << snap.mtcStatus << "\n";
   text << "- MSC: " << snap.mscStatus << "\n";
-  text << "- TC: " << snap.timecodeFps << " fps · "
+  text << cuedeck::u8s(u8"- TC: ") << snap.timecodeFps << cuedeck::u8s(u8" fps · ")
        << (snap.timecodeLocked
              ? cuedeck::u8s(u8"LOCK (frame LTC fixture — sem HW)")
              : cuedeck::u8s(u8"TC interno · sem lock HW")) << "\n";
@@ -61,8 +61,8 @@ bool writeDiagnosticReport(const juce::File& outFile,
     for (const auto& line : snap.midiMapLines)
       text << "- " << line << "\n";
   text << "\n## Notas\n\n";
-  text << "- Sem telemetria. Ficheiro só local.\n";
-  text << "- Não é certificação de hardware.\n";
+  text << cuedeck::u8s(u8"- Sem telemetria. Ficheiro só local.\n");
+  text << cuedeck::u8s(u8"- Não é certificação de hardware.\n");
 
   if (! outFile.replaceWithText(text))
   {

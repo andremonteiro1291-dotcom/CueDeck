@@ -28,7 +28,6 @@ SideNav::SideNav()
   items = {
     { AppView::Cues, "Cues", {} },
     { AppView::Pads, "Pads", {} },
-    { AppView::Timeline, "Timeline", {} },
     { AppView::Mixer, "Mixer", {} },
     { AppView::Routing, cuedeck::u8s(u8"Saídas"), {} },
     { AppView::Settings, cuedeck::u8s(u8"Configurações"), {} },
@@ -145,14 +144,12 @@ juce::String SideNav::getTooltip()
       return cuedeck::u8s(u8"Cues — lista de operação e standby (Ctrl+1)");
     case AppView::Pads:
       return cuedeck::u8s(u8"Pads — disparo tátil por páginas (Ctrl+2)");
-    case AppView::Timeline:
-      return cuedeck::u8s(u8"Timeline — edição de clips; neste marco só Dividir (Ctrl+3)");
     case AppView::Mixer:
-      return cuedeck::u8s(u8"Mixer — ganhos/mute/solo dos buses no PA (Ctrl+4)");
+      return cuedeck::u8s(u8"Mixer — ganhos/mute/solo dos buses no PA (Ctrl+3)");
     case AppView::Routing:
-      return cuedeck::u8s(u8"Routing — masters → dispositivos; sem fallback silencioso (Ctrl+5)");
+      return cuedeck::u8s(u8"Routing — masters → dispositivos; sem fallback silencioso (Ctrl+4)");
     case AppView::Settings:
-      return cuedeck::u8s(u8"Configurações — dispositivos, sync e exportações (Ctrl+6)");
+      return cuedeck::u8s(u8"Configurações — dispositivos, sync e exportações (Ctrl+5)");
   }
   return {};
 }
@@ -199,16 +196,6 @@ void SideNav::drawItemIcon(juce::Graphics& g, cuedeck::app::AppView view,
       g.fillRect(area.getX() + s + gap, area.getY(), s, s);
       g.fillRect(area.getX(), area.getY() + s + gap, s, s);
       g.fillRect(area.getX() + s + gap, area.getY() + s + gap, s, s);
-      break;
-    }
-    case AppView::Timeline:
-    {
-      const float h = 2.0f;
-      const float mid = area.getCentreY();
-      g.fillRoundedRectangle(area.getX(), mid - h * 0.5f, area.getWidth(), h, 1.0f);
-      g.fillRoundedRectangle(area.getX(), mid - 5.0f, area.getWidth() * 0.55f, h, 1.0f);
-      g.fillRoundedRectangle(area.getX() + area.getWidth() * 0.25f, mid + 3.0f,
-                             area.getWidth() * 0.55f, h, 1.0f);
       break;
     }
     case AppView::Mixer:

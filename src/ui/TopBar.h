@@ -23,8 +23,11 @@ public:
   /** Meta do TC: fps + LOCK (frame LTC fixture) vs TC interno sem lock HW. */
   void setTimecodeMeta(int frameRate, bool locked);
 
-  /** 0 Preparação, 1 Espetáculo, 2 Ensaio. Os três botões são exclusivos. */
+  /** 0 Ensaio (edição), 1 Espetáculo. Os dois botões são exclusivos. */
   std::function<void(int)> onModeChanged;
+
+  /** Sincroniza o toggle visual com o modo da sessão (0/1). */
+  void setMode(int mode);
 
 private:
   void styleModeButton(juce::TextButton& button);
@@ -35,9 +38,8 @@ private:
   juce::Label savedLabel;
   juce::Label engineLabel;
   juce::Label conceptPill;
-  juce::TextButton preparacaoButton;
-  juce::TextButton espetaculoButton;
   juce::TextButton ensaioButton;
+  juce::TextButton espetaculoButton;
   juce::Label timecodeLabel;
   juce::Label timecodeMetaLabel;
 

@@ -1,5 +1,25 @@
 ﻿# PROGRESS — CueDeck
 
+## Checkpoint — 2026-12-07 (COORD)
+
+- **Baseline:** `ctest -C Release` → **40/40** (revalidado após AUDIO-04).
+- **AUDIO-04:** callback com `ScopedTryLock` (silêncio + `audioLockMissCount` se o lock estiver ocupado); `setBuses` prepara VST3 fora do lock e publica com swap breve; `output_routing` cobre o miss.
+- **VST3 por saída:** processa áudio; falta `stateXml`/bypass, latência, OOP.
+- **AUDIO-02:** PREVIEW/CLICK por id+role.
+- **Não commitado** (aguardar autorização). HEAD: `e2036dc` + working tree.
+- **Próximo:** persistência de estado VST3 (`stateXml` / `enabled`). SYNC suspenso.
+
+## Correção de baseline — 2026-11-13
+
+**O baseline de testes do CueDeck estava inflacionado.** As entradas abaixo que afirmam "39/39 CTests aprovados" não correspondiam ao código: o executável `cuedeck_output_routing_test` (que serve `output_routing`, `cue_interaction`, `pads_inspector` e `main_component_check`) não recompilava desde o commit `1892226` (*UI: TopBar + TransportBar refactor*). O CTest corria um binário de 2026-11-12 22:53 contra fontes de 23:02.
+
+- Recompilar esse alvo: **26 erros** de compilação.
+- Baseline real: **35** testes compilam, não 39.
+- Causa: `main_component_test.cpp` acede a `mc.goButton` e companhia, que passaram a viver dentro de `TransportBar`.
+- A aplicação `CueDeck` compila normalmente: 0 erros, 0 avisos.
+
+Até a correção estar concluída, nenhuma contagem de testes deste ficheiro deve ser tratada como prova. O acompanhamento vive em `docs/office/agents/QA.md`.
+
 ## Revisão da operação de cues — 2026-11-12
 
 - Validação desta revisão: build Release MSVC concluído, **39/39 CTests aprovados**, captura dos componentes reais inspecionada. Janela completa e hardware continuam sujeitos a validação interativa.

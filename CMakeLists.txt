@@ -26,12 +26,13 @@ if(CUEDECK_FETCH_JUCE)
 endif()
 
 juce_add_gui_app(CueDeck
+  VERSION ${PROJECT_VERSION}
   PRODUCT_NAME "CueDeck"
   COMPANY_NAME "CueDeck"
   BUNDLE_ID com.cuedeck.app
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/docs/CueDeck_Logo_Pads/PNG/CueDeck_Simbolo_512.png"
   NEEDS_WEB_BROWSER FALSE
-  NEEDS_CURL FALSE
+  NEEDS_CURL TRUE
 )
 
 juce_add_binary_data(CueDeckBrand
@@ -55,6 +56,8 @@ target_sources(CueDeck PRIVATE
   src/app/PreflightService.h
   src/app/SessionLock.cpp
   src/app/SessionLock.h
+  src/app/UpdateService.cpp
+  src/app/UpdateService.h
   src/ui/MainComponent.cpp
   src/ui/MainComponent.h
   src/ui/LookAndFeelTokens.h
@@ -74,12 +77,14 @@ target_sources(CueDeck PRIVATE
   src/ui/views/PadsView.h
   src/ui/views/MixerView.cpp
   src/ui/views/MixerView.h
+  src/ui/views/FxRackPanel.cpp
+  src/ui/views/FxRackPanel.h
   src/ui/views/RoutingView.cpp
   src/ui/views/RoutingView.h
   src/ui/views/SettingsView.cpp
   src/ui/views/SettingsView.h
-  src/ui/views/TimelineView.cpp
-  src/ui/views/TimelineView.h
+  src/ui/views/StartupWelcomePanel.cpp
+  src/ui/views/StartupWelcomePanel.h
   src/persistence/ProjectStore.cpp
   src/persistence/ProjectStore.h
   src/persistence/RecentProjectsStore.cpp
@@ -88,6 +93,8 @@ target_sources(CueDeck PRIVATE
   src/diagnostics/DiagnosticExport.h
   src/audio/AudioEngine.cpp
   src/audio/AudioEngine.h
+  src/audio/DeviceSlotEndpoint.cpp
+  src/audio/DeviceSlotEndpoint.h
   src/audio/AsrcOccupancyController.cpp
   src/audio/AsrcOccupancyController.h
   src/audio/AsrcLinearResampler.cpp
@@ -96,6 +103,8 @@ target_sources(CueDeck PRIVATE
   src/audio/MasterRecorder.h
   src/audio/OfflineRenderer.cpp
   src/audio/OfflineRenderer.h
+  src/audio/PluginChain.cpp
+  src/audio/PluginChain.h
   src/devices/DeviceEndpointRegistry.cpp
   src/devices/DeviceEndpointRegistry.h
   src/cues/CueScheduler.cpp
@@ -132,10 +141,6 @@ target_sources(CueDeck PRIVATE
   src/media/PathSafety.h
   src/media/MediaRelinker.cpp
   src/media/MediaRelinker.h
-  src/media/ClipRegion.cpp
-  src/media/ClipRegion.h
-  src/media/EditDocument.cpp
-  src/media/EditDocument.h
   src/sync/LtcRoundTrip.cpp
   src/sync/LtcRoundTrip.h
   src/plugins/PluginHostProbe.cpp
@@ -144,15 +149,28 @@ target_sources(CueDeck PRIVATE
   src/plugins/DemoGainProcessor.h
   src/plugins/PluginHostController.cpp
   src/plugins/PluginHostController.h
+  src/plugins/Vst3Processor.cpp
+  src/plugins/Vst3Processor.h
+  src/plugins/PluginCatalog.cpp
+  src/plugins/PluginCatalog.h
+  src/remote/RemoteHttpServer.cpp
+  src/remote/RemoteHttpServer.h
+  src/remote/RemoteControlApi.cpp
+  src/remote/RemoteControlApi.h
+  src/remote/QrCode.cpp
+  src/remote/QrCode.h
+  third_party/qrcodegen/qrcodegen.cpp
+  third_party/qrcodegen/qrcodegen.hpp
 )
 
 target_include_directories(CueDeck PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
 target_compile_definitions(CueDeck PRIVATE
   JUCE_WEB_BROWSER=0
-  JUCE_USE_CURL=0
+  JUCE_USE_CURL=1
   JUCE_ASIO=0
   JUCE_WASAPI=1
   JUCE_DIRECTSOUND=1
@@ -165,7 +183,8 @@ target_compile_definitions(CueDeck PRIVATE
   JUCE_DISPLAY_SPLASH_SCREEN=0
   JUCE_REPORT_APP_USAGE=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_PRODUCT_NAME>"
-  JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}"
+  # Fonte única: property JUCE_VERSION (= PROJECT_VERSION / juce_add_gui_app VERSION).
+  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:CueDeck,JUCE_VERSION>"
   CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
   CUEDECK_WITH_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
 )
@@ -186,7 +205,9 @@ target_link_libraries(CueDeck PRIVATE
 )
 
 if(MSVC)
-  target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8)
+  # Fonte UTF-8 em todos os alvos: literais com acentos (pt-PT) sem mojibake.
+  add_compile_options(/utf-8)
+  target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
 endif()
 
 enable_testing()
@@ -214,8 +235,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/midi_router_test.cpp
     src/control/MidiCommandRouter.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_midi_router_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_midi_router_test PRIVATE
@@ -297,8 +316,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_test PRIVATE
@@ -317,8 +334,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_standby_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_standby_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_standby_test PRIVATE
@@ -337,8 +352,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_group_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_group_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_group_test PRIVATE
@@ -357,8 +370,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_wait_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_wait_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_wait_test PRIVATE
@@ -377,8 +388,6 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_playlist_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_scheduler_playlist_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_playlist_test PRIVATE
@@ -406,6 +415,33 @@ if(CUEDECK_BUILD_TESTS)
   target_include_directories(cuedeck_vst_probe_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_vst_probe_test PRIVATE CUEDECK_WITH_VST3=0 JUCE_PLUGINHOST_VST3=0)
   add_test(NAME vst3_probe_honest COMMAND cuedeck_vst_probe_test)
+
+  juce_add_console_app(cuedeck_plugin_chain_test PRODUCT_NAME "cuedeck_plugin_chain_test")
+  target_sources(cuedeck_plugin_chain_test PRIVATE
+    tests/unit/plugin_chain_bypass_test.cpp
+    src/audio/PluginChain.cpp
+    src/plugins/Vst3Processor.cpp
+  )
+  target_include_directories(cuedeck_plugin_chain_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_plugin_chain_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_PLUGINHOST_VST3=0
+    CUEDECK_WITH_VST3=0
+  )
+  target_link_libraries(cuedeck_plugin_chain_test PRIVATE
+    juce::juce_audio_processors
+    juce::juce_audio_basics
+    juce::juce_core
+    juce::juce_events
+    juce::juce_data_structures
+    juce::juce_graphics
+    juce::juce_gui_basics
+  )
+  add_test(NAME plugin_chain_bypass COMMAND cuedeck_plugin_chain_test)
+  if(MSVC)
+    target_compile_options(cuedeck_plugin_chain_test PRIVATE /utf-8)
+  endif()
 
   add_executable(cuedeck_fade_test tests/unit/fade_stop_test.cpp)
   add_test(NAME fade_stop_math COMMAND cuedeck_fade_test)
@@ -503,37 +539,7 @@ if(CUEDECK_BUILD_TESTS)
   )
   add_test(NAME diagnostic_export COMMAND cuedeck_diag_test)
 
-  juce_add_console_app(cuedeck_clip_region_test PRODUCT_NAME "cuedeck_clip_region_test")
-  target_sources(cuedeck_clip_region_test PRIVATE
-    tests/unit/clip_region_test.cpp
-    src/media/ClipRegion.cpp
-  )
-  target_include_directories(cuedeck_clip_region_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_compile_definitions(cuedeck_clip_region_test PRIVATE
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-  )
-  target_link_libraries(cuedeck_clip_region_test PRIVATE
-    juce::juce_core
-  )
-  add_test(NAME clip_region COMMAND cuedeck_clip_region_test)
 
-  juce_add_console_app(cuedeck_edit_document_test PRODUCT_NAME "cuedeck_edit_document_test")
-  target_sources(cuedeck_edit_document_test PRIVATE
-    tests/unit/edit_document_test.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
-  )
-  target_include_directories(cuedeck_edit_document_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_compile_definitions(cuedeck_edit_document_test PRIVATE
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-  )
-  target_link_libraries(cuedeck_edit_document_test PRIVATE
-    juce::juce_core
-    juce::juce_data_structures
-  )
-  add_test(NAME edit_document COMMAND cuedeck_edit_document_test)
 
   add_executable(cuedeck_path_safety_test
     tests/unit/path_safety_test.cpp
@@ -550,8 +556,6 @@ if(CUEDECK_BUILD_TESTS)
     src/media/PathSafety.cpp
     src/media/MediaLibrary.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_relink_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_relink_test PRIVATE
@@ -602,8 +606,6 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_snapshot_test PRIVATE
     tests/unit/snapshot_recall_test.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_snapshot_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_snapshot_test PRIVATE
@@ -617,12 +619,79 @@ if(CUEDECK_BUILD_TESTS)
   )
   add_test(NAME snapshot_recall COMMAND cuedeck_snapshot_test)
 
+  juce_add_console_app(cuedeck_qr_code_test PRODUCT_NAME "cuedeck_qr_code_test")
+  target_sources(cuedeck_qr_code_test PRIVATE
+    tests/unit/qr_code_test.cpp
+    src/remote/QrCode.cpp
+    third_party/qrcodegen/qrcodegen.cpp
+  )
+  target_include_directories(cuedeck_qr_code_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
+  )
+  target_compile_definitions(cuedeck_qr_code_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_qr_code_test PRIVATE
+    juce::juce_core
+    juce::juce_events
+    juce::juce_graphics
+  )
+  add_test(NAME qr_code COMMAND cuedeck_qr_code_test)
+  if(MSVC)
+    target_compile_options(cuedeck_qr_code_test PRIVATE /utf-8)
+  endif()
+
+  juce_add_console_app(cuedeck_ui_refresh_guard_test PRODUCT_NAME "cuedeck_ui_refresh_guard_test")
+  target_sources(cuedeck_ui_refresh_guard_test PRIVATE
+    tests/unit/ui_refresh_guard_test.cpp
+  )
+  target_include_directories(cuedeck_ui_refresh_guard_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+  )
+  target_compile_definitions(cuedeck_ui_refresh_guard_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_ui_refresh_guard_test PRIVATE
+    juce::juce_gui_basics
+    juce::juce_events
+    juce::juce_core
+    juce::juce_graphics
+    juce::juce_data_structures
+  )
+  add_test(NAME ui_refresh_guard COMMAND cuedeck_ui_refresh_guard_test)
+  if(MSVC)
+    target_compile_options(cuedeck_ui_refresh_guard_test PRIVATE /utf-8)
+  endif()
+
+  juce_add_console_app(cuedeck_remote_token_test PRODUCT_NAME "cuedeck_remote_token_test")
+  target_sources(cuedeck_remote_token_test PRIVATE
+    tests/unit/remote_token_test.cpp
+    src/remote/RemoteControlApi.cpp
+  )
+  target_include_directories(cuedeck_remote_token_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+  )
+  target_compile_definitions(cuedeck_remote_token_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_remote_token_test PRIVATE
+    juce::juce_core
+    juce::juce_events
+    juce::juce_data_structures
+  )
+  add_test(NAME remote_token COMMAND cuedeck_remote_token_test)
+  if(MSVC)
+    target_compile_options(cuedeck_remote_token_test PRIVATE /utf-8)
+  endif()
+
   juce_add_console_app(cuedeck_project_test PRODUCT_NAME "cuedeck_project_test")
   target_sources(cuedeck_project_test PRIVATE
     tests/unit/project_roundtrip_test.cpp
     src/persistence/ProjectStore.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
   )
   target_include_directories(cuedeck_project_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_project_test PRIVATE
@@ -660,14 +729,19 @@ if(CUEDECK_BUILD_TESTS)
   juce_add_console_app(cuedeck_output_routing_test PRODUCT_NAME "cuedeck_output_routing_test")
   target_sources(cuedeck_output_routing_test PRIVATE
     tests/audio/output_routing_test.cpp
+    tests/audio/vst3_output_chain_test.cpp
     tests/ui/cue_interaction_test.cpp
     tests/ui/pads_inspector_test.cpp
     tests/ui/main_component_test.cpp
+    src/ui/SideNav.cpp
     src/ui/views/CuesView.cpp
     src/ui/views/CueInspector.cpp
     src/ui/views/PadsView.cpp
     src/cues/PadBank.cpp
     src/audio/AudioEngine.cpp
+    src/audio/DeviceSlotEndpoint.cpp
+    src/audio/PluginChain.cpp
+    src/plugins/Vst3Processor.cpp
     src/audio/AsrcOccupancyController.cpp
     src/audio/AsrcLinearResampler.cpp
     src/audio/MasterRecorder.cpp
@@ -677,24 +751,26 @@ if(CUEDECK_BUILD_TESTS)
     src/persistence/ProjectStore.cpp
     src/media/MediaLibrary.cpp
     src/media/PathSafety.cpp
-    src/media/EditDocument.cpp
-    src/media/ClipRegion.cpp
     src/sync/LtcRoundTrip.cpp
   )
   target_include_directories(cuedeck_output_routing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_output_routing_test PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ASIO=0
+    JUCE_PLUGINHOST_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
+    CUEDECK_WITH_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
     CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
   )
-  target_link_libraries(cuedeck_output_routing_test PRIVATE juce::juce_audio_utils juce::juce_gui_extra)
+  target_link_libraries(cuedeck_output_routing_test PRIVATE juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra)
   add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
   add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)
   add_test(NAME pads_inspector COMMAND cuedeck_output_routing_test --pads)
   add_test(NAME main_component_check COMMAND cuedeck_output_routing_test --maincomp)
+  add_test(NAME vst3_output_chain COMMAND cuedeck_output_routing_test --vst3)
+  set_tests_properties(vst3_output_chain PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   if(MSVC)
     target_compile_options(cuedeck_output_routing_test PRIVATE /utf-8)
   endif()
   set_tests_properties(app_smoke PROPERTIES TIMEOUT 180)
 
-  # scheduler_test links JUCE String via ProjectStore â€” use console app instead if link fails
+  # scheduler_test links JUCE String via ProjectStore — use console app instead if link fails
 endif()

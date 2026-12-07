@@ -15,7 +15,6 @@
 #include "control/TimecodeClock.h"
 #include "cues/CueScheduler.h"
 #include "cues/PadBank.h"
-#include "media/EditDocument.h"
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "diagnostics/DiagnosticExport.h"
@@ -23,20 +22,24 @@
 #include "persistence/RecentProjectsStore.h"
 #include "platform/WindowsSleepGuard.h"
 #include "plugins/PluginHostController.h"
+#include "remote/QrCode.h"
+#include "remote/RemoteControlApi.h"
+#include "remote/RemoteHttpServer.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_graphics/juce_graphics.h>
 
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace cuedeck::app
 {
-/** Modos exclusivos de trabalho. Preparação é o de omissão. Trocar de modo não toca nem pára. */
+/** Modos exclusivos. Ensaio (omissão) = editar/ensaiar; Espetáculo = estrutura bloqueada. */
 enum class SessionMode
 {
-  Preparacao,
-  Espetaculo,
-  Ensaio
+  Ensaio,
+  Espetaculo
 };
 
 /** Estado partilhado da aplicação — UI só observa e despacha comandos. */
@@ -57,7 +60,6 @@ public:
   cuedeck::control::CommandDispatcher& dispatcher() noexcept { return commands; }
   cuedeck::plugins::PluginHostController& plugins() noexcept { return pluginHost; }
   cuedeck::media::MediaLibrary& library() noexcept { return mediaLibrary; }
-  cuedeck::media::EditDocument& edit() noexcept { return editDocument; }
   cuedeck::control::TimecodeClock& timecode() noexcept { return tcClock; }
   cuedeck::control::MidiCommandRouter& midi() noexcept { return midiRouter; }
   cuedeck::control::MidiClockReceiver& midiClock() noexcept { return midiClockIn; }
@@ -94,6 +96,14 @@ public:
   bool configureOutput(const juce::String& busId, const juce::String& name,
                        const juce::String& endpoint, const juce::String& device,
                        int leftChannel, int rightChannel, juce::String& error);
+  bool addOutputEffect(const juce::String& busId, const juce::String& path,
+                       const juce::String& name, juce::String& error);
+  bool removeOutputEffect(const juce::String& busId, int effectIndex, juce::String& error);
+  bool setOutputEffectEnabled(const juce::String& busId, int effectIndex, bool enabled, juce::String& error);
+  /** delta = -1 sobe na cadeia, +1 desce. */
+  bool moveOutputEffect(const juce::String& busId, int effectIndex, int delta, juce::String& error);
+  /** Copia stateXml das instâncias carregadas para o projecto (antes de guardar). */
+  void captureOutputEffectStates();
   /** Guarda para um ficheiro escolhido e passa a ser o projecto actual. */
   bool saveProjectToFile(const juce::File& file, juce::String& error);
   bool loadProject(juce::String& error);
@@ -135,6 +145,8 @@ public:
   juce::String insertWaitCue(juce::String& error, double durationSec = 1.0);
   /** Reordena cue (−1 sobe / +1 desce). Bloqueado em Espetáculo. */
   bool moveCue(const juce::String& cueId, int delta, juce::String& error);
+  /** Move cue para índice absoluto. Bloqueado em Espetáculo. */
+  bool moveCueToIndex(const juce::String& cueId, int newIndex, juce::String& error);
   /** Insere Marcador. Bloqueado em Espetáculo. */
   juce::String insertMarkerCue(juce::String& error);
   /** Cicla transição da cue. Bloqueado em Espetáculo. */
@@ -174,8 +186,20 @@ public:
   bool importAudioForSelectedCue(juce::String& error);
   bool assignFileToSelectedCue(const juce::File& source, juce::String& error);
   bool importAudioForPad(int padNumber, juce::String& error);
+  /** Aplica sample rate/buffer e reabre os slots do projecto (master + satélites). */
+  bool applyAudioSettings(int sampleRate, int bufferSize, juce::String& error);
+  /** Compat: grava o nome no slot master e chama applyAudioSettings. */
   bool applyAudioSettings(int sampleRate, int bufferSize,
                           const juce::String& deviceName, juce::String& error);
+
+  /** Actualiza um slot (activar/nome/canais). Exactamente um master clock. Sem fallback. */
+  bool configureDeviceSlot(int slotIndex,
+                           bool enabled,
+                           const juce::String& deviceName,
+                           int openChannelCount,
+                           juce::String& error);
+  /** Marca o slot como master clock e reabre gestores na ordem correcta. */
+  bool setMasterClockSlot(int slotIndex, juce::String& error);
 
   /** Abre a entrada MIDI pedida. Preferência gravada: sem substituir por outro dispositivo. */
   bool applyMidiInputDevice(const juce::String& deviceId,
@@ -204,6 +228,25 @@ public:
   juce::String primaryClockLossPolicy() const;
   juce::String primaryClockLossStatus() const { return clockLossStatus; }
 
+  /** Controlo remoto HTTP. Bind + URL/QR no IP escolhido (LAN por omissão). Sem autenticação. */
+  bool startRemoteControl(const juce::String& bindAddress, juce::String& error);
+  void stopRemoteControl();
+  bool setRemoteControlBindAddress(const juce::String& bindAddress, juce::String& error);
+  bool isRemoteControlRunning() const noexcept;
+  juce::String remoteControlBindAddress() const;
+  juce::StringArray remoteControlNetworkAddresses() const;
+  int remoteControlPort() const noexcept;
+  juce::String remoteControlUrl() const;
+  juce::String remoteControlStatusText() const;
+  juce::Image remoteControlQrImage() const;
+  int remoteControlActiveClientCount() const;
+  std::vector<cuedeck::remote::RemoteClientInfo> remoteControlClients() const;
+  void blockRemoteClient(const juce::String& ip);
+  void unblockRemoteClient(const juce::String& ip);
+  juce::String remoteControlAccessToken() const;
+  /** Regenera o token do URL/QR; links antigos passam a 404. */
+  void regenerateRemoteControlAccessToken();
+
   /** Aplica Note On mapeados (Go/Stop/Panic/Pause). Velocity 0 e Note Off não disparam. */
   void handleMidiMessage(const juce::MidiMessage& message);
 
@@ -229,8 +272,17 @@ private:
   bool chooseAndImport(juce::String& relativeOut, juce::String& error);
   void applyLoadedProjectState();
   void evaluateExternalClockLock(double hostSec);
+  void wireRemoteControlHandlers();
+  cuedeck::remote::RemoteStateSnapshot buildRemoteStateSnapshot() const;
+  juce::String handleRemoteCommand(const juce::String& command, const juce::var& payload);
 
   std::unique_ptr<SessionLock> sessionLock;
+  cuedeck::remote::RemoteHttpServer remoteServer;
+  cuedeck::remote::RemoteControlApi remoteApi;
+  juce::String remoteBindAddressPreference;
+  mutable juce::String remoteQrUrlCache;
+  mutable juce::Image remoteQrCache;
+  static constexpr int kRemoteControlPort = 8765;
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::persistence::RecentProjectsStore recentStore;
   cuedeck::audio::AudioEngine audioEngine;
@@ -239,7 +291,6 @@ private:
   cuedeck::control::CommandDispatcher commands;
   cuedeck::plugins::PluginHostController pluginHost;
   cuedeck::media::MediaLibrary mediaLibrary;
-  cuedeck::media::EditDocument editDocument;
   cuedeck::control::TimecodeClock tcClock;
   cuedeck::control::MidiCommandRouter midiRouter;
   cuedeck::control::MidiClockReceiver midiClockIn;
@@ -259,7 +310,7 @@ private:
   bool midiFeedbackEnabled { true }; // Thru continua desligado; só eco de estado.
 
   AppView view { AppView::Cues };
-  SessionMode sessionMode { SessionMode::Preparacao };
+  SessionMode sessionMode { SessionMode::Ensaio };
   juce::File demoWav;
   juce::File demoProject;
   juce::File mediaRoot;

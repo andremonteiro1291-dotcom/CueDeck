@@ -101,28 +101,58 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
             cuedeck::u8s(u8"Motor em PANIC; rearme necessário. O GO não dispara."));
   }
 
-  if (! engine.isPrimaryDeviceOpen())
+  const int masterIndex = engine.masterSlotIndex();
+  if (! engine.isSlotOpen(masterIndex))
   {
-    addItem(items, PreflightSeverity::Block, "device.primary-down",
-            engine.deviceStatus().isNotEmpty()
-              ? engine.deviceStatus()
-              : cuedeck::u8s(u8"PA sem dispositivo aberto. Sem fallback. Reabra em Configurações."));
+    addItem(items, PreflightSeverity::Block, "device.master-down",
+            engine.slotStatus(masterIndex).isNotEmpty()
+              ? engine.slotStatus(masterIndex)
+              : cuedeck::u8s(u8"Master clock sem dispositivo aberto. Sem fallback. Reabra em Definições."));
   }
   else
   {
-    const auto primaryStatus = engine.deviceStatus();
-    if (primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"falha"))
-        || primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"silêncio"))
-        || primaryStatus.containsIgnoreCase(cuedeck::u8s(u8"perdido")))
+    const auto masterStatus = engine.slotStatus(masterIndex);
+    if (masterStatus.containsIgnoreCase(cuedeck::u8s(u8"falha"))
+        || masterStatus.containsIgnoreCase(cuedeck::u8s(u8"silêncio"))
+        || masterStatus.containsIgnoreCase(cuedeck::u8s(u8"perdido")))
     {
-      addItem(items, PreflightSeverity::Block, "device.primary-down", primaryStatus);
+      addItem(items, PreflightSeverity::Block, "device.master-down", masterStatus);
     }
+  }
+
+  {
+    int masters = 0;
+    juce::StringArray slotNames;
+    for (int i = 0; i < (int) project.deviceSlots.size(); ++i)
+    {
+      const auto& slot = project.deviceSlots[(size_t) i];
+      if (slot.isMasterClock)
+        ++masters;
+      if (slot.enabled && slot.deviceName.isNotEmpty())
+      {
+        if (slotNames.contains(slot.deviceName))
+          addItem(items, PreflightSeverity::Block, "device.slot-duplicate",
+                  cuedeck::u8s(u8"Dois slots usam «") + slot.deviceName
+                    + cuedeck::u8s(u8"». Sem fallback."));
+        else
+          slotNames.add(slot.deviceName);
+      }
+      if (slot.enabled && slot.deviceName.isNotEmpty() && i != masterIndex && ! engine.isSlotOpen(i))
+        addItem(items, PreflightSeverity::Block, "device.slot-down",
+                cuedeck::u8s(u8"Slot ") + juce::String(i) + cuedeck::u8s(u8" («")
+                  + slot.deviceName + cuedeck::u8s(u8"») fechado ou em falha. Sem fallback."));
+    }
+    if (masters != 1)
+      addItem(items, PreflightSeverity::Block, "device.master-count",
+              cuedeck::u8s(u8"É necessário exactamente um master clock (encontrados ")
+                + juce::String(masters) + ").");
   }
 
   juce::StringArray preferredLabels;
   for (const auto& entry : project.routing)
   {
-    if (entry.deviceEndpointId != "dev.primary" && entry.deviceEndpointId != "dev.secondary") continue;
+    const auto resolved = cuedeck::persistence::migrateEndpointId(entry.deviceEndpointId, masterIndex);
+    if (! resolved.startsWith("dev.slot.")) continue;
     const auto label = entry.deviceLabel.trim();
     if (label.isNotEmpty() && ! preferredLabels.contains(label))
       preferredLabels.add(label);
@@ -161,32 +191,39 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
     }
   }
 
-  const bool secondaryOpen = engine.hasSecondaryOpen();
   for (const auto& route : project.routing)
   {
-    if (route.deviceEndpointId != "dev.secondary") continue;
-    if (! secondaryOpen || ! secondaryStatusNames(engine.secondaryStatus(), route.deviceLabel))
-      addItem(items, PreflightSeverity::Block, "secondary.mismatch",
-              cuedeck::u8s(u8"Saída secundária indisponível: ") + route.deviceLabel);
+    const auto resolved = cuedeck::persistence::migrateEndpointId(route.deviceEndpointId, masterIndex);
+    if (! resolved.startsWith("dev.slot.")) continue;
+    const int slotIndex = resolved.fromFirstOccurrenceOf("dev.slot.", false, false).getIntValue();
+    if (slotIndex == masterIndex) continue;
+    if (! engine.isSlotOpen(slotIndex)
+        || ! secondaryStatusNames(engine.slotStatus(slotIndex), route.deviceLabel))
+      addItem(items, PreflightSeverity::Block, "device.satellite-mismatch",
+              cuedeck::u8s(u8"Satélite indisponível (slot ") + juce::String(slotIndex)
+                + "): " + route.deviceLabel);
   }
   for (const auto& cue : project.cues)
     if (cue.type.equalsIgnoreCase("Timecode"))
       addItem(items, PreflightSeverity::Block, "timecode.disabled",
               cuedeck::u8s(u8"LTC / MTC desativados. Esta cue não será executada."), cue.id);
 
-  if (secondaryOpen)
+  bool anySatelliteOpen = false;
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+    if (i != masterIndex && engine.isSlotOpen(i))
+      anySatelliteOpen = true;
+  if (anySatelliteOpen)
   {
-    // Aviso permanente: duas placas sem word clock comum não estão alinhadas à amostra.
-    addItem(items, PreflightSeverity::Warn, "secondary.clocks-independent",
-            cuedeck::u8s(u8"Relógios independentes; fase entre PA e secundária não garantida. "
+    addItem(items, PreflightSeverity::Warn, "device.clocks-independent",
+            cuedeck::u8s(u8"Relógios independentes; fase entre master e satélites não garantida. "
                          u8"LTC/MTC não sincronizam osciladores."));
   }
 
-  if (secondaryOpen
+  if (engine.hasSecondaryOpen()
       && (engine.secondaryOverflowFrames() > 0 || engine.secondaryUnderflowBlocks() > 0))
   {
-    addItem(items, PreflightSeverity::Warn, "secondary.asrc-xrun",
-            cuedeck::u8s(u8"A ponte PA→secundária já contou overflow=")
+    addItem(items, PreflightSeverity::Warn, "device.asrc-xrun",
+            cuedeck::u8s(u8"A ponte master→satélite já contou overflow=")
               + juce::String((juce::int64) engine.secondaryOverflowFrames())
               + cuedeck::u8s(u8" e underflowblocos=")
               + juce::String((juce::int64) engine.secondaryUnderflowBlocks())
@@ -230,7 +267,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   for (const auto& cue : project.cues)
   {
     const auto type = cue.type.trim();
-    if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase("Áudio"))
+    if (! type.equalsIgnoreCase("Audio") && ! type.equalsIgnoreCase(cuedeck::u8s(u8"Áudio")))
       continue;
     if (cue.mediaPath.isEmpty())
     {

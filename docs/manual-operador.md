@@ -17,7 +17,8 @@
 - **Repetir** altera a região da cue; em Espetáculo atua apenas nas instâncias em reprodução. **Parar** atua na cue selecionada; **Parar tudo** atua no transporte global.
 - Use **Biblioteca**, **Inspetor**, **Mixer** e **Em reprodução** para mostrar/ocultar painéis. Arraste as divisórias da biblioteca, inspetor e mixer. O layout fica guardado nesta máquina ao fechar a aplicação.
 - **Em reprodução** mostra todas as instâncias, incluindo pausadas, com scroll e tempos relativos à região. A cue preparada aparece separadamente no transporte.
-- Em **Saídas**, selecione a saída, altere o nome, escolha o endpoint/canais E/D e clique em **Aplicar saída**. O dispositivo principal é escolhido em Configurações → Áudio; o secundário é escolhido em Saídas. Canais começam em 1; o secundário suporta dois canais. Alterar canais pode reiniciar o dispositivo e interromper áudio em Preparação/Ensaio.
+- **Onde configurar o quê:** **Geral** (projecto/export/snapshots) · **Áudio** (dispositivos, sample rate, buffer, preflight check, gravação) · **MIDI** · **Remoto** (HTTP/QR) · **Sync** (timecode) · **Mixer** (gains + inserts VST3) · **Saídas** (patch master→canais). Sem duplicar a mesma definição em dois sítios.
+- Em **Saídas**, seleccione o master, altere o nome, escolha o endpoint/canais E/D e clique em **Aplicar saída**. Os dispositivos abrem-se em **Configurações → Áudio**. Canais começam em 1. Alterar canais pode reiniciar o dispositivo e interromper áudio em Preparação/Ensaio.
 - No inspetor, marque várias **Saídas da cue** e ajuste o nível de cada envio em dB. Os níveis aplicam-se no próximo disparo; o ganho geral desloca os envios preservando as diferenças. Tudo fica no projeto. Dispositivos indisponíveis bloqueiam o disparo sem escolher outro automaticamente.
 - **LTC/MTC desativados** até novo pedido: mensagens MTC ignoradas e cues Timecode bloqueadas. O controlo MIDI normal mantém-se disponível.
 
@@ -28,8 +29,9 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 ## Arranque
 
 1. Compile Release ou use o pacote portátil (`scripts/Package-CueDeckPortable.ps1`).
-2. Abra `CueDeck.exe`. O projecto demo carrega sem autoplay.
-3. Vá a **Configurações → Áudio** e corrija o Preflight (faixa não modal).
+2. Abra `CueDeck.exe`. Aparece o ecrã de boas-vindas: **Abrir recente**, **Abrir outro projecto…**, **Novo projecto** ou **Modelo (demo)** (sem autoplay).
+3. Vá a **Configurações** (separadores **Geral · Áudio · MIDI · Remoto · Sync**) e corrija o **Preflight check** em **Áudio**.
+4. Ao fechar a janela: diálogo **Sair do CueDeck** com **Guardar**, **Não guardar**, **Fechar mesmo** ou **Cancelar**.
 
 ## Arranque após falha
 
@@ -112,10 +114,11 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - Saída secundária (click) usa ASRC por ocupação + resample linear (≤2 frames/bloco). Overflow/underflow aparecem no estado e no Preflight.
 - Se o PA perder o dispositivo, as vozes param, a gravação pára, e o Preflight bloqueia — sem fallback.
 
-## Stems e plugins
+## Stems e VST3 (host)
 
 - Modo de grupo **Stems** grava-se, mas o GO **não toca** até existir cursor único no motor.
-- Plugins correm **em processo**. Um crash pode derrubar o áudio. Não há isolamento fora de processo.
+- Inserts VST3 correm **no host em processo** (`IComponent` / `IAudioProcessor`). Um crash pode derrubar o áudio. Não há isolamento fora de processo (`IConnectionPoint` OOP pendente).
+- **Preflight check** (Definições → Áudio) é verificação de arranque da app — não faz parte da API VST3.
 
 ## Gravação
 
@@ -136,7 +139,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Exportar folha de cues**: Configurações → Geral ou Ctrl+E — TSV (Nº, Tipo, Nome, Cor, Notas, Transição, Duração, Media) em Documentos/CueDeck e na área de transferência (não substitui o `.json`).
 - **Exportar mapa MIDI**: Configurações → Geral — TSV das ligações note/cc/armStandby actuais (inclui Learn) + área de transferência.
 - **Exportar diagnóstico**: Configurações → Geral ou Ctrl+Shift+D — Markdown local em Documentos/CueDeck (sem telemetria).
-- **Preflight**: Ctrl+P abre Configurações → Áudio com o painel Preflight expandido e actualiza o resumo na barra de estado. **Ir à 1.ª cue** salta para a primeira cue referida num aviso (media em falta, sem nome, Snapshot, etc.).
+- **Preflight check**: Ctrl+P abre Configurações → **Áudio** com o painel expandido e actualiza o resumo na barra de estado. **Ir à 1.ª cue** salta para a primeira cue referida num aviso (media em falta, sem nome, Snapshot, etc.).
 - **Copiar caminho do projecto**: Configurações → Geral — caminho absoluto do `.json` actual para a área de transferência.
 - **Restaurar backup .bak**: Configurações → Geral — carrega `.bak1`–`.bak3` mais recente junto do projecto (sem autoplay; bloqueado em Espetáculo).
 

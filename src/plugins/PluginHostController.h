@@ -21,9 +21,6 @@ public:
   void closeDemoEditorWindow();
   bool isDemoEditorOpen() const;
 
-  /** Tenta carregar o primeiro VST3 encontrado nos caminhos padrão Windows. */
-  bool tryOpenFirstSystemVst3(juce::String& detail);
-
 private:
   class EditorWindow final : public juce::DocumentWindow
   {
@@ -43,8 +40,5 @@ private:
 
   std::unique_ptr<DemoGainProcessor> demoProcessor;
   std::unique_ptr<EditorWindow> demoWindow;
-  std::unique_ptr<juce::AudioPluginFormatManager> formatManager;
-  std::unique_ptr<juce::AudioPluginInstance> vst3Instance;
-  std::unique_ptr<EditorWindow> vst3Window;
 };
 }

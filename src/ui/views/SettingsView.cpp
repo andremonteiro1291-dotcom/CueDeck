@@ -1,7 +1,8 @@
-﻿#include "ui/views/SettingsView.h"
+#include "ui/views/SettingsView.h"
 #include "app/Utf8.h"
 
 #include "ui/LookAndFeelTokens.h"
+#include "ui/UiRefreshGuard.h"
 
 namespace cuedeck::ui
 {
@@ -30,7 +31,7 @@ void SettingsView::setShowLockedHint(bool locked)
       box->setTooltip(tip);
   };
 
-  // Edição de projecto / dispositivos — bloqueada. Export / preflight / gravação ficam.
+  // Edição de projecto / dispositivos — bloqueada. Export / preflight check / gravação ficam.
   lockCtrl(projectNameEditor);
   lockCtrl(openRecentButton);
   lockCtrl(restoreBackupButton);
@@ -44,7 +45,12 @@ void SettingsView::setShowLockedHint(bool locked)
   lockCtrl(sampleRateBox);
   lockCtrl(bufferBox);
   lockCtrl(stopFadeBox);
-  lockCtrl(deviceList);
+  for (auto& row : slotRows)
+  {
+    lockCtrl(row.enable);
+    lockCtrl(row.device);
+    lockCtrl(row.master);
+  }
   lockCtrl(midiInputBox);
   lockCtrl(midiOutputBox);
   lockCtrl(midiLearnCommandBox);
@@ -65,6 +71,15 @@ SettingsView::SettingsView()
 
   addAndMakeVisible(geralButton);
   addAndMakeVisible(audioButton);
+  addAndMakeVisible(midiButton);
+  addAndMakeVisible(remoteNavButton);
+  addAndMakeVisible(syncNavButton);
+
+  sectionHintLabel.setFont(segoe(12.0f));
+  sectionHintLabel.setColour(juce::Label::textColourId, textSecondary);
+  sectionHintLabel.setJustificationType(juce::Justification::topLeft);
+  sectionHintLabel.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(sectionHintLabel);
 
   projectNameCaption.setText(cuedeck::u8s(u8"Nome do projecto"), juce::dontSendNotification);
   projectNameCaption.setFont(segoe(12.0f, juce::Font::bold));
@@ -192,7 +207,7 @@ SettingsView::SettingsView()
   addAndMakeVisible(relinkMediaButton);
   captureSnapshotButton.setColour(juce::TextButton::buttonColourId, surface);
   captureSnapshotButton.setColour(juce::TextButton::textColourOffId, text);
-  captureSnapshotButton.setTooltip(cuedeck::u8s(u8"Captura só gains de bus — sem plugins/EQ/UI (bloqueado em Espetáculo)"));
+  captureSnapshotButton.setTooltip(cuedeck::u8s(u8"Captura só gains de bus — sem inserts VST3 (ver Mixer) (bloqueado em Espetáculo)"));
   captureSnapshotButton.onClick = [this]
   {
     if (onCaptureSnapshot)
@@ -225,8 +240,11 @@ SettingsView::SettingsView()
   addAndMakeVisible(pruneOrphansButton);
   geralButton.onClick = [this] { selectSection(Section::Geral); };
   audioButton.onClick = [this] { selectSection(Section::Audio); };
+  midiButton.onClick = [this] { selectSection(Section::Midi); };
+  remoteNavButton.onClick = [this] { selectSection(Section::Remoto); };
+  syncNavButton.onClick = [this] { selectSection(Section::Sync); };
 
-  sampleRateCaption.setText("Taxa de amostragem", juce::dontSendNotification);
+  sampleRateCaption.setText(cuedeck::u8s(u8"Taxa de amostragem"), juce::dontSendNotification);
   sampleRateCaption.setFont(segoe(12.0f));
   sampleRateCaption.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(sampleRateCaption);
@@ -238,7 +256,7 @@ SettingsView::SettingsView()
   sampleRateBox.setTooltip(cuedeck::u8s(u8"Taxa de amostragem do motor de áudio (não altera ficheiros gravados)"));
   addAndMakeVisible(sampleRateBox);
 
-  bufferCaption.setText(cuedeck::u8s(u8"Buffer (latência)"), juce::dontSendNotification);
+  bufferCaption.setText(cuedeck::u8s(u8"Buffer (samples)"), juce::dontSendNotification);
   bufferCaption.setFont(segoe(12.0f));
   bufferCaption.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(bufferCaption);
@@ -249,7 +267,7 @@ SettingsView::SettingsView()
   bufferBox.addItem("512 samples", 512);
   bufferBox.addItem("1024 samples", 1024);
   bufferBox.setSelectedId(256, juce::dontSendNotification);
-  bufferBox.setTooltip(cuedeck::u8s(u8"Tamanho do buffer de áudio (menor = menos latência, mais risco de xruns)"));
+  bufferBox.setTooltip(cuedeck::u8s(u8"Tamanho do buffer de áudio (menor = menos latência, mais risco de xruns). Inserts VST3: Mixer."));
   addAndMakeVisible(bufferBox);
 
   stopFadeCaption.setText(cuedeck::u8s(u8"Fade do Stop All"), juce::dontSendNotification);
@@ -276,7 +294,7 @@ SettingsView::SettingsView()
   secondaryStatusLabel.setColour(juce::Label::textColourId, text);
   secondaryStatusLabel.setJustificationType(juce::Justification::centredLeft);
   secondaryStatusLabel.setMinimumHorizontalScale(0.65f);
-  secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: sem estado."), juce::dontSendNotification);
+  secondaryStatusLabel.setText(cuedeck::u8s(u8"Satélites: sem estado."), juce::dontSendNotification);
   addAndMakeVisible(secondaryStatusLabel);
 
   midiMapNote.setText(cuedeck::u8s(u8"MIDI: Note On 36=GO, 37=Stop, 38=Panic, 39=Pause, 40=avançar standby. Velocity 0 não dispara."),
@@ -295,6 +313,99 @@ SettingsView::SettingsView()
   oscStatusLabel.setText(cuedeck::u8s(u8"OSC: não implementado neste marco (ver docs/research/praticas-osc.md)."),
                          juce::dontSendNotification);
   addAndMakeVisible(oscStatusLabel);
+
+  remoteCaption.setText(cuedeck::u8s(u8"Controlo remoto"), juce::dontSendNotification);
+  remoteCaption.setFont(segoe(12.0f, juce::Font::bold));
+  remoteCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(remoteCaption);
+
+  remoteEnableToggle.setColour(juce::ToggleButton::textColourId, text);
+  remoteEnableToggle.onClick = [this]
+  {
+    if (onRemoteControlEnabledChanged)
+      onRemoteControlEnabledChanged(remoteEnableToggle.getToggleState());
+  };
+  addAndMakeVisible(remoteEnableToggle);
+
+  remoteIpCaption.setText(cuedeck::u8s(u8"Interface / IP (bind e QR)"), juce::dontSendNotification);
+  remoteIpCaption.setFont(segoe(12.0f));
+  remoteIpCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(remoteIpCaption);
+
+  remoteIpBox.setTextWhenNothingSelected(cuedeck::u8s(u8"Escolher IP"));
+  remoteIpBox.onChange = [this]
+  {
+    const int idx = remoteIpBox.getSelectedItemIndex();
+    if (! juce::isPositiveAndBelow(idx, remoteIpAddresses.size()))
+      return;
+    if (onRemoteControlBindAddressChanged)
+      onRemoteControlBindAddressChanged(remoteIpAddresses[idx]);
+  };
+  addAndMakeVisible(remoteIpBox);
+
+  remoteUrlLabel.setFont(segoe(12.0f));
+  remoteUrlLabel.setColour(juce::Label::textColourId, text);
+  remoteUrlLabel.setJustificationType(juce::Justification::centredLeft);
+  remoteUrlLabel.setMinimumHorizontalScale(0.45f);
+  remoteUrlLabel.setText(cuedeck::u8s(u8"URL: —"), juce::dontSendNotification);
+  addAndMakeVisible(remoteUrlLabel);
+
+  remoteStatusLabel.setFont(segoe(11.0f));
+  remoteStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  remoteStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  remoteStatusLabel.setMinimumHorizontalScale(0.55f);
+  remoteStatusLabel.setText(cuedeck::u8s(u8"Servidor parado (não escuta)."), juce::dontSendNotification);
+  addAndMakeVisible(remoteStatusLabel);
+
+  remoteClientsLabel.setFont(segoe(12.0f));
+  remoteClientsLabel.setColour(juce::Label::textColourId, text);
+  remoteClientsLabel.setJustificationType(juce::Justification::centredLeft);
+  remoteClientsLabel.setText(cuedeck::u8s(u8"Clientes ligados: 0"), juce::dontSendNotification);
+  addAndMakeVisible(remoteClientsLabel);
+
+  remoteClientsBox.setTextWhenNothingSelected(cuedeck::u8s(u8"Nenhum cliente"));
+  addAndMakeVisible(remoteClientsBox);
+
+  remoteBlockButton.onClick = [this]
+  {
+    const int idx = remoteClientsBox.getSelectedItemIndex();
+    if (! juce::isPositiveAndBelow(idx, remoteClientIps.size()))
+      return;
+    if (onRemoteControlBlockClient)
+      onRemoteControlBlockClient(remoteClientIps[idx]);
+  };
+  addAndMakeVisible(remoteBlockButton);
+
+  remoteUnblockButton.onClick = [this]
+  {
+    const int idx = remoteClientsBox.getSelectedItemIndex();
+    if (! juce::isPositiveAndBelow(idx, remoteClientIps.size()))
+      return;
+    if (onRemoteControlUnblockClient)
+      onRemoteControlUnblockClient(remoteClientIps[idx]);
+  };
+  addAndMakeVisible(remoteUnblockButton);
+
+  remoteRegenTokenButton.setTooltip(cuedeck::u8s(
+    u8"Gera um novo token no URL. O QR e links anteriores deixam de abrir o painel (404)."));
+  remoteRegenTokenButton.onClick = [this]
+  {
+    if (onRemoteControlRegenerateToken)
+      onRemoteControlRegenerateToken();
+  };
+  addAndMakeVisible(remoteRegenTokenButton);
+
+  remoteSecurityNote.setFont(segoe(11.0f));
+  remoteSecurityNote.setColour(juce::Label::textColourId, warning);
+  remoteSecurityNote.setJustificationType(juce::Justification::centredLeft);
+  remoteSecurityNote.setMinimumHorizontalScale(0.55f);
+  remoteSecurityNote.setText(cuedeck::u8s(
+    u8"O QR contém um link secreto. Pedidos ao IP sem o token recebem 404. Quem tiver o link completo controla o transporte."),
+    juce::dontSendNotification);
+  addAndMakeVisible(remoteSecurityNote);
+
+  remoteQrImage.setImagePlacement(juce::RectanglePlacement::centred);
+  addAndMakeVisible(remoteQrImage);
 
   midiInputCaption.setText(cuedeck::u8s(u8"Entrada MIDI"), juce::dontSendNotification);
   midiInputCaption.setFont(segoe(12.0f));
@@ -371,11 +482,6 @@ SettingsView::SettingsView()
   midiClockOutToggle.setColour(juce::ToggleButton::textColourId, textSecondary);
   midiClockOutToggle.setTooltip(cuedeck::u8s(
       u8"Activa MIDI Clock OUT sintético — não sincroniza o áudio (bloqueado em Espetáculo)"));
-  midiClockOutToggle.onClick = [this]
-  {
-    if (onMidiClockOutToggle)
-      onMidiClockOutToggle(midiClockOutToggle.getToggleState());
-  };
   addAndMakeVisible(midiClockOutToggle);
 
   midiClockOutStartButton.setColour(juce::TextButton::buttonColourId, surface);
@@ -414,7 +520,7 @@ SettingsView::SettingsView()
                          juce::dontSendNotification);
   addAndMakeVisible(mtcStatusLabel);
 
-  preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight"));
+  preflightToggle.setButtonText(cuedeck::u8s(u8"Preflight check"));
   preflightToggle.setWantsKeyboardFocus(false);
   preflightToggle.setMouseClickGrabsKeyboardFocus(false);
   preflightToggle.setClickingTogglesState(true);
@@ -435,7 +541,7 @@ SettingsView::SettingsView()
   jumpPreflightCueButton.setWantsKeyboardFocus(false);
   jumpPreflightCueButton.setMouseClickGrabsKeyboardFocus(false);
   jumpPreflightCueButton.setTooltip(
-      cuedeck::u8s(u8"Salta para a primeira cue referida num aviso Preflight (inactivo sem cueId)"));
+      cuedeck::u8s(u8"Salta para a primeira cue referida num aviso do preflight check (inactivo sem cueId)"));
   jumpPreflightCueButton.onClick = [this]
   {
     if (onJumpFirstPreflightCue)
@@ -443,7 +549,7 @@ SettingsView::SettingsView()
   };
   addAndMakeVisible(jumpPreflightCueButton);
 
-  preflightBody.setText(cuedeck::u8s(u8"Preflight: sem avisos."), juce::dontSendNotification);
+  preflightBody.setText(cuedeck::u8s(u8"Preflight check: sem avisos."), juce::dontSendNotification);
   preflightBody.setFont(segoe(12.0f));
   preflightBody.setColour(juce::Label::textColourId, textSecondary);
   preflightBody.setJustificationType(juce::Justification::topLeft);
@@ -491,23 +597,34 @@ SettingsView::SettingsView()
       onCancelMasterRecording();
   };
 
-  devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio disponíveis"), juce::dontSendNotification);
+  devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio (até 4)"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
   devicesCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(devicesCaption);
 
-  deviceList.setModel(&deviceModel);
-  deviceList.setColour(juce::ListBox::backgroundColourId, surface);
-  deviceList.setColour(juce::ListBox::outlineColourId, border);
-  deviceList.setRowHeight(28);
-  addAndMakeVisible(deviceList);
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    auto& row = slotRows[(size_t) i];
+    row.enable.setColour(juce::ToggleButton::textColourId, text);
+    row.master.setColour(juce::ToggleButton::textColourId, text);
+    row.device.setColour(juce::ComboBox::backgroundColourId, surface);
+    row.device.setColour(juce::ComboBox::textColourId, text);
+    row.status.setFont(segoe(11.0f));
+    row.status.setColour(juce::Label::textColourId, textSecondary);
+    row.status.setMinimumHorizontalScale(0.65f);
+    row.status.setInterceptsMouseClicks(false, false);
+    addAndMakeVisible(row.enable);
+    addAndMakeVisible(row.device);
+    addAndMakeVisible(row.master);
+    addAndMakeVisible(row.status);
+  }
 
   syncCaption.setText(cuedeck::u8s(u8"Sincronização"), juce::dontSendNotification);
   syncCaption.setFont(segoe(12.0f, juce::Font::bold));
   syncCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(syncCaption);
 
-  syncSourceCaption.setText("Fonte", juce::dontSendNotification);
+  syncSourceCaption.setText(cuedeck::u8s(u8"Fonte"), juce::dontSendNotification);
   syncSourceCaption.setFont(segoe(11.0f));
   syncSourceCaption.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(syncSourceCaption);
@@ -520,7 +637,7 @@ SettingsView::SettingsView()
   syncSourceBox.setEnabled(false);
   addAndMakeVisible(syncSourceBox);
 
-  frameRateCaption.setText("Taxa de frames", juce::dontSendNotification);
+  frameRateCaption.setText(cuedeck::u8s(u8"Taxa de frames"), juce::dontSendNotification);
   frameRateCaption.setFont(segoe(11.0f));
   frameRateCaption.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(frameRateCaption);
@@ -591,7 +708,133 @@ SettingsView::SettingsView()
       onApply(getDraftSampleRate(), getDraftBufferSize());
   };
 
+  addAndMakeVisible(contentViewport);
+  contentViewport.setViewedComponent(&formHost, false);
+  contentViewport.setScrollBarsShown(true, false);
+  contentViewport.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::never);
+
+  // Chrome (título/nav/Aplicar) fica nesta vista; o formulário vai para o host com scroll.
+  auto adopt = [this](juce::Component& c) { formHost.addAndMakeVisible(c); };
+  adopt(sectionHintLabel);
+  adopt(projectNameCaption);
+  adopt(projectNameEditor);
+  adopt(recentCaption);
+  adopt(recentBox);
+  adopt(openRecentButton);
+  adopt(clearRecentButton);
+  adopt(resetDemoButton);
+  adopt(resetBlankButton);
+  adopt(exportDiagButton);
+  adopt(exportCueSheetButton);
+  adopt(exportMidiMapButton);
+  adopt(copyProjectPathButton);
+  adopt(restoreBackupButton);
+  adopt(relinkMediaButton);
+  adopt(captureSnapshotButton);
+  adopt(removeLastSnapshotButton);
+  adopt(pruneOrphansButton);
+  adopt(snapshotCountLabel);
+  adopt(sampleRateCaption);
+  adopt(sampleRateBox);
+  adopt(bufferCaption);
+  adopt(bufferBox);
+  adopt(stopFadeCaption);
+  adopt(stopFadeBox);
+  adopt(devicesCaption);
+  for (auto& row : slotRows)
+  {
+    adopt(row.enable);
+    adopt(row.device);
+    adopt(row.master);
+    adopt(row.status);
+  }
+  adopt(clockNote);
+  adopt(secondaryStatusLabel);
+  adopt(midiMapNote);
+  adopt(oscStatusLabel);
+  adopt(remoteCaption);
+  adopt(remoteEnableToggle);
+  adopt(remoteIpCaption);
+  adopt(remoteIpBox);
+  adopt(remoteUrlLabel);
+  adopt(remoteStatusLabel);
+  adopt(remoteClientsLabel);
+  adopt(remoteClientsBox);
+  adopt(remoteBlockButton);
+  adopt(remoteUnblockButton);
+  adopt(remoteRegenTokenButton);
+  adopt(remoteSecurityNote);
+  adopt(remoteQrImage);
+  adopt(midiInputCaption);
+  adopt(midiInputBox);
+  adopt(midiInputStatusLabel);
+  adopt(midiOutputCaption);
+  adopt(midiOutputBox);
+  adopt(midiLearnCaption);
+  adopt(midiLearnCommandBox);
+  adopt(midiLearnStartButton);
+  adopt(midiLearnCancelButton);
+  adopt(midiLearnStatusLabel);
+  adopt(midiClockStatusLabel);
+  adopt(midiClockOutToggle);
+  adopt(midiClockOutStartButton);
+  adopt(midiClockOutContinueButton);
+  adopt(midiClockOutStopButton);
+  adopt(mtcStatusLabel);
+  adopt(preflightToggle);
+  adopt(jumpPreflightCueButton);
+  adopt(preflightBody);
+  adopt(masterRecordCaption);
+  adopt(masterRecordStatusLabel);
+  adopt(startMasterRecordButton);
+  adopt(stopMasterRecordButton);
+  adopt(cancelMasterRecordButton);
+  adopt(syncCaption);
+  adopt(syncSourceCaption);
+  adopt(syncSourceBox);
+  adopt(frameRateCaption);
+  adopt(frameRateBox);
+  adopt(syncCosmeticNote);
+  adopt(lockStatusLabel);
+  adopt(clockLossCaption);
+  adopt(clockLossPolicyBox);
+  adopt(clockLossStatusLabel);
+
+  wireDraftDirtyCallbacks();
   selectSection(Section::Audio);
+}
+
+void SettingsView::markDraftDirty()
+{
+  draftDirty = true;
+}
+
+void SettingsView::wireDraftDirtyCallbacks()
+{
+  auto dirty = [this] { markDraftDirty(); };
+  sampleRateBox.onChange = dirty;
+  bufferBox.onChange = dirty;
+  stopFadeBox.onChange = dirty;
+  midiInputBox.onChange = dirty;
+  midiOutputBox.onChange = dirty;
+  midiClockOutToggle.onClick = [this]
+  {
+    markDraftDirty();
+    if (onMidiClockOutToggle)
+      onMidiClockOutToggle(midiClockOutToggle.getToggleState());
+  };
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    auto& row = slotRows[(size_t) i];
+    row.enable.onClick = [this] { markDraftDirty(); };
+    row.device.onChange = [this] { markDraftDirty(); };
+    row.master.onClick = [this, i]
+    {
+      markDraftDirty();
+      if (slotRows[(size_t) i].master.getToggleState())
+        syncMasterExclusive(i);
+    };
+  }
 }
 
 void SettingsView::paint(juce::Graphics& g)
@@ -620,14 +863,7 @@ void SettingsView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(contentBounds.toFloat(), 8.0f, 1.0f);
   }
 
-  if (section == Section::Audio && ! syncBounds.isEmpty())
-  {
-    g.setColour(panel);
-    g.fillRoundedRectangle(syncBounds.toFloat(), 8.0f);
-    g.setColour(border);
-    g.drawRoundedRectangle(syncBounds.toFloat(), 8.0f, 1.0f);
-  }
-
+  // O painel Sync vive dentro do formHost (viewport); não desenhar syncBounds aqui.
 }
 
 void SettingsView::resized()
@@ -640,23 +876,44 @@ void SettingsView::resized()
   applyButton.setBounds(footer.removeFromRight(110));
   footer.removeFromRight(8);
   cancelButton.setBounds(footer.removeFromRight(110));
+  cancelButton.toFront(false);
+  applyButton.toFront(false);
 
   area.removeFromBottom(10);
 
   navBounds = area.removeFromLeft(160);
   area.removeFromLeft(12);
   contentBounds = area;
+  contentViewport.setBounds(contentBounds);
 
   {
     auto nav = navBounds.reduced(10);
-    geralButton.setBounds(nav.removeFromTop(34));
-    nav.removeFromTop(8);
-    audioButton.setBounds(nav.removeFromTop(34));
+    for (auto* button : { &geralButton, &audioButton, &midiButton, &remoteNavButton, &syncNavButton })
+    {
+      button->setBounds(nav.removeFromTop(30));
+      nav.removeFromTop(6);
+    }
   }
+
+  layoutFormHost();
+}
+
+void SettingsView::layoutFormHost()
+{
+  const int viewW = juce::jmax(1, contentViewport.getWidth());
+  const int scrollW = contentViewport.getVerticalScrollBar().isVisible()
+                        ? contentViewport.getScrollBarThickness() : 0;
+  const int width = juce::jmax(1, viewW - scrollW);
+  auto content = juce::Rectangle<int>(0, 0, width, 4096).reduced(14);
+  const int left = content.getX();
+  const int usableW = content.getWidth();
+  syncBounds = {};
+
+  sectionHintLabel.setBounds(content.removeFromTop(44));
+  content.removeFromTop(8);
 
   if (section == Section::Geral)
   {
-    auto content = contentBounds;
     projectNameCaption.setBounds(content.removeFromTop(18));
     content.removeFromTop(4);
     projectNameEditor.setBounds(content.removeFromTop(28));
@@ -698,9 +955,7 @@ void SettingsView::resized()
     row3.removeFromLeft(8);
     snapshotCountLabel.setBounds(row3);
   }
-
-  auto content = contentBounds.reduced(14);
-  if (section == Section::Audio)
+  else if (section == Section::Audio)
   {
     sampleRateCaption.setBounds(content.removeFromTop(18));
     sampleRateBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
@@ -712,21 +967,56 @@ void SettingsView::resized()
     stopFadeBox.setBounds(content.removeFromTop(28).removeFromLeft(180));
     content.removeFromTop(14);
     devicesCaption.setBounds(content.removeFromTop(20));
-    deviceList.setBounds(content.removeFromTop(juce::jmin(100, content.getHeight() / 3)));
-    content.removeFromTop(6);
+    for (auto& row : slotRows)
+    {
+      auto line = content.removeFromTop(26);
+      row.enable.setBounds(line.removeFromLeft(70));
+      line.removeFromLeft(4);
+      row.master.setBounds(line.removeFromLeft(110));
+      line.removeFromLeft(4);
+      row.device.setBounds(line.removeFromLeft(juce::jmin(220, line.getWidth() / 2)));
+      line.removeFromLeft(6);
+      row.status.setBounds(line);
+      content.removeFromTop(4);
+    }
     clockNote.setBounds(content.removeFromTop(28));
     content.removeFromTop(4);
     secondaryStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(8);
+    {
+      auto pfRow = content.removeFromTop(24);
+      preflightToggle.setBounds(pfRow.removeFromLeft(140));
+      pfRow.removeFromLeft(8);
+      jumpPreflightCueButton.setBounds(pfRow.removeFromLeft(110));
+    }
     content.removeFromTop(4);
+    if (preflightOpen)
+    {
+      const int bodyH = juce::jlimit(22, 72, juce::jmax(1, preflightLines.size()) * 18);
+      preflightBody.setBounds(content.removeFromTop(bodyH));
+      content.removeFromTop(6);
+    }
+    masterRecordCaption.setBounds(content.removeFromTop(20));
+    masterRecordStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
+    auto recordRow = content.removeFromTop(28);
+    startMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
+    recordRow.removeFromLeft(8);
+    stopMasterRecordButton.setBounds(recordRow.removeFromLeft(80));
+    recordRow.removeFromLeft(8);
+    cancelMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
+  }
+  else if (section == Section::Midi)
+  {
     midiMapNote.setBounds(content.removeFromTop(36));
-    content.removeFromTop(2);
-    oscStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
+    oscStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(8);
     midiInputCaption.setBounds(content.removeFromTop(18));
-    midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
+    midiInputBox.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(280, usableW)));
     content.removeFromTop(4);
     midiOutputCaption.setBounds(content.removeFromTop(18));
-    midiOutputBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
+    midiOutputBox.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(280, usableW)));
     content.removeFromTop(4);
     midiInputStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
@@ -750,42 +1040,47 @@ void SettingsView::resized()
     midiClockOutContinueButton.setBounds(clockOutRow.removeFromLeft(90));
     clockOutRow.removeFromLeft(6);
     midiClockOutStopButton.setBounds(clockOutRow.removeFromLeft(100));
+  }
+  else if (section == Section::Remoto)
+  {
+    remoteCaption.setBounds(content.removeFromTop(20));
     content.removeFromTop(4);
-    mtcStatusLabel.setBounds(content.removeFromTop(22));
-    content.removeFromTop(8);
-    {
-      auto pfRow = content.removeFromTop(24);
-      preflightToggle.setBounds(pfRow.removeFromLeft(120));
-      pfRow.removeFromLeft(8);
-      jumpPreflightCueButton.setBounds(pfRow.removeFromLeft(110));
-    }
+    remoteEnableToggle.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(220, usableW)));
+    content.removeFromTop(6);
+    remoteIpCaption.setBounds(content.removeFromTop(18));
+    remoteIpBox.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(280, usableW)));
     content.removeFromTop(4);
-    if (preflightOpen)
-    {
-      const int bodyH = juce::jlimit(22, 72, juce::jmax(1, preflightLines.size()) * 18);
-      preflightBody.setBounds(content.removeFromTop(bodyH));
-      content.removeFromTop(6);
-    }
-    masterRecordCaption.setBounds(content.removeFromTop(20));
-    masterRecordStatusLabel.setBounds(content.removeFromTop(22));
+    remoteUrlLabel.setBounds(content.removeFromTop(36));
+    content.removeFromTop(2);
+    remoteStatusLabel.setBounds(content.removeFromTop(20));
     content.removeFromTop(4);
-    auto recordRow = content.removeFromTop(28);
-    startMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
-    recordRow.removeFromLeft(8);
-    stopMasterRecordButton.setBounds(recordRow.removeFromLeft(80));
-    recordRow.removeFromLeft(8);
-    cancelMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
-    content.removeFromTop(8);
-
-    syncBounds = content.removeFromTop(140);
-    auto sync = syncBounds.reduced(12);
+    remoteClientsLabel.setBounds(content.removeFromTop(20));
+    content.removeFromTop(2);
+    remoteClientsBox.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(280, usableW)));
+    content.removeFromTop(4);
+    auto clientBtns = content.removeFromTop(28);
+    remoteBlockButton.setBounds(clientBtns.removeFromLeft(120));
+    clientBtns.removeFromLeft(8);
+    remoteUnblockButton.setBounds(clientBtns.removeFromLeft(120));
+    clientBtns.removeFromLeft(8);
+    remoteRegenTokenButton.setBounds(clientBtns.removeFromLeft(150));
+    content.removeFromTop(4);
+    remoteSecurityNote.setBounds(content.removeFromTop(40));
+    content.removeFromTop(4);
+    remoteQrImage.setBounds(content.removeFromTop(148).removeFromLeft(148));
+  }
+  else // Sync
+  {
+    syncBounds = juce::Rectangle<int>(left, content.getY(), usableW, 200);
+    content.removeFromTop(200);
+    auto sync = syncBounds.reduced(0, 0);
     syncCaption.setBounds(sync.removeFromTop(20));
-    auto row = sync.removeFromTop(28);
-    syncSourceCaption.setBounds(row.removeFromLeft(48));
-    syncSourceBox.setBounds(row.removeFromLeft(100));
-    row.removeFromLeft(16);
-    frameRateCaption.setBounds(row.removeFromLeft(100));
-    frameRateBox.setBounds(row.removeFromLeft(110));
+    auto syncRow = sync.removeFromTop(28);
+    syncSourceCaption.setBounds(syncRow.removeFromLeft(48));
+    syncSourceBox.setBounds(syncRow.removeFromLeft(100));
+    syncRow.removeFromLeft(16);
+    frameRateCaption.setBounds(syncRow.removeFromLeft(100));
+    frameRateBox.setBounds(syncRow.removeFromLeft(110));
     sync.removeFromTop(4);
     syncCosmeticNote.setBounds(sync.removeFromTop(18));
     sync.removeFromTop(6);
@@ -797,15 +1092,29 @@ void SettingsView::resized()
     clockLossPolicyBox.setBounds(lossRow.removeFromLeft(180));
     sync.removeFromTop(4);
     clockLossStatusLabel.setBounds(sync.removeFromTop(22));
+    sync.removeFromTop(8);
+    mtcStatusLabel.setBounds(sync.removeFromTop(22));
   }
-  else
-  {
-    syncBounds = {};
-  }
-}
 
+  const int neededH = juce::jmax(contentBounds.getHeight(), content.getY() + 24);
+  formHost.setSize(width, neededH);
+}
 void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArray& deviceNames)
 {
+  // Actualizar lista de devices mesmo com rascunho sujo; não repor combos de taxa/buffer/slots.
+  const auto previousDevices = devices;
+  devices = deviceNames;
+  if (devices.isEmpty())
+    devices.add("(nenhum dispositivo detectado)");
+
+  if (draftDirty)
+  {
+    if (devices != previousDevices)
+      rebuildSlotDeviceMenus(); // preserva texto seleccionado
+    repaint();
+    return;
+  }
+
   auto ensureItem = [](juce::ComboBox& box, int itemId, const juce::String& label)
   {
     bool found = false;
@@ -827,13 +1136,93 @@ void SettingsView::refresh(int sampleRate, int bufferSize, const juce::StringArr
                                 : juce::String(sampleRate) + " Hz");
   ensureItem(bufferBox, bufferSize, juce::String(bufferSize) + " samples");
 
-  devices = deviceNames;
-  if (devices.isEmpty())
-    devices.add("(nenhum dispositivo detectado)");
-
-  deviceList.updateContent();
-  deviceList.repaint();
+  rebuildSlotDeviceMenus();
   repaint();
+}
+
+void SettingsView::setDeviceSlots(const std::vector<cuedeck::persistence::DeviceSlotDefinition>& slots,
+                                  const juce::StringArray& slotStatuses)
+{
+  // Estados OK/erro actualizam sempre; toggles/combos só se o rascunho não estiver sujo.
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    auto& row = slotRows[(size_t) i];
+    row.status.setText(juce::isPositiveAndBelow(i, slotStatuses.size())
+                         ? slotStatuses[i]
+                         : cuedeck::u8s(u8"fechado"),
+                       juce::dontSendNotification);
+  }
+
+  if (draftDirty)
+    return;
+
+  rebuildSlotDeviceMenus();
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    auto& row = slotRows[(size_t) i];
+    const bool has = juce::isPositiveAndBelow(i, (int) slots.size());
+    cuedeck::ui::refresh::syncToggleFromModel(row.enable, has && slots[(size_t) i].enabled);
+    cuedeck::ui::refresh::syncToggleFromModel(row.master, has && slots[(size_t) i].isMasterClock);
+    if (cuedeck::ui::refresh::isInteracting(row.device))
+      continue;
+    const auto name = has ? slots[(size_t) i].deviceName : juce::String();
+    if (name.isNotEmpty())
+      row.device.setText(name, juce::dontSendNotification);
+    else
+      cuedeck::ui::refresh::syncComboSelectedId(row.device, 1);
+  }
+}
+
+std::vector<cuedeck::persistence::DeviceSlotDefinition> SettingsView::getDraftDeviceSlots() const
+{
+  std::vector<cuedeck::persistence::DeviceSlotDefinition> out;
+  int master = 0;
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+    if (slotRows[(size_t) i].master.getToggleState())
+      master = i;
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    cuedeck::persistence::DeviceSlotDefinition slot;
+    slot.id = cuedeck::persistence::deviceSlotId(i);
+    slot.enabled = slotRows[(size_t) i].enable.getToggleState() || i == master;
+    slot.isMasterClock = (i == master);
+    const auto text = slotRows[(size_t) i].device.getText();
+    slot.deviceName = (text.startsWith("(") ? juce::String() : text);
+    slot.openChannelCount = 0;
+    out.push_back(std::move(slot));
+  }
+  return out;
+}
+
+void SettingsView::rebuildSlotDeviceMenus()
+{
+  for (auto& row : slotRows)
+  {
+    const auto selected = row.device.getText();
+    row.device.clear(juce::dontSendNotification);
+    row.device.addItem(cuedeck::u8s(u8"(nenhum)"), 1);
+    int id = 2;
+    for (const auto& name : devices)
+    {
+      if (name.startsWith("("))
+        continue;
+      row.device.addItem(name, id++);
+    }
+    if (selected.isNotEmpty() && ! selected.startsWith("("))
+      row.device.setText(selected, juce::dontSendNotification);
+    else
+      row.device.setSelectedId(1, juce::dontSendNotification);
+  }
+}
+
+void SettingsView::syncMasterExclusive(int masterIndex)
+{
+  for (int i = 0; i < cuedeck::persistence::kMaxDeviceSlots; ++i)
+  {
+    slotRows[(size_t) i].master.setToggleState(i == masterIndex, juce::dontSendNotification);
+    if (i == masterIndex)
+      slotRows[(size_t) i].enable.setToggleState(true, juce::dontSendNotification);
+  }
 }
 
 void SettingsView::setPreflightLines(const juce::StringArray& lines,
@@ -843,7 +1232,7 @@ void SettingsView::setPreflightLines(const juce::StringArray& lines,
   preflightLines = lines;
   preflightCueIds = cueIds;
   if (preflightLines.isEmpty())
-    preflightBody.setText(cuedeck::u8s(u8"Preflight: sem avisos."), juce::dontSendNotification);
+    preflightBody.setText(cuedeck::u8s(u8"Preflight check: sem avisos."), juce::dontSendNotification);
   else
     preflightBody.setText(preflightLines.joinIntoString("\n"), juce::dontSendNotification);
   jumpPreflightCueButton.setEnabled(firstPreflightCueId().isNotEmpty());
@@ -869,7 +1258,7 @@ void SettingsView::openPreflightPanel()
 void SettingsView::setSecondaryDeviceStatus(const juce::String& status)
 {
   const auto value = status.isNotEmpty() ? status : cuedeck::u8s(u8"sem estado.");
-  secondaryStatusLabel.setText(cuedeck::u8s(u8"Saída secundária: ") + value,
+  secondaryStatusLabel.setText(cuedeck::u8s(u8"Satélites: ") + value,
                                juce::dontSendNotification);
 }
 
@@ -877,6 +1266,22 @@ void SettingsView::setMidiInputDevices(const juce::StringArray& names,
                                        const juce::StringArray& ids,
                                        const juce::String& selectedId)
 {
+  // Mesmo padrão que draftDirty: o timer não pode limpar o combo a meio da escolha.
+  if (draftDirty || cuedeck::ui::refresh::isInteracting(midiInputBox))
+    return;
+
+  if (names == midiInputNames && ids == midiInputIds
+      && midiInputBox.getNumItems() == names.size() + 1)
+  {
+    int selectedItemId = 1;
+    const int count = juce::jmin(names.size(), ids.size());
+    for (int i = 0; i < count; ++i)
+      if (selectedId.isNotEmpty() && ids[i] == selectedId)
+        selectedItemId = i + 2;
+    cuedeck::ui::refresh::syncComboSelectedId(midiInputBox, selectedItemId);
+    return;
+  }
+
   midiInputNames = names;
   midiInputIds = ids;
   midiInputBox.clear(juce::dontSendNotification);
@@ -892,13 +1297,28 @@ void SettingsView::setMidiInputDevices(const juce::StringArray& names,
       selectedItemId = itemId;
   }
 
-  midiInputBox.setSelectedId(selectedItemId, juce::dontSendNotification);
+  cuedeck::ui::refresh::syncComboSelectedId(midiInputBox, selectedItemId);
 }
 
 void SettingsView::setMidiOutputDevices(const juce::StringArray& names,
                                         const juce::StringArray& ids,
                                         const juce::String& selectedId)
 {
+  if (draftDirty || cuedeck::ui::refresh::isInteracting(midiOutputBox))
+    return;
+
+  if (names == midiOutputNames && ids == midiOutputIds
+      && midiOutputBox.getNumItems() == names.size() + 1)
+  {
+    int selectedItemId = 1;
+    const int count = juce::jmin(names.size(), ids.size());
+    for (int i = 0; i < count; ++i)
+      if (selectedId.isNotEmpty() && ids[i] == selectedId)
+        selectedItemId = i + 2;
+    cuedeck::ui::refresh::syncComboSelectedId(midiOutputBox, selectedItemId);
+    return;
+  }
+
   midiOutputNames = names;
   midiOutputIds = ids;
   midiOutputBox.clear(juce::dontSendNotification);
@@ -914,7 +1334,7 @@ void SettingsView::setMidiOutputDevices(const juce::StringArray& names,
       selectedItemId = itemId;
   }
 
-  midiOutputBox.setSelectedId(selectedItemId, juce::dontSendNotification);
+  cuedeck::ui::refresh::syncComboSelectedId(midiOutputBox, selectedItemId);
 }
 
 void SettingsView::setMidiInputStatus(const juce::String& status)
@@ -948,7 +1368,7 @@ void SettingsView::setMidiClockStatus(const juce::String& status)
 
 void SettingsView::setMidiClockOutEnabled(bool enabled, bool running)
 {
-  midiClockOutToggle.setToggleState(enabled, juce::dontSendNotification);
+  cuedeck::ui::refresh::syncToggleFromModel(midiClockOutToggle, enabled);
   midiClockOutStartButton.setEnabled(enabled && ! running);
   midiClockOutContinueButton.setEnabled(enabled && ! running);
   midiClockOutStopButton.setEnabled(enabled && running);
@@ -960,6 +1380,85 @@ void SettingsView::setMtcStatus(const juce::String& status)
                            ? status
                            : cuedeck::u8s(u8"MTC: à espera de quarter-frames (sintético; não é hardware)."),
                          juce::dontSendNotification);
+}
+
+void SettingsView::setRemoteControlStatus(bool running,
+                                          const juce::StringArray& networkAddresses,
+                                          const juce::String& bindAddress,
+                                          const juce::String& url,
+                                          const juce::String& status,
+                                          int activeClients,
+                                          const juce::StringArray& clientRows,
+                                          const juce::Image& qr)
+{
+  // Não repor o toggle a meio do clique (refreshAll a ~15 Hz).
+  cuedeck::ui::refresh::syncToggleFromModel(remoteEnableToggle, running);
+
+  if (networkAddresses != remoteIpAddresses
+      && ! cuedeck::ui::refresh::isInteracting(remoteIpBox))
+  {
+    remoteIpAddresses = networkAddresses;
+    remoteIpBox.clear(juce::dontSendNotification);
+    for (int i = 0; i < remoteIpAddresses.size(); ++i)
+    {
+      const auto ip = remoteIpAddresses[i];
+      const auto label = (ip == "127.0.0.1")
+                           ? (ip + cuedeck::u8s(u8" (só este PC)"))
+                           : ip;
+      remoteIpBox.addItem(label, i + 1);
+    }
+  }
+
+  int selectedId = 0;
+  for (int i = 0; i < remoteIpAddresses.size(); ++i)
+    if (remoteIpAddresses[i] == bindAddress)
+      selectedId = i + 1;
+  if (selectedId == 0 && remoteIpBox.getNumItems() > 0)
+    selectedId = 1;
+  if (selectedId > 0)
+    cuedeck::ui::refresh::syncComboSelectedId(remoteIpBox, selectedId);
+
+  const auto urlText = url.isNotEmpty()
+                         ? (juce::String("URL: ") + url)
+                         : cuedeck::u8s(u8"URL: — (arrancar o servidor)");
+  if (remoteUrlLabel.getText() != urlText)
+    remoteUrlLabel.setText(urlText, juce::dontSendNotification);
+  if (remoteStatusLabel.getText() != status)
+    remoteStatusLabel.setText(status, juce::dontSendNotification);
+
+  const auto clientsText = cuedeck::u8s(u8"Clientes ligados: ") + juce::String(activeClients);
+  if (remoteClientsLabel.getText() != clientsText)
+    remoteClientsLabel.setText(clientsText, juce::dontSendNotification);
+
+  if (! cuedeck::ui::refresh::isInteracting(remoteClientsBox))
+  {
+    juce::StringArray nextIps;
+    for (const auto& row : clientRows)
+      nextIps.add(row.upToFirstOccurrenceOf(" ", false, false));
+
+    if (nextIps != remoteClientIps || remoteClientsBox.getNumItems() != clientRows.size())
+    {
+      const auto previousText = remoteClientsBox.getText();
+      remoteClientsBox.clear(juce::dontSendNotification);
+      remoteClientIps = nextIps;
+      int clientSelected = 0;
+      for (int i = 0; i < clientRows.size(); ++i)
+      {
+        remoteClientsBox.addItem(clientRows[i], i + 1);
+        if (previousText.isNotEmpty() && clientRows[i] == previousText)
+          clientSelected = i + 1;
+      }
+      if (clientSelected > 0)
+        cuedeck::ui::refresh::syncComboSelectedId(remoteClientsBox, clientSelected);
+      else if (remoteClientsBox.getNumItems() > 0)
+        cuedeck::ui::refresh::syncComboSelectedId(remoteClientsBox, 1);
+    }
+  }
+
+  if (qr.isValid())
+    remoteQrImage.setImage(qr);
+  // QR só no separador Remoto (não em Áudio — regressão da reorganização de tabs).
+  remoteQrImage.setVisible(section == Section::Remoto && qr.isValid());
 }
 
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
@@ -1029,9 +1528,12 @@ void SettingsView::setStopAllFadeSec(double sec)
 
 juce::String SettingsView::getSelectedDeviceName() const
 {
-  const int row = deviceList.getSelectedRow();
-  if (juce::isPositiveAndBelow(row, devices.size()))
-    return devices[row];
+  for (const auto& row : slotRows)
+    if (row.master.getToggleState())
+    {
+      const auto text = row.device.getText();
+      return text.startsWith("(") ? juce::String() : text;
+    }
   return {};
 }
 
@@ -1079,11 +1581,39 @@ juce::String SettingsView::getSelectedMidiOutputName() const
   return {};
 }
 
+juce::String SettingsView::sectionHintText(Section section)
+{
+  switch (section)
+  {
+    case Section::Geral:
+      return cuedeck::u8s(u8"Projecto, recentes, exportações, backup e snapshots (só gains).");
+    case Section::Audio:
+      return cuedeck::u8s(u8"Dispositivos, sample rate, buffer, preflight check e gravação. ")
+             + cuedeck::u8s(u8"Inserts VST3: vista Mixer. Patch de saídas: vista Saídas.");
+    case Section::Midi:
+      return cuedeck::u8s(u8"Portas MIDI, Learn e Clock. Sem fallback silencioso de dispositivo.");
+    case Section::Remoto:
+      return cuedeck::u8s(u8"Servidor HTTP local e QR para controlo na rede (telemóvel/tablet).");
+    case Section::Sync:
+      return cuedeck::u8s(u8"Timecode e política de perda do relógio (LTC/MTC suspensos neste marco).");
+  }
+  return {};
+}
+
+void SettingsView::updateSectionHint()
+{
+  sectionHintLabel.setText(sectionHintText(section), juce::dontSendNotification);
+}
+
 void SettingsView::selectSection(Section next)
 {
   section = next;
   styleNavButton(geralButton, section == Section::Geral);
   styleNavButton(audioButton, section == Section::Audio);
+  styleNavButton(midiButton, section == Section::Midi);
+  styleNavButton(remoteNavButton, section == Section::Remoto);
+  styleNavButton(syncNavButton, section == Section::Sync);
+  updateSectionHint();
   updateSectionVisibility();
   resized();
   repaint();
@@ -1096,7 +1626,7 @@ void SettingsView::setRecentProjects(const juce::StringArray& paths)
   int id = 1;
   for (const auto& p : recentPaths)
   {
-    recentBox.addItem(juce::File(p).getFileName() + " — " + p, id++);
+    recentBox.addItem(juce::File(p).getFileName() + cuedeck::u8s(u8" — ") + p, id++);
   }
   if (recentPaths.isEmpty())
     recentBox.addItem(cuedeck::u8s(u8"(nenhum recente)"), 1);
@@ -1123,8 +1653,14 @@ juce::String SettingsView::getDraftProjectName() const
 
 void SettingsView::updateSectionVisibility()
 {
-  const bool audio = section == Section::Audio;
   const bool geral = section == Section::Geral;
+  const bool audio = section == Section::Audio;
+  const bool midi = section == Section::Midi;
+  const bool remoto = section == Section::Remoto;
+  const bool sync = section == Section::Sync;
+
+  sectionHintLabel.setVisible(true);
+
   projectNameCaption.setVisible(geral);
   projectNameEditor.setVisible(geral);
   recentCaption.setVisible(geral);
@@ -1143,6 +1679,7 @@ void SettingsView::updateSectionVisibility()
   removeLastSnapshotButton.setVisible(geral);
   pruneOrphansButton.setVisible(geral);
   snapshotCountLabel.setVisible(geral);
+
   sampleRateCaption.setVisible(audio);
   sampleRateBox.setVisible(audio);
   bufferCaption.setVisible(audio);
@@ -1150,27 +1687,15 @@ void SettingsView::updateSectionVisibility()
   stopFadeCaption.setVisible(audio);
   stopFadeBox.setVisible(audio);
   devicesCaption.setVisible(audio);
-  deviceList.setVisible(audio);
+  for (auto& row : slotRows)
+  {
+    row.enable.setVisible(audio);
+    row.device.setVisible(audio);
+    row.master.setVisible(audio);
+    row.status.setVisible(audio);
+  }
   clockNote.setVisible(audio);
   secondaryStatusLabel.setVisible(audio);
-  midiMapNote.setVisible(audio);
-  oscStatusLabel.setVisible(audio);
-  midiInputCaption.setVisible(audio);
-  midiInputBox.setVisible(audio);
-  midiOutputCaption.setVisible(audio);
-  midiOutputBox.setVisible(audio);
-  midiInputStatusLabel.setVisible(audio);
-  midiLearnCaption.setVisible(audio);
-  midiLearnCommandBox.setVisible(audio);
-  midiLearnStartButton.setVisible(audio);
-  midiLearnCancelButton.setVisible(audio);
-  midiLearnStatusLabel.setVisible(audio);
-  midiClockStatusLabel.setVisible(audio);
-  midiClockOutToggle.setVisible(audio);
-  midiClockOutStartButton.setVisible(audio);
-  midiClockOutContinueButton.setVisible(audio);
-  midiClockOutStopButton.setVisible(audio);
-  mtcStatusLabel.setVisible(audio);
   preflightToggle.setVisible(audio);
   jumpPreflightCueButton.setVisible(audio);
   preflightBody.setVisible(audio && preflightOpen);
@@ -1179,16 +1704,50 @@ void SettingsView::updateSectionVisibility()
   startMasterRecordButton.setVisible(audio);
   stopMasterRecordButton.setVisible(audio);
   cancelMasterRecordButton.setVisible(audio);
-  syncCaption.setVisible(audio);
-  syncSourceCaption.setVisible(audio);
-  syncSourceBox.setVisible(audio);
-  frameRateCaption.setVisible(audio);
-  frameRateBox.setVisible(audio);
-  syncCosmeticNote.setVisible(audio);
-  lockStatusLabel.setVisible(audio);
-  clockLossCaption.setVisible(audio);
-  clockLossPolicyBox.setVisible(audio);
-  clockLossStatusLabel.setVisible(audio);
+
+  midiMapNote.setVisible(midi);
+  oscStatusLabel.setVisible(midi);
+  midiInputCaption.setVisible(midi);
+  midiInputBox.setVisible(midi);
+  midiOutputCaption.setVisible(midi);
+  midiOutputBox.setVisible(midi);
+  midiInputStatusLabel.setVisible(midi);
+  midiLearnCaption.setVisible(midi);
+  midiLearnCommandBox.setVisible(midi);
+  midiLearnStartButton.setVisible(midi);
+  midiLearnCancelButton.setVisible(midi);
+  midiLearnStatusLabel.setVisible(midi);
+  midiClockStatusLabel.setVisible(midi);
+  midiClockOutToggle.setVisible(midi);
+  midiClockOutStartButton.setVisible(midi);
+  midiClockOutContinueButton.setVisible(midi);
+  midiClockOutStopButton.setVisible(midi);
+
+  remoteCaption.setVisible(remoto);
+  remoteEnableToggle.setVisible(remoto);
+  remoteIpCaption.setVisible(remoto);
+  remoteIpBox.setVisible(remoto);
+  remoteUrlLabel.setVisible(remoto);
+  remoteStatusLabel.setVisible(remoto);
+  remoteClientsLabel.setVisible(remoto);
+  remoteClientsBox.setVisible(remoto);
+  remoteBlockButton.setVisible(remoto);
+  remoteUnblockButton.setVisible(remoto);
+  remoteRegenTokenButton.setVisible(remoto);
+  remoteSecurityNote.setVisible(remoto);
+  remoteQrImage.setVisible(remoto);
+
+  syncCaption.setVisible(sync);
+  syncSourceCaption.setVisible(sync);
+  syncSourceBox.setVisible(sync);
+  frameRateCaption.setVisible(sync);
+  frameRateBox.setVisible(sync);
+  syncCosmeticNote.setVisible(sync);
+  lockStatusLabel.setVisible(sync);
+  clockLossCaption.setVisible(sync);
+  clockLossPolicyBox.setVisible(sync);
+  clockLossStatusLabel.setVisible(sync);
+  mtcStatusLabel.setVisible(sync);
 }
 
 void SettingsView::styleNavButton(juce::TextButton& button, bool active)
@@ -1198,26 +1757,4 @@ void SettingsView::styleNavButton(juce::TextButton& button, bool active)
   button.setColour(juce::TextButton::textColourOffId, active ? background : text);
 }
 
-int SettingsView::DeviceListModel::getNumRows()
-{
-  return owner.devices.size();
-}
-
-void SettingsView::DeviceListModel::paintListBoxItem(int rowNumber, juce::Graphics& g,
-                                                    int width, int height, bool rowIsSelected)
-{
-  using namespace tokens;
-  if (! juce::isPositiveAndBelow(rowNumber, owner.devices.size()))
-    return;
-
-  if (rowIsSelected)
-  {
-    g.setColour(accent.withAlpha(0.25f));
-    g.fillRect(0, 0, width, height);
-  }
-
-  g.setColour(text);
-  g.setFont(SettingsView::segoe(12.0f));
-  g.drawText(owner.devices[rowNumber], 10, 0, width - 20, height, juce::Justification::centredLeft);
-}
 }
