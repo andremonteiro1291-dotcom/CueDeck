@@ -3,9 +3,11 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <vector>
 
 #include "app/AppSession.h"
 #include "app/UpdateService.h"
+#include "control/KeyBindingStore.h"
 #include "persistence/UiWindowStateStore.h"
 #include "ui/SideNav.h"
 #include "ui/LookAndFeelTokens.h"
@@ -20,8 +22,11 @@
 #include "ui/views/RoutingView.h"
 #include "ui/views/SettingsView.h"
 #include "ui/views/StartupWelcomePanel.h"
+#include "ui/views/AudioEditWindow.h"
 #include "ui/DebugTraceWindow.h"
 #include "ui/UpdateProgressDialog.h"
+#include "audio/AudioPrefetchService.h"
+#include "audio/TestToneGenerator.h"
 
 namespace cuedeck::ui
 {
@@ -84,6 +89,10 @@ private:
   void onPause();
   void onStop();
   void onPanic();
+  void onPlayActiveCue();
+  void onStopSelection();
+  bool dispatchAction(const juce::String& actionId);
+  bool handleBoundKey(const juce::KeyPress& key);
   void onSave();
   void onSaveAs();
   /** Guarda projecto + pasta media/ (ZIP opcional no diálogo). */
@@ -188,6 +197,24 @@ private:
   bool quitDialogOpen { false };
   /** Cue ids saltados no resolvedor de media nesta sessão. */
   juce::StringArray skippedMissingCueIds;
+  cuedeck::control::KeyBindingStore keyBindings;
+  /** Instâncias pausadas pelo comando geral (retoma selectiva). */
+  std::vector<juce::String> generalPauseCueIds;
+  bool generalPauseActive { false };
+
+  std::unique_ptr<AudioEditWindow> audioEditWindow;
+  cuedeck::audio::AudioPrefetchService prefetchService;
+  cuedeck::audio::TestToneGenerator testTone;
+
+  /** Cronómetro de Espetáculo (arranca no 1.º GO aceite). */
+  bool showStopwatchStarted { false };
+  bool showStopwatchPaused { false };
+  double showStopwatchAccumSec { 0.0 };
+  double showStopwatchLastTickSec { 0.0 };
+
+  void openAudioEditorForSelection();
+  void onCorrectLastGo();
+  void analyseSelectedCueLoudness();
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

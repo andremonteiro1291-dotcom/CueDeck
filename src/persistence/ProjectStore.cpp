@@ -385,6 +385,85 @@ bool ProjectStore::updateCueMediaPath(const juce::String& cueId, const juce::Str
   return false;
 }
 
+bool ProjectStore::updateCueStopPreviousOnGo(const juce::String& cueId, bool stopPreviousOnGo)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.stopPreviousOnGo = stopPreviousOnGo;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
+bool ProjectStore::updateCueEnabled(const juce::String& cueId, bool enabled)
+{
+  if (cueId.isEmpty())
+    return false;
+
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.enabled = enabled;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
+bool ProjectStore::updateCueAudioEdit(const juce::String& cueId,
+                                      const std::optional<cuedeck::audio::AudioEditDocument>& edit)
+{
+  if (cueId.isEmpty())
+    return false;
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.audioEdit = edit;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
+bool ProjectStore::updateCueRehearsalMarks(const juce::String& cueId,
+                                          const std::vector<RehearsalMark>& marks)
+{
+  if (cueId.isEmpty())
+    return false;
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.rehearsalMarks = marks;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
+bool ProjectStore::updateCueGainDb(const juce::String& cueId, double gainDb)
+{
+  if (cueId.isEmpty())
+    return false;
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    c.gainDb = gainDb;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const juce::String& name)
 {
   if (name.isEmpty())
@@ -967,6 +1046,8 @@ juce::var ProjectStore::toVar() const
     o->setProperty("fadeOutSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
     o->setProperty("fadeSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
     o->setProperty("loop", c.loop);
+    o->setProperty("stopPreviousOnGo", c.stopPreviousOnGo);
+    o->setProperty("enabled", c.enabled);
     o->setProperty("transition", c.transition);
     juce::Array<juce::var> sends;
     for (const auto& s : c.busSends)
@@ -995,6 +1076,21 @@ juce::var ProjectStore::toVar() const
       pluginChainArray.add(juce::var(po));
     }
     o->setProperty("pluginChain", juce::var(pluginChainArray));
+    if (c.audioEdit.has_value() && ! c.audioEdit->isEmpty())
+      o->setProperty("audioEdit", cuedeck::audio::AudioEditOps::toVar(*c.audioEdit));
+    juce::Array<juce::var> marks;
+    for (const auto& m : c.rehearsalMarks)
+    {
+      auto* mo = new juce::DynamicObject();
+      mo->setProperty("id", m.id);
+      mo->setProperty("name", m.name);
+      mo->setProperty("timeSec", m.timeSec);
+      mo->setProperty("warnInShow", m.warnInShow);
+      mo->setProperty("warnAheadSec", m.warnAheadSec);
+      marks.add(juce::var(mo));
+    }
+    if (! marks.isEmpty())
+      o->setProperty("rehearsalMarks", juce::var(marks));
     cues.add(juce::var(o));
   }
   root->setProperty("cues", juce::var(cues));
@@ -1011,6 +1107,7 @@ juce::var ProjectStore::toVar() const
     o->setProperty("solo", b.solo);
     o->setProperty("deviceLabel", b.deviceLabel);
     o->setProperty("accentHex", b.accentHex);
+    o->setProperty("masterLimiterEnabled", b.masterLimiterEnabled);
     juce::Array<juce::var> plugins;
     for (const auto& plugin : b.pluginChain.plugins)
     {
@@ -1026,6 +1123,24 @@ juce::var ProjectStore::toVar() const
     buses.add(juce::var(o));
   }
   root->setProperty("buses", juce::var(buses));
+
+  juce::Array<juce::var> pads;
+  for (const auto& p : project.pads)
+  {
+    auto* o = new juce::DynamicObject();
+    o->setProperty("id", p.id.isNotEmpty() ? p.id : ("pad." + juce::String(p.number)));
+    o->setProperty("number", p.number);
+    o->setProperty("name", p.name);
+    o->setProperty("mediaPath", p.mediaPath);
+    o->setProperty("busId", p.busId);
+    o->setProperty("colourHex", p.colourHex);
+    o->setProperty("durationSec", p.durationSec);
+    o->setProperty("outputLabel", p.outputLabel);
+    o->setProperty("mode", cuedeck::cues::padModeToString(p.mode));
+    pads.add(juce::var(o));
+  }
+  if (! pads.isEmpty())
+    root->setProperty("pads", juce::var(pads));
 
   juce::Array<juce::var> routing;
   for (const auto& r : project.routing)
@@ -1190,6 +1305,8 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.fadeInSec = (double) item.getProperty("fadeInSec", 0.0);
       c.fadeOutSec = (double) item.getProperty("fadeOutSec", c.fadeSec);
       c.loop = (bool) item.getProperty("loop", false);
+      c.stopPreviousOnGo = (bool) item.getProperty("stopPreviousOnGo", false);
+      c.enabled = (bool) item.getProperty("enabled", true);
       c.transition = item.getProperty("transition", "Manual").toString();
       if (auto* sends = item["busSends"].getArray())
         for (const auto& s : *sends)
@@ -1226,6 +1343,35 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
           c.pluginChain.plugins.push_back(std::move(plugin));
         }
       }
+      if (item.hasProperty("audioEdit"))
+      {
+        cuedeck::audio::AudioEditDocument doc;
+        juce::String editError;
+        if (cuedeck::audio::AudioEditOps::fromVar(item["audioEdit"], doc, editError))
+          c.audioEdit = std::move(doc);
+        else if (editError.isNotEmpty())
+        {
+          error = editError;
+          return false;
+        }
+      }
+      if (auto* marks = item["rehearsalMarks"].getArray())
+      {
+        for (const auto& entry : *marks)
+        {
+          if (! entry.isObject())
+            continue;
+          RehearsalMark m;
+          m.id = entry.getProperty("id", {}).toString();
+          m.name = entry.getProperty("name", {}).toString();
+          m.timeSec = (double) entry.getProperty("timeSec", 0.0);
+          m.warnInShow = (bool) entry.getProperty("warnInShow", false);
+          m.warnAheadSec = (double) entry.getProperty("warnAheadSec", 0.0);
+          if (m.id.isEmpty())
+            m.id = newId();
+          c.rehearsalMarks.push_back(std::move(m));
+        }
+      }
       next.cues.push_back(std::move(c));
     }
   }
@@ -1243,6 +1389,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       b.solo = (bool) item.getProperty("solo", false);
       b.deviceLabel = item.getProperty("deviceLabel", "WASAPI default").toString();
       b.accentHex = item.getProperty("accentHex", "54C78A").toString();
+      b.masterLimiterEnabled = (bool) item.getProperty("masterLimiterEnabled", false);
       if (auto* plugins = item["pluginChain"].getArray())
       {
         for (const auto& entry : *plugins)
@@ -1277,6 +1424,26 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
         for (const auto& c : *ch)
           r.channels.push_back((int) c);
       next.routing.push_back(std::move(r));
+    }
+  }
+
+  if (auto* pads = root["pads"].getArray())
+  {
+    for (const auto& item : *pads)
+    {
+      cuedeck::cues::PadDefinition p;
+      p.id = item.getProperty("id", {}).toString();
+      p.number = (int) item.getProperty("number", 1);
+      p.name = item.getProperty("name", {}).toString();
+      p.mediaPath = item.getProperty("mediaPath", {}).toString();
+      p.busId = item.getProperty("busId", "bus.pa").toString();
+      p.colourHex = item.getProperty("colourHex", "354152").toString();
+      p.durationSec = (double) item.getProperty("durationSec", 10.0);
+      p.outputLabel = item.getProperty("outputLabel", "PA").toString();
+      p.mode = cuedeck::cues::padModeFromString(item.getProperty("mode", "Restart").toString());
+      if (p.id.isEmpty())
+        p.id = "pad." + juce::String(p.number);
+      next.pads.push_back(std::move(p));
     }
   }
 

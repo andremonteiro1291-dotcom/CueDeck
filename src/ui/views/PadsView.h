@@ -38,6 +38,8 @@ public:
   void setShowLiveHint(bool liveShow);
 
   std::function<void(const cuedeck::cues::PadDefinition&)> onPadTriggered;
+  /** Soltar (modo WhileHeld). */
+  std::function<void(const cuedeck::cues::PadDefinition&)> onPadReleased;
   std::function<void(int pageIndex)> onPageChanged;
 
   // Test access
@@ -71,12 +73,14 @@ private:
                 bool highlighted);
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
     juce::String getTooltip() override;
     void trigger() { if (hasPad_ && onTriggered) onTriggered(); }
     bool hasPad() const noexcept { return hasPad_; }
     const cuedeck::cues::PadDefinition& getPad() const noexcept { return pad; }
 
     std::function<void()> onTriggered;
+    std::function<void()> onReleased;
 
   private:
     cuedeck::cues::PadDefinition pad;

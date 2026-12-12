@@ -189,6 +189,8 @@ CueInspector::~CueInspector()
   fadeSlider.onDragStart = nullptr;
   fadeSlider.onDragEnd = nullptr;
   loopToggle.onClick = nullptr;
+  stopPreviousToggle.onClick = nullptr;
+  enabledToggle.onClick = nullptr;
   transitionCombo.onChange = nullptr;
   addMemberButton.onClick = nullptr;
   groupModeCombo.onChange = nullptr;
@@ -999,6 +1001,95 @@ CueInspector::CueInspector()
   loopToggle.onClick = [this] { emitRegion(); };
   addAndMakeVisible(loopToggle);
 
+  stopPreviousToggle.setButtonText(cuedeck::u8s(u8"Parar anterior no GO"));
+  stopPreviousToggle.setClickingTogglesState(true);
+  stopPreviousToggle.setColour(juce::ToggleButton::textColourId, text);
+  stopPreviousToggle.setColour(juce::ToggleButton::tickColourId, accent);
+  stopPreviousToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
+  stopPreviousToggle.setTooltip(cuedeck::u8s(
+      u8"No GO desta cue, faz fade-out das cues da lista já a tocar (pads e PREVIEW ficam)."));
+  stopPreviousToggle.onClick = [this]
+  {
+    if (suppressNotify || ! current.has_value() || ! onStopPreviousOnGoChanged)
+      return;
+    const bool value = stopPreviousToggle.getToggleState();
+    current->stopPreviousOnGo = value;
+    onStopPreviousOnGoChanged(current->id, value);
+  };
+  addAndMakeVisible(stopPreviousToggle);
+
+  enabledToggle.setButtonText(cuedeck::u8s(u8"Cue activa"));
+  enabledToggle.setClickingTogglesState(true);
+  enabledToggle.setColour(juce::ToggleButton::textColourId, text);
+  enabledToggle.setColour(juce::ToggleButton::tickColourId, accent);
+  enabledToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
+  enabledToggle.setTooltip(cuedeck::u8s(
+      u8"Desligada: a cue é saltada na standby e no GO."));
+  enabledToggle.onClick = [this]
+  {
+    if (suppressNotify || ! current.has_value() || ! onEnabledChanged)
+      return;
+    const bool value = enabledToggle.getToggleState();
+    current->enabled = value;
+    onEnabledChanged(current->id, value);
+  };
+  addAndMakeVisible(enabledToggle);
+
+  editAudioButton.setButtonText(cuedeck::u8s(u8"Editar áudio"));
+  editAudioButton.setTooltip(cuedeck::u8s(u8"Abrir editor de áudio desta cue"));
+  editAudioButton.onClick = [this]
+  {
+    if (onEditAudio)
+      onEditAudio();
+  };
+  addAndMakeVisible(editAudioButton);
+
+  analyseAudioButton.setButtonText(cuedeck::u8s(u8"Analisar áudio"));
+  analyseAudioButton.setTooltip(cuedeck::u8s(u8"Estimativa LUFS / true-peak (offline)"));
+  analyseAudioButton.onClick = [this]
+  {
+    if (onAnalyseLoudness)
+      onAnalyseLoudness();
+  };
+  addAndMakeVisible(analyseAudioButton);
+
+  cueEqBypassToggle.setButtonText(cuedeck::u8s(u8"Bypass EQ/FX da cue"));
+  cueEqBypassToggle.setClickingTogglesState(true);
+  cueEqBypassToggle.setColour(juce::ToggleButton::textColourId, text);
+  cueEqBypassToggle.setColour(juce::ToggleButton::tickColourId, accent);
+  cueEqBypassToggle.onClick = [this]
+  {
+    if (suppressNotify || ! current.has_value() || ! onCueEqBypassChanged)
+      return;
+    onCueEqBypassChanged(current->id, cueEqBypassToggle.getToggleState());
+  };
+  addAndMakeVisible(cueEqBypassToggle);
+
+  styleLabel(rehearsalLabel, cuedeck::u8s(u8"Marcas de ensaio"));
+  addAndMakeVisible(rehearsalLabel);
+  styleCombo(rehearsalCombo);
+  addAndMakeVisible(rehearsalCombo);
+  addRehearsalButton.setButtonText(cuedeck::u8s(u8"Adicionar marca"));
+  addRehearsalButton.onClick = [this]
+  {
+    if (! current.has_value() || ! onAddRehearsalMark)
+      return;
+    const double t = current->startSec;
+    onAddRehearsalMark(current->id, cuedeck::u8s(u8"Marca"), t);
+  };
+  addAndMakeVisible(addRehearsalButton);
+  rehearseFromButton.setButtonText(cuedeck::u8s(u8"Ensaiar a partir daqui"));
+  rehearseFromButton.onClick = [this]
+  {
+    if (! current.has_value() || ! onRehearseFromMark)
+      return;
+    const int idx = rehearsalCombo.getSelectedItemIndex();
+    if (! juce::isPositiveAndBelow(idx, (int) current->rehearsalMarks.size()))
+      return;
+    onRehearseFromMark(current->id, current->rehearsalMarks[(size_t) idx].timeSec);
+  };
+  addAndMakeVisible(rehearseFromButton);
+
   styleCombo(transitionCombo);
 
   transitionCombo.addItem("Manual", 1);
@@ -1172,8 +1263,8 @@ int CueInspector::preferredContentHeight() const
 {
   if (inspectorTab == 2) return 210 + (int) outputBuses.size() * 46;
   if (inspectorTab == 3) return 420;
-  if (inspectorTab == 1) return 510;
-  return 590 + groupBlockHeight();
+  if (inspectorTab == 1) return 760;
+  return 640 + groupBlockHeight();
 }
 
 void CueInspector::resized()
@@ -1274,6 +1365,21 @@ void CueInspector::resized()
     area.removeFromTop(20);
     slider(fadeInLabel, fadeInSlider, fadeInValueLabel);
     slider(fadeLabel, fadeSlider, fadeValueLabel);
+    area.removeFromTop(8);
+    place(stopPreviousToggle, 28);
+    area.removeFromTop(6);
+    place(editAudioButton, 30);
+    area.removeFromTop(4);
+    place(analyseAudioButton, 30);
+    area.removeFromTop(4);
+    place(cueEqBypassToggle, 28);
+    area.removeFromTop(10);
+    place(rehearsalLabel, 20);
+    place(rehearsalCombo, 28);
+    area.removeFromTop(4);
+    place(addRehearsalButton, 28);
+    area.removeFromTop(4);
+    place(rehearseFromButton, 28);
     return;
   }
   place(nameLabel, 20);
@@ -1283,7 +1389,9 @@ void CueInspector::resized()
   numberEditor.setBounds(name.removeFromLeft(54));
   name.removeFromLeft(8);
   nameEditor.setBounds(name);
-  area.removeFromTop(18);
+  area.removeFromTop(10);
+  place(enabledToggle, 28);
+  area.removeFromTop(12);
   if (showPathEditor) field(mediaLabel, mediaPathEditor);
   else
   {
@@ -1831,6 +1939,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
       notesEditor.setText({}, juce::dontSendNotification);
     durationEditor.setEnabled(false);
     loopToggle.setToggleState(false, juce::dontSendNotification);
+    stopPreviousToggle.setToggleState(false, juce::dontSendNotification);
+    enabledToggle.setToggleState(true, juce::dontSendNotification);
     showTransition("Manual");
     sendsLabel.setText(formatSends({}), juce::dontSendNotification);
     transitionCombo.setEnabled(false);
@@ -1838,6 +1948,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     fadeInSlider.setEnabled(false);
     fadeSlider.setEnabled(false);
     loopToggle.setEnabled(false);
+    stopPreviousToggle.setEnabled(false);
+    enabledToggle.setEnabled(false);
     nameEditor.setEnabled(false);
     notesEditor.setEnabled(false);
     colourBar.setEnabledBar(false);
@@ -1856,6 +1968,8 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   outputLabel.setText(cuedeck::u8s(u8"Saídas da cue"), juce::dontSendNotification);
   transitionCombo.setEnabled(true);
   loopToggle.setEnabled(audioOk);
+  stopPreviousToggle.setEnabled(audioOk);
+  enabledToggle.setEnabled(true);
   nameEditor.setEnabled(true);
   notesEditor.setEnabled(true);
   if (! keepNotesText && notesEditor.getText() != current->notes)
@@ -1879,6 +1993,26 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   if (! keepMediaPathText && mediaPathEditor.getText() != current->mediaPath)
     mediaPathEditor.setText(current->mediaPath, juce::dontSendNotification);
   loopToggle.setToggleState(current->loop, juce::dontSendNotification);
+  stopPreviousToggle.setToggleState(current->stopPreviousOnGo, juce::dontSendNotification);
+  enabledToggle.setToggleState(current->enabled, juce::dontSendNotification);
+  {
+    bool allBypass = ! current->pluginChain.plugins.empty();
+    for (const auto& p : current->pluginChain.plugins)
+      if (p.enabled)
+        allBypass = false;
+    cueEqBypassToggle.setToggleState(allBypass && ! current->pluginChain.plugins.empty(),
+                                     juce::dontSendNotification);
+  }
+  rehearsalCombo.clear(juce::dontSendNotification);
+  int markId = 1;
+  for (const auto& m : current->rehearsalMarks)
+  {
+    const auto label = (m.name.isNotEmpty() ? m.name : juce::String("Marca"))
+                       + " @ " + juce::String(m.timeSec, 3) + " s";
+    rehearsalCombo.addItem(label, markId++);
+  }
+  if (rehearsalCombo.getNumItems() > 0)
+    rehearsalCombo.setSelectedItemIndex(0, juce::dontSendNotification);
   showTransition(current->transition);
   syncSends();
   sendsLabel.setText(cuedeck::u8s(u8"Selecione as saídas e ajuste o nível de cada envio."), juce::dontSendNotification);

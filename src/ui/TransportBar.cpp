@@ -23,6 +23,14 @@ void TransportBar::styleButton(juce::TextButton& button, juce::Colour fill, juce
   button.setColour(juce::TextButton::textColourOnId, textColour);
 }
 
+juce::String TransportBar::formatClock(double sec)
+{
+  const int total = juce::jmax(0, (int) std::floor(sec + 0.5));
+  const int m = total / 60;
+  const int s = total % 60;
+  return juce::String::formatted("%d:%02d", m, s);
+}
+
 TransportBar::TransportBar()
 {
   using namespace tokens;
@@ -41,23 +49,21 @@ TransportBar::TransportBar()
   nextCueCaption.setFont(segoe(11.0f, juce::Font::bold));
   nextCueCaption.setColour(juce::Label::textColourId, textSecondary);
   nextCueCaption.setJustificationType(juce::Justification::centredLeft);
-  nextCueCaption.setTooltip(cuedeck::u8s(u8"Cue em standby — Ctrl+J na lista para saltar até ela"));
   addAndMakeVisible(nextCueCaption);
 
-  nextCueLabel.setFont(segoe(18.0f, juce::Font::bold));
+  nextCueLabel.setFont(segoe(16.0f, juce::Font::bold));
   nextCueLabel.setColour(juce::Label::textColourId, text);
   nextCueLabel.setJustificationType(juce::Justification::centredLeft);
-  nextCueLabel.setTooltip(cuedeck::u8s(u8"Cue em standby (GO dispara esta)"));
   addAndMakeVisible(nextCueLabel);
 
-  remainingLabel.setFont(segoe(13.0f));
-  remainingLabel.setColour(juce::Label::textColourId, textSecondary);
-  remainingLabel.setJustificationType(juce::Justification::centredLeft);
-  remainingLabel.setTooltip(cuedeck::u8s(u8"Tempo restante / countdown Wait (amostras do motor → UI; AutoFollow continua no motor)"));
-  addAndMakeVisible(remainingLabel);
+  nowPlayingLabel.setFont(segoe(11.0f));
+  nowPlayingLabel.setColour(juce::Label::textColourId, textSecondary);
+  nowPlayingLabel.setJustificationType(juce::Justification::topLeft);
+  nowPlayingLabel.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(nowPlayingLabel);
 
   styleButton(pauseButton, surface, text);
-  pauseButton.setTooltip(cuedeck::u8s(u8"Pausa todas as vozes activas — Ctrl+Space (não avança a standby)"));
+  pauseButton.setTooltip(cuedeck::u8s(u8"Pausa todas as vozes activas — Ctrl+Space"));
   pauseButton.onClick = [this]
   {
     if (onPause)
@@ -66,13 +72,23 @@ TransportBar::TransportBar()
   addAndMakeVisible(pauseButton);
 
   styleButton(stopButton, surface, text);
-  stopButton.setTooltip(cuedeck::u8s(u8"Stop — pára vozes/Wait; Ctrl+. (ponto). Não é PANIC."));
+  stopButton.setTooltip(cuedeck::u8s(u8"Stop — pára vozes/Wait; Ctrl+."));
   stopButton.onClick = [this]
   {
     if (onStop)
       onStop();
   };
   addAndMakeVisible(stopButton);
+
+  styleButton(correctButton, surface, text);
+  correctButton.setButtonText(cuedeck::u8s(u8"Corrigir GO"));
+  correctButton.setTooltip(cuedeck::u8s(u8"Corrigir último GO — pára essas vozes e re-arma a standby"));
+  correctButton.onClick = [this]
+  {
+    if (onCorrectLastGo)
+      onCorrectLastGo();
+  };
+  addAndMakeVisible(correctButton);
 
   styleButton(panicButton, danger, text);
   panicButton.setTooltip(cuedeck::u8s(u8"PANIC — Escape; R para rearmar"));
@@ -90,9 +106,7 @@ TransportBar::TransportBar()
 void TransportBar::paint(juce::Graphics& g)
 {
   using namespace tokens;
-
   g.fillAll(panel);
-
   g.setColour(border);
   g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
 }
@@ -100,8 +114,6 @@ void TransportBar::paint(juce::Graphics& g)
 void TransportBar::paintOverChildren(juce::Graphics& g)
 {
   using namespace tokens;
-
-  // Triângulo play sobre o botão GO (após o TextButton pintar).
   const auto go = goButton.getBounds().toFloat();
   const float iconSize = 14.0f;
   const float iconX = go.getX() + 16.0f;
@@ -118,20 +130,23 @@ void TransportBar::resized()
 {
   auto area = getLocalBounds().reduced(12, 10);
 
-  const int goW = 120;
+  const int goW = 110;
   goButton.setBounds(area.removeFromLeft(goW));
-  area.removeFromLeft(16);
+  area.removeFromLeft(12);
 
-  auto nextArea = area.removeFromLeft(juce::jmax(220, area.getWidth() / 3));
-  nextCueCaption.setBounds(nextArea.removeFromTop(16));
-  nextCueLabel.setBounds(nextArea.removeFromTop(24));
-  remainingLabel.setBounds(nextArea);
+  auto nextArea = area.removeFromLeft(juce::jmax(240, area.getWidth() / 3));
+  nextCueCaption.setBounds(nextArea.removeFromTop(14));
+  nextCueLabel.setBounds(nextArea.removeFromTop(20));
+  nowPlayingLabel.setBounds(nextArea);
 
-  const int btnW = 132;
-  const int panicW = 110;
-  const int gap = 8;
+  const int btnW = 118;
+  const int correctW = 108;
+  const int panicW = 100;
+  const int gap = 6;
 
   panicButton.setBounds(area.removeFromRight(panicW));
+  area.removeFromRight(gap);
+  correctButton.setBounds(area.removeFromRight(correctW));
   area.removeFromRight(gap);
   stopButton.setBounds(area.removeFromRight(btnW));
   area.removeFromRight(gap);
@@ -145,6 +160,26 @@ void TransportBar::setNextCueText(const juce::String& text)
 
 void TransportBar::setRemainingText(const juce::String& text)
 {
-  remainingLabel.setText(text, juce::dontSendNotification);
+  nowPlayingLabel.setText(text, juce::dontSendNotification);
+}
+
+void TransportBar::setNowPlaying(const std::vector<cuedeck::audio::VoiceSnapshot>& voices)
+{
+  juce::StringArray lines;
+  int shown = 0;
+  for (const auto& v : voices)
+  {
+    if (! v.playing && ! v.paused)
+      continue;
+    if (shown >= 3)
+      break;
+    const double rem = juce::jmax(0.0, v.lengthSec - v.positionSec);
+    lines.add(v.label + "  " + formatClock(v.positionSec) + " / −" + formatClock(rem));
+    ++shown;
+  }
+  if (lines.isEmpty())
+    nowPlayingLabel.setText(cuedeck::u8s(u8"Em reprodução: —"), juce::dontSendNotification);
+  else
+    nowPlayingLabel.setText(lines.joinIntoString("\n"), juce::dontSendNotification);
 }
 }

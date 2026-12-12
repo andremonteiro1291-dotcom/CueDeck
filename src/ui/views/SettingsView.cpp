@@ -83,12 +83,20 @@ SettingsView::SettingsView()
   midiButton.setButtonText("MIDI");
   remoteNavButton.setButtonText(cuedeck::u8s(u8"Remoto"));
   syncNavButton.setButtonText("Sync");
+  atalhosNavButton.setButtonText(cuedeck::u8s(u8"Atalhos"));
 
   addAndMakeVisible(geralButton);
   addAndMakeVisible(audioButton);
   addAndMakeVisible(midiButton);
   addAndMakeVisible(remoteNavButton);
   addAndMakeVisible(syncNavButton);
+  addAndMakeVisible(atalhosNavButton);
+  shortcutsPanel.setVisible(false);
+  shortcutsPanel.onBindingsChanged = [this]
+  {
+    if (onKeyBindingsChanged)
+      onKeyBindingsChanged();
+  };
 
   sectionHintLabel.setFont(segoe(12.0f));
   sectionHintLabel.setColour(juce::Label::textColourId, textSecondary);
@@ -321,6 +329,7 @@ SettingsView::SettingsView()
   midiButton.onClick = [this] { selectSection(Section::Midi); };
   remoteNavButton.onClick = [this] { selectSection(Section::Remoto); };
   syncNavButton.onClick = [this] { selectSection(Section::Sync); };
+  atalhosNavButton.onClick = [this] { selectSection(Section::Atalhos); };
 
   sampleRateCaption.setText(cuedeck::u8s(u8"Taxa de amostragem"), juce::dontSendNotification);
   sampleRateCaption.setFont(segoe(12.0f));
@@ -402,6 +411,15 @@ SettingsView::SettingsView()
   remoteCaption.setFont(segoe(12.0f, juce::Font::bold));
   remoteCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(remoteCaption);
+
+  failoverNoteLabel.setText(cuedeck::u8s(u8"Reserva 2.º PC — em desenvolvimento"),
+                            juce::dontSendNotification);
+  failoverNoteLabel.setFont(segoe(12.0f));
+  failoverNoteLabel.setColour(juce::Label::textColourId, textSecondary);
+  failoverNoteLabel.setJustificationType(juce::Justification::centredLeft);
+  failoverNoteLabel.setTooltip(cuedeck::u8s(
+      u8"API de eventos esboçada (RemoteFailoverSession); sem rede nesta versão."));
+  addAndMakeVisible(failoverNoteLabel);
 
   remoteEnableToggle.setColour(juce::ToggleButton::textColourId, text);
   remoteEnableToggle.onClick = [this]
@@ -840,6 +858,7 @@ SettingsView::SettingsView()
   adopt(midiMapNote);
   adopt(oscStatusLabel);
   adopt(remoteCaption);
+  adopt(failoverNoteLabel);
   adopt(remoteEnableToggle);
   adopt(remoteIpCaption);
   adopt(remoteIpBox);
@@ -886,6 +905,7 @@ SettingsView::SettingsView()
   adopt(clockLossCaption);
   adopt(clockLossPolicyBox);
   adopt(clockLossStatusLabel);
+  adopt(shortcutsPanel);
 
   wireDraftDirtyCallbacks();
   retranslate();
@@ -913,6 +933,7 @@ void SettingsView::retranslate()
   midiButton.setButtonText(cuedeck::tr("settings.section.midi", u8"MIDI"));
   remoteNavButton.setButtonText(cuedeck::tr("settings.section.remote", u8"Remoto"));
   syncNavButton.setButtonText(cuedeck::tr("settings.section.sync", u8"Sync"));
+  atalhosNavButton.setButtonText(cuedeck::tr("settings.section.shortcuts", u8"Atalhos"));
   projectNameCaption.setText(cuedeck::tr("settings.project_name", u8"Nome do projecto"),
                              juce::dontSendNotification);
   languageCaption.setText(cuedeck::tr("settings.language", u8"Idioma da interface"),
@@ -941,7 +962,13 @@ void SettingsView::retranslate()
   styleNavButton(midiButton, section == Section::Midi);
   styleNavButton(remoteNavButton, section == Section::Remoto);
   styleNavButton(syncNavButton, section == Section::Sync);
+  styleNavButton(atalhosNavButton, section == Section::Atalhos);
   repaint();
+}
+
+void SettingsView::setKeyBindingStore(cuedeck::control::KeyBindingStore* store)
+{
+  shortcutsPanel.setStore(store);
 }
 
 SettingsView::~SettingsView()
@@ -1083,7 +1110,8 @@ void SettingsView::resized()
 
   {
     auto nav = navBounds.reduced(10);
-    for (auto* button : { &geralButton, &audioButton, &midiButton, &remoteNavButton, &syncNavButton })
+    for (auto* button : { &geralButton, &audioButton, &midiButton, &remoteNavButton, &syncNavButton,
+                          &atalhosNavButton })
     {
       button->setBounds(nav.removeFromTop(30));
       nav.removeFromTop(6);
@@ -1267,6 +1295,8 @@ void SettingsView::layoutFormHost()
   {
     remoteCaption.setBounds(content.removeFromTop(20));
     content.removeFromTop(4);
+    failoverNoteLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(6);
     remoteEnableToggle.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(220, usableW)));
     content.removeFromTop(6);
     remoteIpCaption.setBounds(content.removeFromTop(18));
@@ -1290,6 +1320,10 @@ void SettingsView::layoutFormHost()
     remoteSecurityNote.setBounds(content.removeFromTop(40));
     content.removeFromTop(4);
     remoteQrImage.setBounds(content.removeFromTop(148).removeFromLeft(148));
+  }
+  else if (section == Section::Atalhos)
+  {
+    shortcutsPanel.setBounds(content.removeFromTop(juce::jmax(320, contentBounds.getHeight() - 80)));
   }
   else // Sync
   {
@@ -1838,6 +1872,8 @@ juce::String SettingsView::sectionHintText(Section section)
       return cuedeck::u8s(u8"Servidor HTTP local e QR para controlo na rede (telemóvel/tablet).");
     case Section::Sync:
       return cuedeck::u8s(u8"Timecode e política de perda do relógio (LTC/MTC suspensos neste marco).");
+    case Section::Atalhos:
+      return cuedeck::u8s(u8"Atalhos de teclado desta máquina. Abrir outro espectáculo não os altera.");
   }
   return {};
 }
@@ -1856,6 +1892,7 @@ void SettingsView::selectSection(Section next)
   styleNavButton(midiButton, section == Section::Midi);
   styleNavButton(remoteNavButton, section == Section::Remoto);
   styleNavButton(syncNavButton, section == Section::Sync);
+  styleNavButton(atalhosNavButton, section == Section::Atalhos);
 
   // RoutingView só entra no formulário no separador Áudio (evita layout pesado noutros tabs).
   if (section == Section::Audio && routingPanel != nullptr && ! routingPanelAttached)
@@ -1867,6 +1904,13 @@ void SettingsView::selectSection(Section next)
   {
     formHost.removeChildComponent(routingPanel);
     routingPanelAttached = false;
+  }
+
+  if (section == Section::Atalhos)
+  {
+    if (shortcutsPanel.getParentComponent() != &formHost)
+      formHost.addAndMakeVisible(shortcutsPanel);
+    shortcutsPanel.reload();
   }
 
   updateSectionHint();
@@ -1883,6 +1927,7 @@ void SettingsView::selectSection(Section next)
     case Section::Midi: sectionId = "midi"; break;
     case Section::Remoto: sectionId = "remoto"; break;
     case Section::Sync: sectionId = "sync"; break;
+    case Section::Atalhos: sectionId = "atalhos"; break;
   }
   if (onRequestHeavyRefresh && sectionId.isNotEmpty())
     onRequestHeavyRefresh(sectionId);
@@ -1927,8 +1972,10 @@ void SettingsView::updateSectionVisibility()
   const bool midi = section == Section::Midi;
   const bool remoto = section == Section::Remoto;
   const bool sync = section == Section::Sync;
+  const bool atalhos = section == Section::Atalhos;
 
   sectionHintLabel.setVisible(true);
+  shortcutsPanel.setVisible(atalhos);
 
   projectNameCaption.setVisible(geral);
   projectNameEditor.setVisible(geral);
@@ -2004,6 +2051,7 @@ void SettingsView::updateSectionVisibility()
   midiClockOutStopButton.setVisible(midi);
 
   remoteCaption.setVisible(remoto);
+  failoverNoteLabel.setVisible(remoto);
   remoteEnableToggle.setVisible(remoto);
   remoteIpCaption.setVisible(remoto);
   remoteIpBox.setVisible(remoto);

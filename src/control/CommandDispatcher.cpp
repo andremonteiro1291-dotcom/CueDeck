@@ -1,4 +1,6 @@
 #include "control/CommandDispatcher.h"
+#include "control/GoCrossfade.h"
+#include "control/GoDebounce.h"
 #include "control/MidiSendParser.h"
 
 #include "app/Utf8.h"
@@ -6,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace
 {
@@ -210,6 +213,202 @@ void CommandDispatcher::stopCue(const juce::String& cueId)
   if (engine != nullptr) engine->stopCue(cueId);
 }
 
+bool CommandDispatcher::playCueIndependent(const juce::String& cueId, juce::String& error)
+{
+  error.clear();
+  if (engine == nullptr || store == nullptr)
+  {
+    error = cuedeck::u8s(u8"Motor ou projecto indisponível.");
+    return false;
+  }
+  if (engine->isPanicked())
+  {
+    error = cuedeck::u8s(u8"PANIC activo. Rearme antes de Play.");
+    return false;
+  }
+  if (cueId.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Sem cue activa para Play.");
+    return false;
+  }
+
+  const auto* cue = findProjectCue(store, cueId);
+  if (cue == nullptr)
+  {
+    error = cuedeck::u8s(u8"Cue inexistente.");
+    return false;
+  }
+
+  // Play independente só para áudio com ficheiro (não avança standby nem AutoFollow).
+  if (cueDoesNotPlayFile(cue->type) || isDeferredCueType(cue->type)
+      || cue->type.equalsIgnoreCase("Group") || cue->type.equalsIgnoreCase("Playlist"))
+  {
+    error = cuedeck::u8s(u8"Play aplica-se apenas a cues de áudio.");
+    return false;
+  }
+
+  for (const auto& voice : engine->getVoiceSnapshots())
+  {
+    if (voice.cueId == cueId)
+    {
+      engine->pauseResumeCue(cueId);
+      lastError.clear();
+      return true;
+    }
+  }
+
+  ChildLaunch launch;
+  if (! prepareAudioChild(*cue, launch, error, cuedeck::u8s(u8"Play: ")))
+  {
+    lastError = error;
+    return false;
+  }
+
+  if (hasRehearsalOverride && rehearsalOverrideCueId == cueId)
+  {
+    launch.region.startSec = rehearsalOverrideSec;
+    clearRehearsalStartOverride();
+  }
+
+  if (! playAudio(launch.path, launch.busId, launch.label, launch.gainDb, launch.cueId,
+                  launch.region, error))
+  {
+    lastError = error;
+    return false;
+  }
+
+  lastError.clear();
+  return true;
+}
+
+bool CommandDispatcher::acceptGoDebounce()
+{
+  const auto now = (std::int64_t) juce::Time::getMillisecondCounterHiRes();
+  if (! shouldAcceptGo(now, lastGoAcceptedMs, goDebounceMs))
+    return false;
+  lastGoAcceptedMs = now;
+  return true;
+}
+
+void CommandDispatcher::applyStopPreviousOnGo(const juce::String& newCueId,
+                                             double newFadeInSec,
+                                             double& effectiveFadeInSec)
+{
+  if (engine == nullptr || store == nullptr)
+    return;
+
+  auto isProjectListCue = [this](const juce::String& id) -> bool
+  {
+    if (id.isEmpty() || store == nullptr)
+      return false;
+    for (const auto& cue : store->getProject().cues)
+      if (cue.id == id)
+        return true;
+    return false;
+  };
+
+  struct PlayingListVoice
+  {
+    juce::String cueId;
+    double fadeOutSec = 0.0;
+  };
+
+  std::vector<PlayingListVoice> toStop;
+  for (const auto& snap : engine->getVoiceSnapshots())
+  {
+    if (! snap.playing || snap.cueId.isEmpty() || snap.cueId == newCueId)
+      continue;
+    if (! isProjectListCue(snap.cueId))
+      continue; // pads (pad:N), preview e ids externos ficam a tocar
+
+    PlayingListVoice item;
+    item.cueId = snap.cueId;
+    item.fadeOutSec = 0.0;
+    if (const auto* def = findProjectCue(store, snap.cueId))
+      item.fadeOutSec = def->fadeOutSec > 0.0 ? def->fadeOutSec : def->fadeSec;
+    toStop.push_back(item);
+  }
+
+  if (toStop.empty())
+  {
+    effectiveFadeInSec = newFadeInSec;
+    return;
+  }
+
+  std::vector<double> outs;
+  outs.reserve(toStop.size());
+  for (const auto& item : toStop)
+    outs.push_back(item.fadeOutSec);
+
+  const auto plan = computeCrossfadeTimes(newFadeInSec, outs);
+  effectiveFadeInSec = plan.newFadeInSec;
+
+  for (size_t i = 0; i < toStop.size(); ++i)
+  {
+    const double outSec = plan.immediate ? 0.0
+                                         : (i < plan.previousOutSecs.size() ? plan.previousOutSecs[i] : 0.0);
+    engine->fadeOutAndStopCue(toStop[i].cueId, outSec);
+  }
+}
+
+void CommandDispatcher::setRehearsalStartOverride(const juce::String& cueId, double timeSec)
+{
+  rehearsalOverrideCueId = cueId;
+  rehearsalOverrideSec = juce::jmax(0.0, timeSec);
+  hasRehearsalOverride = cueId.isNotEmpty();
+}
+
+void CommandDispatcher::clearRehearsalStartOverride() noexcept
+{
+  hasRehearsalOverride = false;
+  rehearsalOverrideCueId = {};
+  rehearsalOverrideSec = 0.0;
+}
+
+void CommandDispatcher::rememberManualGoLaunch(const std::vector<juce::String>& cueIds,
+                                               const juce::String& standbyRestoreId)
+{
+  if (cueIds.empty())
+    return;
+  LastManualGo g;
+  g.generation = lastGeneration;
+  g.cueIds = cueIds;
+  g.standbyRestoreId = standbyRestoreId.isNotEmpty() ? standbyRestoreId : cueIds.front();
+  lastManualGo = std::move(g);
+}
+
+bool CommandDispatcher::correctLastGo(juce::String& error)
+{
+  if (scheduler == nullptr || engine == nullptr)
+  {
+    error = cuedeck::u8s(u8"Dispatcher sem motor.");
+    return false;
+  }
+  if (! lastManualGo.has_value() || lastManualGo->cueIds.empty())
+  {
+    error = cuedeck::u8s(u8"Não há GO manual para corrigir.");
+    return false;
+  }
+
+  followArms.clear();
+  playlistChain.reset();
+  groupSequentialChain.reset();
+
+  for (const auto& id : lastManualGo->cueIds)
+    engine->stopCue(id);
+
+  const auto restoreId = lastManualGo->standbyRestoreId;
+  lastManualGo.reset();
+  clearRehearsalStartOverride();
+
+  if (restoreId.isNotEmpty())
+    scheduler->armStandbyById(restoreId);
+
+  lastError.clear();
+  error.clear();
+  return true;
+}
+
 void CommandDispatcher::dispatch(Command command)
 {
   if (scheduler == nullptr || engine == nullptr)
@@ -218,6 +417,9 @@ void CommandDispatcher::dispatch(Command command)
   switch (command)
   {
     case Command::Go:
+      // Porta única: teclado, MIDI, MSC e remoto passam aqui.
+      if (! acceptGoDebounce())
+        return;
       // A standby é a única cue deste GO. AutoFollow não arranca já:
       // o motor avisa quando a região acaba sozinha e aí parte a seguinte.
       fireStandbyCue();
@@ -230,6 +432,8 @@ void CommandDispatcher::dispatch(Command command)
       followArms.clear();
       playlistChain.reset();
       groupSequentialChain.reset();
+      lastManualGo.reset();
+      clearRehearsalStartOverride();
       engine->cancelAllWaits();
       double fadeSec = lastStopFadeSec;
       if (fadeSec <= 0.0 && store != nullptr)
@@ -244,12 +448,21 @@ void CommandDispatcher::dispatch(Command command)
       followArms.clear();
       playlistChain.reset();
       groupSequentialChain.reset();
+      lastManualGo.reset();
+      clearRehearsalStartOverride();
       scheduler->invalidateGenerations();
       engine->cancelAllWaits();
       engine->panic();
       break;
     case Command::SelectCue:
       break;
+    case Command::CorrectLastGo:
+    {
+      juce::String err;
+      if (! correctLastGo(err) && err.isNotEmpty())
+        lastError = err;
+      break;
+    }
   }
 
 }
@@ -258,6 +471,12 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 {
   if (scheduler == nullptr || engine == nullptr)
     return;
+
+  if (! scheduler->ensureStandbyEligible())
+  {
+    lastError = cuedeck::u8s(u8"Nenhuma cue activa em standby.");
+    return;
+  }
 
   const auto* standby = scheduler->standbyCue();
   if (standby == nullptr)
@@ -285,6 +504,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   double fadeInSec = standby->fadeInSec;
   double fadeOutSec = standby->fadeOutSec > 0.0 ? standby->fadeOutSec : standby->fadeSec;
   bool regionLoop = standby->loop;
+  bool stopPreviousOnGo = standby->stopPreviousOnGo;
   juce::String cueType = standby->type;
   std::vector<juce::String> childCueIds = standby->childCueIds;
   juce::String groupMode = standby->groupMode.isNotEmpty() ? standby->groupMode : juce::String("Parallel");
@@ -306,6 +526,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       fadeInSec = cue.fadeInSec;
       fadeOutSec = cue.fadeOutSec > 0.0 ? cue.fadeOutSec : cue.fadeSec;
       regionLoop = cue.loop;
+      stopPreviousOnGo = cue.stopPreviousOnGo;
       playedTransition = canonicalTransition(cue.transition);
       cueType = cue.type;
       childCueIds = cue.childCueIds;
@@ -554,6 +775,17 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   req->fadeInSec = fadeInSec;
   req->loop = regionLoop;
 
+  if (hasRehearsalOverride && rehearsalOverrideCueId == cueId)
+  {
+    req->startSec = rehearsalOverrideSec;
+    clearRehearsalStartOverride();
+  }
+
+  double effectiveFadeIn = fadeInSec;
+  if (stopPreviousOnGo)
+    applyStopPreviousOnGo(req->cueId, fadeInSec, effectiveFadeIn);
+  req->fadeInSec = effectiveFadeIn;
+
   cuedeck::audio::PlayRegion region;
   region.startSec = req->startSec;
   region.endSec = req->endSec;
@@ -573,6 +805,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   lastGeneration = req->generation;
   lastStopFadeSec = req->fadeSec;
   lastError.clear();
+  if (autoContinueDepth == 0)
+    rememberManualGoLaunch({ req->cueId });
   rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
 
   // Um salto. Se a standby não avançou (fim da lista), não se volta a tocar a mesma cue.
@@ -720,6 +954,14 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
 
   lastGeneration = generation;
   lastError.clear();
+  {
+    std::vector<juce::String> ids;
+    ids.reserve(launches.size());
+    for (const auto& launch : launches)
+      ids.push_back(launch.cueId);
+    if (! ids.empty())
+      rememberManualGoLaunch(ids, groupId.isNotEmpty() ? groupId : ids.front());
+  }
   return true;
 }
 

@@ -628,6 +628,8 @@ bool AppSession::saveProject(juce::String& error)
 
 bool AppSession::saveProjectToFile(const juce::File& file, juce::String& error)
 {
+  projectStore.getProjectMutable().pads = padBank.getPads();
+
   if (file.getFullPathName().isEmpty())
   {
     error = cuedeck::u8s(u8"Caminho de gravação vazio.");
@@ -1684,6 +1686,13 @@ void AppSession::applyLoadedProjectState()
   const bool wasDirty = projectStore.isDirty();
   audioEngine.stopAllImmediate();
   scheduler.setCues(projectStore.getProject().cues);
+  {
+    const auto& pads = projectStore.getProject().pads;
+    if (! pads.empty())
+      padBank.setPads(pads);
+    else if (padBank.getPads().empty())
+      padBank.setPads(cuedeck::cues::PadBank::makeDemoPads());
+  }
   audioEngine.setBuses(projectStore.getProject().buses);
   audioEngine.setRouting(projectStore.getProject().routing);
   midiRouter.applyBindings(projectStore.getProject().midiBindings);
@@ -2576,6 +2585,18 @@ cuedeck::remote::RemoteStateSnapshot AppSession::buildRemoteStateSnapshot() cons
     obj->setProperty("name", cue.name);
     snap.cues.add(juce::var(obj));
   }
+
+  for (const auto& voice : audioEngine.getVoiceSnapshots())
+  {
+    cuedeck::remote::RemoteVoiceState v;
+    v.cueId = voice.cueId;
+    v.label = voice.label;
+    v.elapsedSec = voice.positionSec;
+    v.remainingSec = juce::jmax(0.0, voice.lengthSec - voice.positionSec);
+    v.playing = voice.playing;
+    snap.voices.push_back(std::move(v));
+  }
+  snap.showStopwatch = remoteShowStopwatch;
   return snap;
 }
 

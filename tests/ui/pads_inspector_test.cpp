@@ -20,9 +20,12 @@ struct PadsInspectorTestAccess
 
     cuedeck::cues::PadBank bank;
     bank.setPads({
-      { 1, "Pad 1", "test.wav", "bus.pa", "#FF0000", 0.0 },
-      { 2, "Pad 2", "test2.wav", "bus.pa", "#00FF00", 0.0 },
-      { 3, "Pad 3", "test3.wav", "bus.palco", "#0000FF", 0.0 }
+      { .id = "pad.1", .number = 1, .name = "Pad 1", .mediaPath = "test.wav",
+        .busId = "bus.pa", .colourHex = "#FF0000", .durationSec = 0.0 },
+      { .id = "pad.2", .number = 2, .name = "Pad 2", .mediaPath = "test2.wav",
+        .busId = "bus.pa", .colourHex = "#00FF00", .durationSec = 0.0 },
+      { .id = "pad.3", .number = 3, .name = "Pad 3", .mediaPath = "test3.wav",
+        .busId = "bus.palco", .colourHex = "#0000FF", .durationSec = 0.0 }
     });
     pads.refresh(bank, {});
 

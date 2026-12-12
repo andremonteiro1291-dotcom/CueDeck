@@ -1,5 +1,16 @@
 ﻿# PROGRESS — CueDeck
 
+## Checkpoint — 2026-12-12 (plano Cursor fases 1–8)
+
+- **Build:** Release MSVC OK (`CueDeck` + suite de testes).
+- **Fase 1:** `ActionCatalog` + `KeyBindingStore` + Definições→Atalhos; Play ≠ GO; pausa geral selectiva; teste `keybindings`.
+- **Fase 2:** editor não destrutivo + `AudioEditCache` + export WAV 24-bit; teste `audio_edit_ops`.
+- **Fase 3:** `stopPreviousOnGo` + crossfade coordenado; teste `go_crossfade`.
+- **Fase 5:** debounce GO 250 ms; cues `enabled`; pads com 4 modos; prefetch; marcas; CorrectLastGo; teste `scheduler_eligible`.
+- **Fase 6–7:** contadores/NowPlaying; cronómetro Espetáculo; cadeado/CPU hint; LUFS estimativa; failover stub (`failover_event`).
+- **Fase 8:** remoto com vozes + `showStopwatch`; `TestToneGenerator` / limiter flag (UI completa de 8B parcial).
+- **Não commitado** (sem pedido de commit).
+
 ## Checkpoint — 2026-12-07 (COORD)
 
 - **Baseline:** `ctest -C Release` → **40/40** (revalidado após AUDIO-04).

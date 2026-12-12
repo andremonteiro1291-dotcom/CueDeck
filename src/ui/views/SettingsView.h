@@ -3,7 +3,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "app/Utf8.h"
+#include "control/KeyBindingStore.h"
 #include "persistence/ProjectStore.h"
+#include "ui/views/ShortcutsSettingsPanel.h"
 
 #include <array>
 #include <functional>
@@ -97,6 +99,10 @@ public:
   bool isAudioSectionActive() const noexcept { return section == Section::Audio; }
   bool isMidiSectionActive() const noexcept { return section == Section::Midi; }
   bool isRemotoSectionActive() const noexcept { return section == Section::Remoto; }
+  bool isAtalhosSectionActive() const noexcept { return section == Section::Atalhos; }
+  /** Liga o store de atalhos da sessão (máquina/utilizador). */
+  void setKeyBindingStore(cuedeck::control::KeyBindingStore* store);
+  std::function<void()> onKeyBindingsChanged;
   /** Indicador leve enquanto dados pesados (dispositivos / preflight / QR) carregam. */
   void setBusyLoading(bool busy, const juce::String& message = {});
   /** Pedido ao host para carregar dados pesados do separador activo (async). */
@@ -140,7 +146,8 @@ private:
     Audio,
     Midi,
     Remoto,
-    Sync
+    Sync,
+    Atalhos
   };
 
   Section section { Section::Geral };
@@ -164,6 +171,8 @@ private:
   juce::TextButton midiButton;
   juce::TextButton remoteNavButton;
   juce::TextButton syncNavButton;
+  juce::TextButton atalhosNavButton;
+  ShortcutsSettingsPanel shortcutsPanel;
   juce::Label sectionHintLabel;
   juce::Label projectNameCaption;
   juce::TextEditor projectNameEditor;
@@ -221,6 +230,7 @@ private:
   juce::Label midiMapNote;
   juce::Label oscStatusLabel;
   juce::Label remoteCaption;
+  juce::Label failoverNoteLabel;
   juce::ToggleButton remoteEnableToggle { cuedeck::u8s(u8"Servidor HTTP activo") };
   juce::Label remoteIpCaption;
   juce::ComboBox remoteIpBox;

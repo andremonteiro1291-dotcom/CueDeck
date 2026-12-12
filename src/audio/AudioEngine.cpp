@@ -404,6 +404,28 @@ void AudioEngine::stopCue(const juce::String& cueId)
     }
 }
 
+void AudioEngine::fadeOutAndStopCue(const juce::String& cueId, double fadeSec)
+{
+  if (cueId.isEmpty())
+    return;
+
+  const juce::ScopedLock sl(lock);
+  const double sec = std::isfinite(fadeSec) ? juce::jmax(0.0, fadeSec) : 0.0;
+  for (auto& v : voices)
+  {
+    if (! v.inUse || v.cueId != cueId)
+      continue;
+    if (sec <= 0.0)
+    {
+      freeVoice(v);
+      continue;
+    }
+    v.stopping = true;
+    const float samples = (float) currentSampleRate * (float) sec;
+    v.fadeStep = samples > 0.0f ? (-v.fadeGain / samples) : -1.0f;
+  }
+}
+
 void AudioEngine::pauseResumeCue(const juce::String& cueId)
 {
   const juce::ScopedLock sl(lock);
@@ -448,6 +470,7 @@ void AudioEngine::freeVoice(Voice& v)
   v.regionEndSec = 0.0;
   v.label = {};
   v.cueId = {};
+  v.instanceId = {};
   v.lengthSec = 0.0;
   v.targetVoiceGain.store(1.0f);
 }
@@ -702,6 +725,7 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
   v.sends = sends;
   v.label = label;
   v.cueId = cueId;
+  v.instanceId = "v." + juce::String((juce::int64) nextVoiceInstance.fetch_add(1, std::memory_order_relaxed));
   v.lengthSec = lengthSec;
   v.regionStartSec = startSec;
   v.regionEndSec = endSec;
@@ -1036,15 +1060,26 @@ void AudioEngine::stopAllImmediate()
 
 void AudioEngine::pauseAll()
 {
+  (void) pauseAllCapturingIds();
+}
+
+std::vector<juce::String> AudioEngine::pauseAllCapturingIds()
+{
+  std::vector<juce::String> ids;
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
   {
-    if (! v.inUse || ! v.transport.isPlaying())
+    if (! v.inUse || v.paused)
+      continue;
+    if (! v.transport.isPlaying())
       continue;
     // A pausa é a flag `paused`: o callback deixa de puxar áudio.
     // transport.stop() espera pelo callback enquanto temos `lock`.
     v.paused = true;
+    if (v.cueId.isNotEmpty())
+      ids.push_back(v.cueId);
   }
+  return ids;
 }
 
 void AudioEngine::resumeAll()
@@ -1053,6 +1088,27 @@ void AudioEngine::resumeAll()
   const juce::ScopedLock sl(lock);
   for (auto& v : voices)
     if (v.inUse && v.paused) { v.transport.start(); v.paused = false; }
+}
+
+void AudioEngine::resumeCueIds(const std::vector<juce::String>& cueIds)
+{
+  if (panicked.load() || cueIds.empty())
+    return;
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+  {
+    if (! v.inUse || ! v.paused || v.cueId.isEmpty())
+      continue;
+    for (const auto& id : cueIds)
+    {
+      if (id == v.cueId)
+      {
+        v.transport.start();
+        v.paused = false;
+        break;
+      }
+    }
+  }
 }
 
 void AudioEngine::panic()
@@ -1095,6 +1151,7 @@ std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
   {
     if (! v.inUse) continue;
     VoiceSnapshot s;
+    s.instanceId = v.instanceId;
     s.label = v.label;
     s.busId = v.busId;
     s.cueId = v.cueId;
@@ -1110,6 +1167,9 @@ std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
         if (bus.id == send.busId) outputs.add(bus.name);
     s.outputLabel = outputs.joinIntoString(" + ");
     s.playing = v.transport.isPlaying() && ! v.paused;
+    s.paused = v.paused;
+    s.fadingOut = v.stopping || (v.fadeStep < 0.0f);
+    s.gainDbTemp = (v.voiceGain > 1.0e-8f) ? (20.0 * std::log10((double) v.voiceGain)) : -120.0;
     out.push_back(s);
   }
   return out;

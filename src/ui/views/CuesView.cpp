@@ -408,6 +408,14 @@ void CuesView::rebuildVisibleRows()
   }
 }
 
+void CuesView::setPrefetchHint(const juce::String& hint)
+{
+  if (prefetchHint == hint)
+    return;
+  prefetchHint = hint;
+  repaint();
+}
+
 void CuesView::setShowLiveHint(bool liveShow)
 {
   if (liveShowHint == liveShow)
@@ -703,7 +711,9 @@ void CuesView::paintListBoxItem(int rowNumber,
   {
     g.setColour(textColour);
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText(cuedeck::u8s(u8"Preparada · GO"),
+    g.drawText(prefetchHint.isNotEmpty()
+                 ? (cuedeck::u8s(u8"Preparada · ") + prefetchHint)
+                 : cuedeck::u8s(u8"Preparada · GO"),
                cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
@@ -716,12 +726,21 @@ void CuesView::paintListBoxItem(int rowNumber,
                juce::Justification::centredLeft, true);
   }
 
-  // Duração
+  // Duração / decorrido
   g.setColour(secondary);
   g.setFont(juce::FontOptions(12.0f));
-  g.drawText(voice != nullptr ? formatDuration(remainingSeconds(cue, voice, playing)) : formatDuration(cue.durationSec),
-             cols.durX, 0, cols.durW, height,
-             juce::Justification::centredLeft, false);
+  if (voice != nullptr && (playing || voice->paused))
+  {
+    g.drawText(formatDuration(voice->positionSec) + " / " + formatDuration(cue.durationSec),
+               cols.durX, 0, cols.durW, height,
+               juce::Justification::centredLeft, false);
+  }
+  else
+  {
+    g.drawText(formatDuration(cue.durationSec),
+               cols.durX, 0, cols.durW, height,
+               juce::Justification::centredLeft, false);
+  }
 
   // Restante: conta atrás só enquanto esta cue está a tocar.
   g.setColour(playing ? tokens::playing : secondary);

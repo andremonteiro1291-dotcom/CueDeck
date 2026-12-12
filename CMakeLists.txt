@@ -1,11 +1,11 @@
-cmake_minimum_required(VERSION 3.28)
+Ôªøcmake_minimum_required(VERSION 3.28)
 
-# Vers„o a partir de git describe (tag vX.Y.Z + commits). Fallback 0.9.0.
+# Vers√£o a partir de git describe (tag vX.Y.Z + commits). Fallback 0.9.0.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CueDeckGitVersion.cmake")
 
 project(CueDeck VERSION ${CUEDECK_VERSION_BASE} LANGUAGES C CXX)
 
-# Artefactos legÌveis por scripts (MSI / GitHub Release) sem re-parse do CMakeLists.
+# Artefactos leg√≠veis por scripts (MSI / GitHub Release) sem re-parse do CMakeLists.
 file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_version_base.txt" "${CUEDECK_VERSION_BASE}\n")
 file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_version_full.txt" "${CUEDECK_VERSION_FULL}\n")
 file(WRITE "${CMAKE_BINARY_DIR}/cuedeck_git_describe.txt" "${CUEDECK_GIT_DESCRIBE}\n")
@@ -17,8 +17,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ---------------------------------------------------------------------------
 # Encoding (MSVC): evitar mojibake em acentos pt-PT.
 # Microsoft Learn: /utf-8 ? /source-charset:utf-8 /execution-charset:utf-8
-# (+ /validate-charset). Fontes UTF-8 sem BOM; literais UI com u8"Ö" + cuedeck::u8s.
-# Ver scripts/Test-CueDeckEncoding.ps1 (CI / prÈ-release).
+# (+ /validate-charset). Fontes UTF-8 sem BOM; literais UI com u8"‚Ä¶" + cuedeck::u8s.
+# Ver scripts/Test-CueDeckEncoding.ps1 (CI / pr√©-release).
 # ---------------------------------------------------------------------------
 if(MSVC)
   add_compile_options(/utf-8)
@@ -122,6 +122,8 @@ target_sources(CueDeck PRIVATE
   src/ui/views/RoutingView.h
   src/ui/views/SettingsView.cpp
   src/ui/views/SettingsView.h
+  src/ui/views/AudioEditWindow.cpp
+  src/ui/views/AudioEditWindow.h
   src/ui/views/StartupWelcomePanel.cpp
   src/ui/views/StartupWelcomePanel.h
   src/persistence/ProjectStore.cpp
@@ -156,6 +158,16 @@ target_sources(CueDeck PRIVATE
   src/audio/MasterRecorder.h
   src/audio/OfflineRenderer.cpp
   src/audio/OfflineRenderer.h
+  src/audio/AudioEditModel.cpp
+  src/audio/AudioEditModel.h
+  src/audio/AudioEditCache.cpp
+  src/audio/AudioEditCache.h
+  src/audio/AudioPrefetchService.cpp
+  src/audio/AudioPrefetchService.h
+  src/audio/LoudnessEstimate.cpp
+  src/audio/LoudnessEstimate.h
+  src/audio/TestToneGenerator.cpp
+  src/audio/TestToneGenerator.h
   src/audio/PluginChain.cpp
   src/audio/PluginChain.h
   src/devices/DeviceEndpointRegistry.cpp
@@ -166,6 +178,14 @@ target_sources(CueDeck PRIVATE
   src/cues/PadBank.h
   src/control/CommandDispatcher.cpp
   src/control/CommandDispatcher.h
+  src/control/GoCrossfade.h
+  src/control/GoDebounce.h
+  src/control/ActionCatalog.cpp
+  src/control/ActionCatalog.h
+  src/control/KeyBindingStore.cpp
+  src/control/KeyBindingStore.h
+  src/ui/views/ShortcutsSettingsPanel.cpp
+  src/ui/views/ShortcutsSettingsPanel.h
   src/control/TimecodeClock.cpp
   src/control/TimecodeClock.h
   src/control/MidiCommandRouter.cpp
@@ -202,7 +222,7 @@ target_sources(CueDeck PRIVATE
   src/plugins/DemoGainProcessor.h
   src/plugins/BuiltinEffects.cpp
   src/plugins/BuiltinEffects.h
-  # Frequalizer (BSD-3) ó EQ drop-in com DSP + editor originais.
+  # Frequalizer (BSD-3) ‚Äî EQ drop-in com DSP + editor originais.
   third_party/Frequalizer/Source/FrequalizerProcessor.cpp
   third_party/Frequalizer/Source/FrequalizerProcessor.h
   third_party/Frequalizer/Source/FrequalizerEditor.cpp
@@ -220,13 +240,15 @@ target_sources(CueDeck PRIVATE
   src/remote/RemoteHttpServer.h
   src/remote/RemoteControlApi.cpp
   src/remote/RemoteControlApi.h
+  src/remote/RemoteFailoverSession.cpp
+  src/remote/RemoteFailoverSession.h
   src/remote/QrCode.cpp
   src/remote/QrCode.h
   third_party/qrcodegen/qrcodegen.cpp
   third_party/qrcodegen/qrcodegen.hpp
 )
 
-# Medidores ff_meters (BSD-3) ó Foleys Finest Audio (disponÌvel para OSS futuros).
+# Medidores ff_meters (BSD-3) ‚Äî Foleys Finest Audio (dispon√≠vel para OSS futuros).
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/third_party/ff_meters")
 
 # Assets do Frequalizer (BSD-3) para o editor original.
@@ -297,7 +319,7 @@ target_link_libraries(CueDeck PRIVATE
 )
 
 # ZL Audio (AGPLv3): VST3 oficiais empacotados junto do EXE (DSP + editor originais).
-# Bin·rios: third_party/zl_bundled. Fonte AGPL: repositÛrios GitHub ZL-Audio (mesmas versıes).
+# Bin√°rios: third_party/zl_bundled. Fonte AGPL: reposit√≥rios GitHub ZL-Audio (mesmas vers√µes).
 set(CUEDECK_ZL_BUNDLED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zl_bundled")
 set(CUEDECK_ZL_PLUGIN_BUNDLES
   "ZL Equalizer 2.vst3"
@@ -307,7 +329,7 @@ set(CUEDECK_ZL_PLUGIN_BUNDLES
 foreach(_zl_bundle IN LISTS CUEDECK_ZL_PLUGIN_BUNDLES)
   if(NOT EXISTS "${CUEDECK_ZL_BUNDLED_DIR}/${_zl_bundle}")
     message(FATAL_ERROR
-      "ZL bundle em falta (tem de estar no repositÛrio): ${CUEDECK_ZL_BUNDLED_DIR}/${_zl_bundle}")
+      "ZL bundle em falta (tem de estar no reposit√≥rio): ${CUEDECK_ZL_BUNDLED_DIR}/${_zl_bundle}")
   endif()
 endforeach()
 add_custom_command(TARGET CueDeck POST_BUILD
@@ -327,7 +349,7 @@ add_custom_command(TARGET CueDeck POST_BUILD
   COMMENT "A copiar VST3 ZL Audio e CueDeck.ico para a pasta do EXE"
 )
 
-# VerificaÁ„o de mojibake / BOM (PowerShell) antes do alvo principal.
+# Verifica√ß√£o de mojibake / BOM (PowerShell) antes do alvo principal.
 if(CUEDECK_ENCODING_CHECK AND WIN32)
   add_custom_target(cuedeck_encoding_check
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass
@@ -341,10 +363,10 @@ if(CUEDECK_ENCODING_CHECK AND WIN32)
 endif()
 
 if(MSVC)
-  # /utf-8 j· aplicado globalmente acima; opÁıes extra do EXE.
+  # /utf-8 j√° aplicado globalmente acima; op√ß√µes extra do EXE.
   target_compile_options(CueDeck PRIVATE /W4 /permissive- /Zc:__cplusplus)
 
-  # Manifesto Win10/11 + DPI (substitui o manifesto por omiss„o do linker quando possÌvel).
+  # Manifesto Win10/11 + DPI (substitui o manifesto por omiss√£o do linker quando poss√≠vel).
   set(CUEDECK_WIN_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/CueDeck.manifest")
   target_sources(CueDeck PRIVATE "${CUEDECK_WIN_MANIFEST}")
   set_source_files_properties("${CUEDECK_WIN_MANIFEST}" PROPERTIES VS_TOOL_OVERRIDE "Manifest")
@@ -386,6 +408,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/midi_router_test.cpp
     src/control/MidiCommandRouter.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_midi_router_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_midi_router_test PRIVATE
@@ -467,6 +492,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_scheduler_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_test PRIVATE
@@ -485,6 +513,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_standby_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_scheduler_standby_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_standby_test PRIVATE
@@ -503,6 +534,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_group_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_scheduler_group_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_group_test PRIVATE
@@ -521,6 +555,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_wait_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_scheduler_wait_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_wait_test PRIVATE
@@ -539,6 +576,9 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/scheduler_playlist_test.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_scheduler_playlist_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_scheduler_playlist_test PRIVATE
@@ -572,8 +612,16 @@ if(CUEDECK_BUILD_TESTS)
     tests/unit/plugin_chain_bypass_test.cpp
     src/audio/PluginChain.cpp
     src/plugins/Vst3Processor.cpp
+    src/plugins/BuiltinEffects.cpp
+    src/diagnostics/DebugTrace.cpp
+    src/app/AppPaths.cpp
+    third_party/Frequalizer/Source/FrequalizerProcessor.cpp
+    third_party/Frequalizer/Source/FrequalizerEditor.cpp
   )
-  target_include_directories(cuedeck_plugin_chain_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_include_directories(cuedeck_plugin_chain_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Source
+  )
   target_compile_definitions(cuedeck_plugin_chain_test PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -583,11 +631,15 @@ if(CUEDECK_BUILD_TESTS)
   target_link_libraries(cuedeck_plugin_chain_test PRIVATE
     juce::juce_audio_processors
     juce::juce_audio_basics
+    juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_opengl
     juce::juce_core
     juce::juce_events
     juce::juce_data_structures
     juce::juce_graphics
     juce::juce_gui_basics
+    CueDeckFrequalizerData
   )
   add_test(NAME plugin_chain_bypass COMMAND cuedeck_plugin_chain_test)
   if(MSVC)
@@ -662,6 +714,7 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_recent_test PRIVATE
     tests/unit/recent_projects_test.cpp
     src/persistence/RecentProjectsStore.cpp
+    src/app/AppPaths.cpp
   )
   target_include_directories(cuedeck_recent_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_recent_test PRIVATE
@@ -700,6 +753,78 @@ if(CUEDECK_BUILD_TESTS)
   target_link_libraries(cuedeck_path_safety_test PRIVATE juce::juce_core)
   add_test(NAME path_safety COMMAND cuedeck_path_safety_test)
 
+  juce_add_console_app(cuedeck_keybindings_test PRODUCT_NAME "cuedeck_keybindings_test")
+  target_sources(cuedeck_keybindings_test PRIVATE
+    tests/unit/keybindings_test.cpp
+    src/control/ActionCatalog.cpp
+    src/control/KeyBindingStore.cpp
+    src/app/AppPaths.cpp
+  )
+  target_include_directories(cuedeck_keybindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_keybindings_test PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_keybindings_test PRIVATE
+    juce::juce_gui_basics
+    juce::juce_core
+  )
+  add_test(NAME keybindings COMMAND cuedeck_keybindings_test)
+  if(MSVC)
+    target_compile_options(cuedeck_keybindings_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_go_crossfade_test tests/unit/go_crossfade_test.cpp)
+  target_include_directories(cuedeck_go_crossfade_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME go_crossfade COMMAND cuedeck_go_crossfade_test)
+  if(MSVC)
+    target_compile_options(cuedeck_go_crossfade_test PRIVATE /utf-8)
+  endif()
+
+  juce_add_console_app(cuedeck_scheduler_eligible_test PRODUCT_NAME "cuedeck_scheduler_eligible_test")
+  target_sources(cuedeck_scheduler_eligible_test PRIVATE
+    tests/unit/scheduler_eligible_test.cpp
+    src/cues/CueScheduler.cpp
+  )
+  target_include_directories(cuedeck_scheduler_eligible_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_scheduler_eligible_test PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(cuedeck_scheduler_eligible_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+  )
+  add_test(NAME scheduler_eligible COMMAND cuedeck_scheduler_eligible_test)
+  if(MSVC)
+    target_compile_options(cuedeck_scheduler_eligible_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_audio_edit_ops_test
+    tests/unit/audio_edit_ops_test.cpp
+    src/audio/AudioEditModel.cpp
+  )
+  target_include_directories(cuedeck_audio_edit_ops_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_audio_edit_ops_test PRIVATE juce::juce_core)
+  add_test(NAME audio_edit_ops COMMAND cuedeck_audio_edit_ops_test)
+  if(MSVC)
+    target_compile_options(cuedeck_audio_edit_ops_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_failover_event_test
+    tests/unit/failover_event_test.cpp
+    src/remote/RemoteFailoverSession.cpp
+  )
+  target_include_directories(cuedeck_failover_event_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_failover_event_test PRIVATE
+    juce::juce_core
+    juce::juce_data_structures
+  )
+  add_test(NAME failover_event COMMAND cuedeck_failover_event_test)
+  if(MSVC)
+    target_compile_options(cuedeck_failover_event_test PRIVATE /utf-8)
+  endif()
+
   juce_add_console_app(cuedeck_relink_test PRODUCT_NAME "cuedeck_relink_test")
   target_sources(cuedeck_relink_test PRIVATE
     tests/unit/media_relinker_test.cpp
@@ -707,6 +832,9 @@ if(CUEDECK_BUILD_TESTS)
     src/media/PathSafety.cpp
     src/media/MediaLibrary.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_relink_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_relink_test PRIVATE
@@ -757,6 +885,9 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_snapshot_test PRIVATE
     tests/unit/snapshot_recall_test.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_snapshot_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_snapshot_test PRIVATE
@@ -843,6 +974,9 @@ if(CUEDECK_BUILD_TESTS)
   target_sources(cuedeck_project_test PRIVATE
     tests/unit/project_roundtrip_test.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
   )
   target_include_directories(cuedeck_project_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(cuedeck_project_test PRIVATE
@@ -893,6 +1027,11 @@ if(CUEDECK_BUILD_TESTS)
     src/audio/DeviceSlotEndpoint.cpp
     src/audio/PluginChain.cpp
     src/plugins/Vst3Processor.cpp
+    src/plugins/BuiltinEffects.cpp
+    src/diagnostics/DebugTrace.cpp
+    src/app/AppPaths.cpp
+    src/app/Localization.cpp
+    src/media/MediaImporter.cpp
     src/audio/AsrcOccupancyController.cpp
     src/audio/AsrcLinearResampler.cpp
     src/audio/MasterRecorder.cpp
@@ -900,18 +1039,34 @@ if(CUEDECK_BUILD_TESTS)
     src/control/CommandDispatcher.cpp
     src/cues/CueScheduler.cpp
     src/persistence/ProjectStore.cpp
+    src/persistence/UiWindowStateStore.cpp
+    src/app/AppPaths.cpp
+    src/audio/AudioEditModel.cpp
     src/media/MediaLibrary.cpp
     src/media/PathSafety.cpp
     src/sync/LtcRoundTrip.cpp
+    third_party/Frequalizer/Source/FrequalizerProcessor.cpp
+    third_party/Frequalizer/Source/FrequalizerEditor.cpp
   )
-  target_include_directories(cuedeck_output_routing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_include_directories(cuedeck_output_routing_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Frequalizer/Source
+  )
   target_compile_definitions(cuedeck_output_routing_test PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ASIO=0
     JUCE_PLUGINHOST_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
     CUEDECK_WITH_VST3=$<IF:$<BOOL:${CUEDECK_WITH_VST3}>,1,0>
     CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
   )
-  target_link_libraries(cuedeck_output_routing_test PRIVATE juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra)
+  target_link_libraries(cuedeck_output_routing_test PRIVATE
+    juce::juce_audio_utils
+    juce::juce_audio_processors
+    juce::juce_dsp
+    juce::juce_opengl
+    juce::juce_gui_extra
+    CueDeckFrequalizerData
+    CueDeckLocales
+  )
   add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
   add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)
   add_test(NAME pads_inspector COMMAND cuedeck_output_routing_test --pads)
@@ -923,5 +1078,5 @@ if(CUEDECK_BUILD_TESTS)
   endif()
   set_tests_properties(app_smoke PROPERTIES TIMEOUT 180)
 
-  # scheduler_test links JUCE String via ProjectStore ó use console app instead if link fails
+  # scheduler_test links JUCE String via ProjectStore ‚Äî use console app instead if link fails
 endif()

@@ -41,6 +41,8 @@ public:
   void setOutputBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses) { outputBuses = buses; }
   /** Em Espetáculo: título lembra operação de show (edição limitada). */
   void setShowLiveHint(bool liveShow);
+  /** Texto opcional de prefetch na standby (ex. «Pronto»). */
+  void setPrefetchHint(const juce::String& hint);
 
   std::function<void(int)> onCueSelected;
   /** Preparar GO não altera a seleção nem reproduz áudio. */
@@ -223,6 +225,7 @@ private:
   int standbyIndex = -1;
   bool suppressCallback = false;
   bool liveShowHint = false;
+  juce::String prefetchHint;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CuesView)
 };

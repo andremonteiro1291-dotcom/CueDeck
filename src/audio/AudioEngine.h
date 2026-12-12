@@ -33,6 +33,7 @@ namespace cuedeck::audio
 
 struct VoiceSnapshot
 {
+  juce::String instanceId;
   juce::String cueId;
   juce::String outputLabel;
   bool loop = false;
@@ -42,6 +43,9 @@ struct VoiceSnapshot
   double positionSec = 0.0;
   double lengthSec = 0.0;
   bool playing = false;
+  bool paused = false;
+  bool fadingOut = false;
+  double gainDbTemp = 0.0;
 };
 
 /** Wait activa no motor (amostras → segundos na message thread). */
@@ -109,6 +113,11 @@ public:
                          const juce::String& cueId, const PlayRegion& region,
                          juce::String& error);
   void stopCue(const juce::String& cueId);
+  /**
+   * Fade-out linear até silêncio e liberta a voz.
+   * fadeSec <= 0: stop imediato (sem a rampa de ~100 ms de stopCue / Stop All).
+   */
+  void fadeOutAndStopCue(const juce::String& cueId, double fadeSec);
   void pauseResumeCue(const juce::String& cueId);
   void setCueLoop(const juce::String& cueId, bool enabled);
   void setBusGainDb(const juce::String& busId, double gainDb);
@@ -199,6 +208,10 @@ public:
   void stopAllImmediate();
   void pauseAll();
   void resumeAll();
+  /** Pausa vozes a tocar e devolve os cueIds afectados (para retoma selectiva). */
+  std::vector<juce::String> pauseAllCapturingIds();
+  /** Retoma apenas as vozes ainda em uso cujo cueId está na lista (ignora PANIC). */
+  void resumeCueIds(const std::vector<juce::String>& cueIds);
   void panic();
   void clearPanic();
 
@@ -240,6 +253,7 @@ private:
     std::vector<cuedeck::persistence::BusSend> sends;
     juce::String label;
     juce::String cueId;
+    juce::String instanceId;
     double lengthSec = 0.0;
     double regionStartSec = 0.0;
     double regionEndSec = 0.0;
@@ -259,6 +273,8 @@ private:
     float fadeInGain = 1.0f;
     bool stopping = false;
   };
+
+  std::atomic<std::uint64_t> nextVoiceInstance { 1 };
 
   void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
                                         int numInputChannels,

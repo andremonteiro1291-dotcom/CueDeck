@@ -140,16 +140,64 @@ void CueScheduler::armStandby(int index)
   standby = index;
 }
 
+bool CueScheduler::cueEligible(int index) const noexcept
+{
+  return index >= 0 && index < (int) cues.size() && cues[(size_t) index].enabled;
+}
+
+int CueScheduler::nextEligibleStandby(int from) const
+{
+  for (int i = from + 1; i < (int) cues.size(); ++i)
+    if (cueEligible(i))
+      return i;
+  return -1;
+}
+
+int CueScheduler::previousEligibleStandby(int from) const
+{
+  for (int i = from - 1; i >= 0; --i)
+    if (cueEligible(i))
+      return i;
+  return -1;
+}
+
+bool CueScheduler::ensureStandbyEligible()
+{
+  if (standby < 0 || cues.empty())
+    return false;
+  if (cueEligible(standby))
+    return true;
+  const int next = nextEligibleStandby(standby);
+  if (next < 0)
+    return false;
+  standby = next;
+  return true;
+}
+
+void CueScheduler::nudgeStandby(int delta)
+{
+  if (cues.empty() || standby < 0 || delta == 0)
+    return;
+  const int next = delta > 0 ? nextEligibleStandby(standby) : previousEligibleStandby(standby);
+  if (next < 0)
+    return;
+  standby = next;
+}
+
 void CueScheduler::advanceStandby()
 {
   if (standby < 0)
     return;
-  if (standby + 1 < (int) cues.size())
-    ++standby;
+  const int next = nextEligibleStandby(standby);
+  if (next >= 0)
+    standby = next;
 }
 
 std::optional<PlayRequest> CueScheduler::go()
 {
+  if (! ensureStandbyEligible())
+    return std::nullopt;
+
   const auto* cue = standbyCue();
   if (cue == nullptr)
     return std::nullopt;

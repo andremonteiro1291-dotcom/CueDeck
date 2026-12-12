@@ -39,12 +39,22 @@ public:
 
   /** Move a standby sem tocar e sem alterar a selecção. Índice inválido é ignorado. */
   void armStandby(int index);
+  /** Desloca a standby por delta sem wrap nos extremos e sem áudio; salta cues desactivadas. */
+  void nudgeStandby(int delta);
   /** Arma a primeira cue cujo `number` coincide exactamente. Devolve false se não existir. */
   bool armStandbyByNumber(const juce::String& cueNumber);
   /** Arma a cue pelo id. Devolve false se não existir. */
   bool armStandbyById(const juce::String& cueId);
 
+  /** Próxima cue activa após `from` (−1 se não existir). */
+  int nextEligibleStandby(int from) const;
+  /** Cue activa anterior a `from` (−1 se não existir). */
+  int previousEligibleStandby(int from) const;
+  /** Se a standby actual estiver desactivada, avança para a próxima activa. */
+  bool ensureStandbyEligible();
+
   /** GO: dispara a cue em standby. Não altera a selecção.
+      Cues com enabled=false são saltadas (avança para a próxima activa).
       Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.
       Playlist com filhos avança uma vez, como Manual.
       Group Manual ou AutoContinue com filhos avança uma vez.
@@ -65,6 +75,7 @@ public:
 
 private:
   void advanceStandby();
+  bool cueEligible(int index) const noexcept;
 
   std::vector<cuedeck::persistence::CueDefinition> cues;
   int selection = 0;

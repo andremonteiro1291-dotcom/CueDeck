@@ -5,7 +5,9 @@
 #include "app/Utf8.h"
 #include "persistence/UiWindowStateStore.h"
 
+#include "control/ActionCatalog.h"
 #include "control/CommandDispatcher.h"
+#include "audio/LoudnessEstimate.h"
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
 #include "ui/UiRefreshGuard.h"
@@ -195,6 +197,10 @@ MainComponent::MainComponent()
   setWantsKeyboardFocus(true);
   addKeyListener(&transportKeyLatch);
 
+  keyBindings.load();
+  settingsView.setKeyBindingStore(&keyBindings);
+  settingsView.onKeyBindingsChanged = [] {};
+
   wireCallbacks();
   showView(cuedeck::app::AppView::Cues);
   setSize(1440, 900);
@@ -268,6 +274,32 @@ void MainComponent::wireCallbacks()
   transportBar.onPause = [this] { onPause(); };
   transportBar.onStop = [this] { onStop(); };
   transportBar.onPanic = [this] { onPanic(); };
+  transportBar.onCorrectLastGo = [this] { onCorrectLastGo(); };
+
+  topBar.onStopwatchPauseToggle = [this]
+  {
+    if (! showStopwatchStarted)
+      return;
+    if (! showStopwatchPaused)
+    {
+      const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+      showStopwatchAccumSec += now - showStopwatchLastTickSec;
+      showStopwatchPaused = true;
+    }
+    else
+    {
+      showStopwatchLastTickSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+      showStopwatchPaused = false;
+    }
+  };
+  topBar.onStopwatchReset = [this]
+  {
+    showStopwatchStarted = false;
+    showStopwatchPaused = false;
+    showStopwatchAccumSec = 0.0;
+    showStopwatchLastTickSec = 0.0;
+    topBar.setShowStopwatch({}, false);
+  };
 
   wireLibraryPanel(cueLibrary);
   wireLibraryPanel(libraryView.panel);
@@ -290,7 +322,17 @@ void MainComponent::wireCallbacks()
         safe->refreshAll();
       }), true);
   };
-  cuesView.onPlayCue = [this](int index) { session.cues().armStandby(index); onGo(); };
+  // Play ≠ GO: toca a cue da linha sem armar standby nem AutoFollow.
+  cuesView.onPlayCue = [this](int index)
+  {
+    const auto& cues = session.store().getProject().cues;
+    if (! juce::isPositiveAndBelow(index, (int) cues.size()))
+      return;
+    juce::String error;
+    if (! session.dispatcher().playCueIndependent(cues[(size_t) index].id, error) && error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    refreshAll();
+  };
   cuesView.onPauseCue = [this](int index)
   {
     const auto& cues = session.store().getProject().cues;
@@ -891,6 +933,78 @@ void MainComponent::wireCallbacks()
     session.cues().selectById(cueId);
     refreshAll();
   };
+  cueInspector.onStopPreviousOnGoChanged = [this](const juce::String& cueId, bool stopPrevious)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se alteram parâmetros de cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (! session.store().updateCueStopPreviousOnGo(cueId, stopPrevious))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
+  cueInspector.onEditAudio = [this] { openAudioEditorForSelection(); };
+  cueInspector.onAnalyseLoudness = [this] { analyseSelectedCueLoudness(); };
+  cueInspector.onAddRehearsalMark = [this](const juce::String& cueId,
+                                          const juce::String& name,
+                                          double timeSec)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
+    for (auto& c : session.store().getProjectMutable().cues)
+    {
+      if (c.id != cueId)
+        continue;
+      cuedeck::persistence::RehearsalMark m;
+      m.id = juce::Uuid().toDashedString();
+      m.name = name;
+      m.timeSec = timeSec;
+      c.rehearsalMarks.push_back(std::move(m));
+      session.store().markDirty();
+      break;
+    }
+    refreshAll();
+  };
+  cueInspector.onRehearseFromMark = [this](const juce::String& cueId, double timeSec)
+  {
+    session.dispatcher().setRehearsalStartOverride(cueId, timeSec);
+    statusBar.setText(cuedeck::u8s(u8"Ensaio: próximo Play/GO parte aos ")
+                        + juce::String(timeSec, 3) + " s",
+                      juce::dontSendNotification);
+  };
+  cueInspector.onCueEqBypassChanged = [this](const juce::String& cueId, bool bypassAll)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+      return;
+    for (auto& c : session.store().getProjectMutable().cues)
+    {
+      if (c.id != cueId)
+        continue;
+      for (auto& p : c.pluginChain.plugins)
+        p.enabled = ! bypassAll;
+      session.store().markDirty();
+      break;
+    }
+    refreshAll();
+  };
+  cueInspector.onEnabledChanged = [this](const juce::String& cueId, bool enabled)
+  {
+    if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    {
+      statusBar.setText(cuedeck::u8s(u8"Em Espetáculo não se alteram parâmetros de cue."),
+                        juce::dontSendNotification);
+      return;
+    }
+    if (! session.store().updateCueEnabled(cueId, enabled))
+      return;
+    session.cues().setCues(session.store().getProject().cues);
+    session.cues().selectById(cueId);
+    refreshAll();
+  };
 
   cueInspector.onLibraryPathDropped = [this](const juce::String& path) { applyLibraryMediaPath(path); };
   cueInspector.onRequestAssignMedia = [this] { openLibraryAndAssignMedia(); };
@@ -904,11 +1018,37 @@ void MainComponent::wireCallbacks()
 
   padsView.onPadTriggered = [this](const cuedeck::cues::PadDefinition& pad)
   {
+    const auto voiceId = "pad:" + juce::String(pad.number);
     juce::String error;
+    using cuedeck::cues::PadMode;
+    if (pad.mode == PadMode::Restart || pad.mode == PadMode::WhileHeld)
+      session.engine().stopCue(voiceId);
+    else if (pad.mode == PadMode::Toggle)
+    {
+      for (const auto& v : session.engine().getVoiceSnapshots())
+      {
+        if (v.cueId == voiceId && (v.playing || v.paused))
+        {
+          session.engine().stopCue(voiceId);
+          lastHighlightedPad = pad.number;
+          refreshAll();
+          return;
+        }
+      }
+    }
+    // Overlay: nova instância (respeita limite de vozes no motor).
     session.playMediaRelative(pad.mediaPath, pad.busId,
                               "Pad " + juce::String(pad.number) + cuedeck::u8s(u8" · ") + pad.name,
-                              error, 0.0, "pad:" + juce::String(pad.number));
+                              error, 0.0, voiceId);
     lastHighlightedPad = pad.number;
+    refreshAll();
+  };
+
+  padsView.onPadReleased = [this](const cuedeck::cues::PadDefinition& pad)
+  {
+    if (pad.mode != cuedeck::cues::PadMode::WhileHeld)
+      return;
+    session.engine().stopCue("pad:" + juce::String(pad.number));
     refreshAll();
   };
 
@@ -1653,17 +1793,42 @@ void MainComponent::refreshAll()
   else
     transportBar.setNextCueText(cuedeck::u8s(u8"Sem cue preparada"));
 
-  juce::StringArray activeLabels;
-  for (const auto& voice : voices)
+  transportBar.setNowPlaying(voices);
+
+  prefetchService.updateStandby(project.cues, session.cues().standbyIndex(), {});
+  if (const auto* standbyCue = session.cues().standbyCue())
+    cuesView.setPrefetchHint(prefetchService.statusStringFor(standbyCue->id));
+  else
+    cuesView.setPrefetchHint({});
+
+  topBar.setShowLock(session.mode() == cuedeck::app::SessionMode::Espetaculo);
+  topBar.setAudioCpuHint(juce::String((juce::int64) session.engine().getAudioLockMissCount()));
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo && showStopwatchStarted)
   {
-    const double remaining = juce::jmax(0.0, voice.lengthSec - voice.positionSec);
-    const int seconds = (int) std::ceil(remaining);
-    activeLabels.add(voice.label + (voice.playing ? cuedeck::u8s(u8" · ") : cuedeck::u8s(u8" · Em pausa · "))
-                      + (voice.loop ? cuedeck::u8s(u8"Repetição") : juce::String::formatted("%02d:%02d", seconds / 60, seconds % 60)));
+    double elapsed = showStopwatchAccumSec;
+    if (! showStopwatchPaused)
+    {
+      const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+      elapsed += now - showStopwatchLastTickSec;
+    }
+    const int total = juce::jmax(0, (int) std::floor(elapsed));
+    const int hh = total / 3600;
+    const int mm = (total % 3600) / 60;
+    const int ss = total % 60;
+    const auto clockText = juce::String::formatted("%02d:%02d:%02d", hh, mm, ss);
+    topBar.setShowStopwatch(clockText, true);
+    session.setRemoteShowStopwatch(clockText);
   }
-  for (const auto& wait : session.engine().getActiveWaits())
-    activeLabels.add(cuedeck::u8s(u8"Espera · ") + juce::String(wait.remainingSec, 1) + " s");
-  transportBar.setRemainingText(activeLabels.isEmpty() ? cuedeck::u8s(u8"Sem reprodução ativa") : activeLabels.joinIntoString(" | "));
+  else if (session.mode() != cuedeck::app::SessionMode::Espetaculo)
+  {
+    showStopwatchStarted = false;
+    topBar.setShowStopwatch({}, false);
+    session.setRemoteShowStopwatch({});
+  }
+  else
+  {
+    session.setRemoteShowStopwatch({});
+  }
 
   cuesView.setShowLiveHint(session.mode() == cuedeck::app::SessionMode::Espetaculo);
   cuesView.setOutputBuses(project.buses);
@@ -1855,74 +2020,28 @@ void MainComponent::refreshAll()
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
   // F12 = painel de debug (sempre, mesmo com foco em TextEditor).
-  if (key == juce::KeyPress::F12Key)
+  if (key == juce::KeyPress::F12Key
+      || keyBindings.resolve(key, cuedeck::control::ActionContext::Global) == "app.debug_trace")
   {
+    if (const auto* def = cuedeck::control::ActionCatalog::find("app.debug_trace"))
+      if (def->repeat == cuedeck::control::RepeatPolicy::Ignore && key.isCurrentlyDown())
+      { /* latch tratado abaixo via dispatch */ }
     onHelpDebugTrace();
     return true;
   }
 
-  // Atalho antes do comando: não depende de o campo consumir a tecla.
-  // O rato continua a chamar onGo e onPanic directamente.
+  // Em campos de texto / captura: só PANIC e debug atravessam (Esc nos diálogos fica local).
   if (textEditorHasKeyboardFocus())
+  {
+    if (key == juce::KeyPress::escapeKey)
+      return false;
     return false;
+  }
 
-  // Space sem modificadores = GO. Ctrl+Space = Pause (não dispara GO).
-  if (key.getKeyCode() == juce::KeyPress::spaceKey
-      && key.getModifiers().isCtrlDown()
-      && ! key.getModifiers().isShiftDown()
-      && ! key.getModifiers().isAltDown())
-  {
-    onPause();
+  if (handleBoundKey(key))
     return true;
-  }
-  // Ctrl+. = Stop (espelha Pause; não é GO).
-  if (key == juce::KeyPress('.', juce::ModifierKeys::ctrlModifier, 0)
-      && ! key.getModifiers().isShiftDown()
-      && ! key.getModifiers().isAltDown())
-  {
-    onStop();
-    return true;
-  }
-  if (key.getKeyCode() == juce::KeyPress::spaceKey
-      && ! key.getModifiers().isAnyModifierKeyDown())
-  {
-    if (transportKeyLatch.spaceHeld)
-      return true;
 
-    transportKeyLatch.spaceHeld = true;
-    onGo();
-    return true;
-  }
-  if (key == juce::KeyPress::escapeKey)
-  {
-    if (transportKeyLatch.escapeHeld)
-      return true;
-
-    transportKeyLatch.escapeHeld = true;
-    onPanic();
-    return true;
-  }
-  // R sem modificadores: só Rearmar quando há PANIC (nunca é GO).
-  if (key.getKeyCode() == 'r'
-      && ! key.getModifiers().isAnyModifierKeyDown()
-      && session.engine().isPanicked())
-  {
-    session.engine().clearPanic();
-    statusBar.setText(cuedeck::u8s(u8"Motor rearmado."), juce::dontSendNotification);
-    refreshAll();
-    return true;
-  }
-  if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0)
-      && ! key.getModifiers().isShiftDown())
-  {
-    onSave();
-    return true;
-  }
-  if (key == juce::KeyPress('o', juce::ModifierKeys::ctrlModifier, 0))
-  {
-    onLoad();
-    return true;
-  }
+  // Atalhos de aplicação ainda fora do catálogo (vistas / exportações).
   if (key == juce::KeyPress('e', juce::ModifierKeys::ctrlModifier, 0)
       && ! key.getModifiers().isShiftDown())
   {
@@ -1944,16 +2063,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
       statusBar.setText(session.lastStatus(), juce::dontSendNotification);
     return true;
   }
-  if (key == juce::KeyPress('p', juce::ModifierKeys::ctrlModifier, 0)
-      && ! key.getModifiers().isShiftDown())
-  {
-    // showView já faz refreshAll (preflight + barra de estado).
-    showView(cuedeck::app::AppView::Settings);
-    settingsView.openPreflightPanel();
-    return true;
-  }
-  // Ctrl+1…6: vistas (Cues → Pads → Mixer → Saídas em Áudio → Configurações → Biblioteca).
-  // Comparar KeyPress completo: com Ctrl, getTextCharacter() pode ser 0 no Windows.
+  // Ctrl+1…6: vistas.
   {
     bool switchView = true;
     if (key == juce::KeyPress('1', juce::ModifierKeys::ctrlModifier, 0))
@@ -1976,6 +2086,150 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
   return false;
 }
 
+bool MainComponent::handleBoundKey(const juce::KeyPress& key)
+{
+  auto ctx = cuedeck::control::ActionContext::Global;
+  if (activeCentre == &cuesView)
+    ctx = cuedeck::control::ActionContext::CuesList;
+
+  const auto actionId = keyBindings.resolve(key, ctx);
+  if (actionId.isEmpty())
+    return false;
+
+  const auto* def = cuedeck::control::ActionCatalog::find(actionId);
+  if (def != nullptr && def->repeat == cuedeck::control::RepeatPolicy::Ignore)
+  {
+    if (actionId == "transport.go")
+    {
+      if (transportKeyLatch.spaceHeld)
+        return true;
+      transportKeyLatch.spaceHeld = true;
+    }
+    else if (actionId == "transport.panic")
+    {
+      if (transportKeyLatch.escapeHeld)
+        return true;
+      transportKeyLatch.escapeHeld = true;
+    }
+  }
+
+  return dispatchAction(actionId);
+}
+
+bool MainComponent::dispatchAction(const juce::String& actionId)
+{
+  if (actionId == "transport.go")
+  {
+    onGo();
+    return true;
+  }
+  if (actionId == "transport.pause_resume")
+  {
+    onPause();
+    return true;
+  }
+  if (actionId == "transport.stop_all")
+  {
+    onStop();
+    return true;
+  }
+  if (actionId == "transport.stop_selection")
+  {
+    onStopSelection();
+    return true;
+  }
+  if (actionId == "transport.panic")
+  {
+    onPanic();
+    return true;
+  }
+  if (actionId == "transport.rearm")
+  {
+    if (! session.engine().isPanicked())
+      return true;
+    session.engine().clearPanic();
+    generalPauseActive = false;
+    generalPauseCueIds.clear();
+    statusBar.setText(cuedeck::u8s(u8"Motor rearmado."), juce::dontSendNotification);
+    refreshAll();
+    return true;
+  }
+  if (actionId == "transport.play")
+  {
+    onPlayActiveCue();
+    return true;
+  }
+  if (actionId == "transport.next_standby")
+  {
+    session.cues().nudgeStandby(1);
+    refreshAll();
+    return true;
+  }
+  if (actionId == "transport.prev_standby")
+  {
+    session.cues().nudgeStandby(-1);
+    refreshAll();
+    return true;
+  }
+  if (actionId == "app.save")
+  {
+    onSave();
+    return true;
+  }
+  if (actionId == "app.open")
+  {
+    onLoad();
+    return true;
+  }
+  if (actionId == "app.preflight")
+  {
+    showView(cuedeck::app::AppView::Settings);
+    settingsView.openPreflightPanel();
+    return true;
+  }
+  if (actionId == "app.debug_trace")
+  {
+    onHelpDebugTrace();
+    return true;
+  }
+  if (actionId == "edit.open_audio")
+  {
+    openAudioEditorForSelection();
+    return true;
+  }
+  if (actionId == "transport.correct_last_go")
+  {
+    onCorrectLastGo();
+    return true;
+  }
+  return false;
+}
+
+void MainComponent::onPlayActiveCue()
+{
+  const int index = session.cues().selectedIndex();
+  const auto& cues = session.store().getProject().cues;
+  if (! juce::isPositiveAndBelow(index, (int) cues.size()))
+  {
+    statusBar.setText(cuedeck::u8s(u8"Sem selecção para Play."), juce::dontSendNotification);
+    return;
+  }
+  juce::String error;
+  if (! session.dispatcher().playCueIndependent(cues[(size_t) index].id, error) && error.isNotEmpty())
+    statusBar.setText(error, juce::dontSendNotification);
+  refreshAll();
+}
+
+void MainComponent::onStopSelection()
+{
+  const int index = session.cues().selectedIndex();
+  const auto& cues = session.store().getProject().cues;
+  if (! juce::isPositiveAndBelow(index, (int) cues.size()))
+    return;
+  session.dispatcher().stopCue(cues[(size_t) index].id);
+  refreshAll();
+}
+
 void MainComponent::onGo()
 {
   if (session.engine().isPanicked())
@@ -1983,26 +2237,147 @@ void MainComponent::onGo()
     refreshAll();
     return;
   }
+  const auto genBefore = session.dispatcher().lastPlayGeneration();
   session.dispatcher().dispatch(cuedeck::control::Command::Go);
   const auto err = session.dispatcher().getLastError();
   if (err.isNotEmpty())
     statusBar.setText(err, juce::dontSendNotification);
+  else if (session.mode() == cuedeck::app::SessionMode::Espetaculo
+           && session.dispatcher().lastPlayGeneration() != genBefore)
+  {
+    if (! showStopwatchStarted)
+    {
+      showStopwatchStarted = true;
+      showStopwatchPaused = false;
+      showStopwatchAccumSec = 0.0;
+      showStopwatchLastTickSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    }
+  }
   refreshAll();
   if (err.isNotEmpty())
     statusBar.setText(err, juce::dontSendNotification);
 }
 
+void MainComponent::onCorrectLastGo()
+{
+  juce::String error;
+  if (! session.dispatcher().correctLastGo(error))
+  {
+    if (error.isNotEmpty())
+      statusBar.setText(error, juce::dontSendNotification);
+    return;
+  }
+  statusBar.setText(cuedeck::u8s(u8"Último GO corrigido — standby rearmada."),
+                    juce::dontSendNotification);
+  refreshAll();
+}
+
+void MainComponent::openAudioEditorForSelection()
+{
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+  {
+    statusBar.setText(cuedeck::u8s(u8"Editor de áudio bloqueado em Espetáculo."),
+                      juce::dontSendNotification);
+    return;
+  }
+  const int index = session.cues().selectedIndex();
+  const auto& cues = session.store().getProject().cues;
+  if (! juce::isPositiveAndBelow(index, (int) cues.size()))
+  {
+    statusBar.setText(cuedeck::u8s(u8"Seleccione uma cue de áudio."), juce::dontSendNotification);
+    return;
+  }
+  const auto& cue = cues[(size_t) index];
+  if (! cue.type.equalsIgnoreCase("Audio") && cue.type.isNotEmpty())
+  {
+    statusBar.setText(cuedeck::u8s(u8"Editor apenas para cues de áudio."), juce::dontSendNotification);
+    return;
+  }
+  const auto media = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
+  if (audioEditWindow == nullptr)
+    audioEditWindow = std::make_unique<AudioEditWindow>();
+  audioEditWindow->onApply = [this](const juce::String& cueId,
+                                    const cuedeck::audio::AudioEditDocument& doc)
+  {
+    session.store().updateCueAudioEdit(cueId, doc);
+    refreshAll();
+  };
+  audioEditWindow->openForCue(cue, media.existsAsFile() ? media : juce::File());
+}
+
+void MainComponent::analyseSelectedCueLoudness()
+{
+  if (session.mode() == cuedeck::app::SessionMode::Espetaculo)
+    return;
+  const int index = session.cues().selectedIndex();
+  const auto& cues = session.store().getProject().cues;
+  if (! juce::isPositiveAndBelow(index, (int) cues.size()))
+    return;
+  const auto& cue = cues[(size_t) index];
+  const auto file = cuedeck::media::MediaLibrary::resolvePath(cue.mediaPath);
+  cuedeck::audio::LoudnessEstimateResult result;
+  juce::String error;
+  if (! cuedeck::audio::estimateLoudnessOffline(file, result, error))
+  {
+    juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
+                                           cuedeck::u8s(u8"Analisar áudio"),
+                                           error);
+    return;
+  }
+  const auto msg = cuedeck::u8s(u8"Estimativa (não é ITU BS.1770):\n")
+                   + cuedeck::u8s(u8"LUFS integrado ≈ ") + juce::String(result.integratedLufsApprox, 1)
+                   + "\n"
+                   + cuedeck::u8s(u8"True-peak ≈ ") + juce::String(result.truePeakDbApprox, 1)
+                   + " dBFS\n\n"
+                   + cuedeck::u8s(u8"Normalizar para −23 LUFS (aplica gainDb)?");
+  juce::AlertWindow::showOkCancelBox(
+    juce::AlertWindow::InfoIcon,
+    cuedeck::u8s(u8"Analisar áudio"),
+    msg,
+    cuedeck::u8s(u8"Normalizar"),
+    cuedeck::u8s(u8"Fechar"),
+    nullptr,
+    juce::ModalCallbackFunction::create([this, cueId = cue.id, current = result.integratedLufsApprox](int r)
+    {
+      if (r != 1)
+        return;
+      const double delta = cuedeck::audio::gainDbToReachTargetLufs(current, -23.0);
+      for (const auto& c : session.store().getProject().cues)
+      {
+        if (c.id != cueId)
+          continue;
+        session.store().updateCueGainDb(cueId, c.gainDb + delta);
+        break;
+      }
+      refreshAll();
+    }));
+}
+
 void MainComponent::onPause()
 {
-  bool paused = false;
-  for (const auto& voice : session.engine().getVoiceSnapshots()) paused = paused || ! voice.playing;
-  if (paused) session.engine().resumeAll();
-  else session.dispatcher().dispatch(cuedeck::control::Command::PauseAll);
+  if (generalPauseActive)
+  {
+    session.engine().resumeCueIds(generalPauseCueIds);
+    generalPauseCueIds.clear();
+    generalPauseActive = false;
+  }
+  else
+  {
+    generalPauseCueIds = session.engine().pauseAllCapturingIds();
+    generalPauseActive = ! generalPauseCueIds.empty();
+    if (! generalPauseActive)
+    {
+      // Nada a tocar: manter comportamento antigo de retomar pausas manuais.
+      session.engine().resumeAll();
+    }
+  }
   refreshAll();
 }
 
 void MainComponent::onStop()
 {
+  generalPauseActive = false;
+  generalPauseCueIds.clear();
   session.dispatcher().dispatch(cuedeck::control::Command::StopAll);
   refreshAll();
 }
@@ -2158,6 +2533,8 @@ void MainComponent::dismissStartupWelcome()
 
 void MainComponent::onPanic()
 {
+  generalPauseActive = false;
+  generalPauseCueIds.clear();
   session.dispatcher().dispatch(cuedeck::control::Command::Panic);
   session.timecode().clearLock();
   refreshAll();

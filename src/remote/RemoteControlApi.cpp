@@ -485,6 +485,21 @@ HttpResponse RemoteControlApi::handleState() const
   root->setProperty("buses", juce::var(snap.buses));
   root->setProperty("slots", juce::var(snap.slots));
   root->setProperty("cues", juce::var(snap.cues));
+
+  juce::Array<juce::var> voices;
+  for (const auto& v : snap.voices)
+  {
+    auto* o = new juce::DynamicObject();
+    o->setProperty("cueId", v.cueId);
+    o->setProperty("label", v.label);
+    o->setProperty("elapsedSec", v.elapsedSec);
+    o->setProperty("remainingSec", v.remainingSec);
+    o->setProperty("playing", v.playing);
+    voices.add(juce::var(o));
+  }
+  root->setProperty("voices", juce::var(voices));
+  if (snap.showStopwatch.isNotEmpty())
+    root->setProperty("showStopwatch", snap.showStopwatch);
   return jsonResponse(200, juce::var(root));
 }
 

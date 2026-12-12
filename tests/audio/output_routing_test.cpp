@@ -160,6 +160,7 @@ int runOutputRoutingTests()
   cuedeck::cues::CueScheduler scheduler;
   cuedeck::control::CommandDispatcher dispatcher;
   dispatcher.bind(scheduler, engine, store);
+  dispatcher.setGoDebounceMs(0); // teste: GO consecutivos sem intervalo mínimo
   cuedeck::persistence::CueDefinition audio;
   audio.id = "first";
   audio.name = "Same name";

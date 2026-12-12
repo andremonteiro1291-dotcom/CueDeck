@@ -82,6 +82,8 @@ public:
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
   juce::String lastStatus() const { return statusMessage; }
+  /** Texto HH:MM:SS do cronómetro de espetáculo para o remoto (vazio se inactivo). */
+  void setRemoteShowStopwatch(const juce::String& hhmmss) { remoteShowStopwatch = hhmmss; }
   bool previousSessionCrashed() const noexcept
   {
     return sessionLock != nullptr && sessionLock->previousSessionCrashed();
@@ -348,6 +350,7 @@ private:
   juce::File demoProject;
   juce::File mediaRoot;
   juce::String statusMessage;
+  juce::String remoteShowStopwatch;
   juce::String clockLossStatus;
   double lastExternalTcHostSec { -1.0 };
   bool externalTcLocked { false };

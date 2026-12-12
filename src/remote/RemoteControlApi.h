@@ -4,10 +4,20 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace cuedeck::remote
 {
 /** Instantâneo serializável para GET /api/state (montado na message thread). */
+struct RemoteVoiceState
+{
+  juce::String cueId;
+  juce::String label;
+  double elapsedSec = 0.0;
+  double remainingSec = 0.0;
+  bool playing = false;
+};
+
 struct RemoteStateSnapshot
 {
   juce::String mode; // "ensaio" | "espetaculo"
@@ -22,6 +32,9 @@ struct RemoteStateSnapshot
   juce::Array<juce::var> slots;   // {id,deviceName,enabled,open,master}
   juce::Array<juce::var> cues;    // {id,number,name} (lista curta)
   int activeClients = 0;
+  std::vector<RemoteVoiceState> voices;
+  /** Cronómetro HH:MM:SS se activo; vazio caso contrário. */
+  juce::String showStopwatch;
 };
 
 /**

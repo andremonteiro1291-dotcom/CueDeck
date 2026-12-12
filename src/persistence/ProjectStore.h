@@ -1,12 +1,26 @@
 #pragma once
 
+#include "audio/AudioEditModel.h"
+#include "cues/PadBank.h"
+
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <optional>
 #include <vector>
 
 namespace cuedeck::persistence
 {
+/** Marca de ensaio dentro de uma cue de áudio (tempo na timeline editada / região). */
+struct RehearsalMark
+{
+  juce::String id;
+  juce::String name;
+  double timeSec = 0.0;
+  bool warnInShow = false;
+  double warnAheadSec = 0.0;
+};
+
 struct BusSend
 {
   juce::String busId;
@@ -55,6 +69,13 @@ struct CueDefinition
   double fadeOutSec = 0.0;
   double fadeSec = 0.0;
   bool loop = false;
+  /**
+   * No GO de áudio: faz fade-out das cues da lista já a tocar e entra com crossfade.
+   * Omissão / projectos antigos = false. Pads e PREVIEW não são afectados.
+   */
+  bool stopPreviousOnGo = false;
+  /** false = saltada na navegação standby e no GO. Ausente no JSON = true. */
+  bool enabled = true;
   juce::String transition { "Manual" };
   std::vector<BusSend> busSends;
   /** Cadeia VST3 persistida nesta cue (host inserts; processamento por cue ainda não aplicado). */
@@ -63,6 +84,10 @@ struct CueDefinition
   std::vector<juce::String> childCueIds;
   /** Parallel dispara os filhos juntos. Sequential dispara o primeiro e encadeia o resto. Ausente no JSON = Parallel. */
   juce::String groupMode { "Parallel" };
+  /** Edição não destrutiva opcional (schema 2 — campo omitido = sem edição). */
+  std::optional<cuedeck::audio::AudioEditDocument> audioEdit;
+  /** Marcas de ensaio (tempo interno). Ausente no JSON = vazio. */
+  std::vector<RehearsalMark> rehearsalMarks;
 };
 
 struct BusDefinition
@@ -77,6 +102,8 @@ struct BusDefinition
   juce::String accentHex { "54C78A" };
   /** Host insert chain (VST3 IAudioProcessor order) for this master bus. */
   PluginChain pluginChain;
+  /** Limitador de master (stub) — omissão false. */
+  bool masterLimiterEnabled = false;
 };
 
 struct RoutingEntry
@@ -190,6 +217,8 @@ struct Project
   std::vector<BusDefinition> buses;
   std::vector<RoutingEntry> routing;
   std::vector<SnapshotDefinition> snapshots;
+  /** Pads do projecto. Ausente no JSON = grelha demo / vazia conforme o carregamento. */
+  std::vector<cuedeck::cues::PadDefinition> pads;
 };
 
 class ProjectStore
@@ -257,6 +286,23 @@ public:
 
   /** Actualiza mediaPath (MidiSend/Timecode/Snapshot id, ou path relativo). */
   bool updateCueMediaPath(const juce::String& cueId, const juce::String& mediaPath);
+
+  /** GO replace + crossfade: parar cues da lista anteriores ao disparar esta. */
+  bool updateCueStopPreviousOnGo(const juce::String& cueId, bool stopPreviousOnGo);
+
+  /** Cue activa (false = saltada no standby / GO). */
+  bool updateCueEnabled(const juce::String& cueId, bool enabled);
+
+  /** Substitui a edição de áudio da cue (optional vazio remove). */
+  bool updateCueAudioEdit(const juce::String& cueId,
+                          const std::optional<cuedeck::audio::AudioEditDocument>& edit);
+
+  /** Substitui marcas de ensaio da cue. */
+  bool updateCueRehearsalMarks(const juce::String& cueId,
+                              const std::vector<RehearsalMark>& marks);
+
+  /** Actualiza ganho da cue (ex. normalização LUFS estimada). */
+  bool updateCueGainDb(const juce::String& cueId, double gainDb);
 
   /**
    * Captura ou actualiza um snapshot com os gains actuais dos buses.

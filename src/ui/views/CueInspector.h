@@ -75,6 +75,21 @@ public:
   std::function<void(const juce::String& cueId, double durationSec)> onDurationChanged;
   /** mediaPath de MidiSend / Timecode / Snapshot (texto). */
   std::function<void(const juce::String& cueId, const juce::String& mediaPath)> onMediaPathChanged;
+  /** GO replace: parar cues da lista anteriores ao disparar esta. */
+  std::function<void(const juce::String& cueId, bool stopPreviousOnGo)> onStopPreviousOnGoChanged;
+  /** Cue activa (false = saltada no standby / GO). */
+  std::function<void(const juce::String& cueId, bool enabled)> onEnabledChanged;
+
+  /** Abrir editor de áudio da cue actual. */
+  std::function<void()> onEditAudio;
+  /** Adicionar marca de ensaio (nome + tempo actual da região / 0). */
+  std::function<void(const juce::String& cueId, const juce::String& name, double timeSec)> onAddRehearsalMark;
+  /** Ensaiar a partir da marca seleccionada (override temporário). */
+  std::function<void(const juce::String& cueId, double timeSec)> onRehearseFromMark;
+  /** Analisar loudness (estimativa) da media da cue. */
+  std::function<void()> onAnalyseLoudness;
+  /** Bypass da cadeia de plugins da cue. */
+  std::function<void(const juce::String& cueId, bool bypassAll)> onCueEqBypassChanged;
 
   /** Catálogo para mostrar número e nome dos filhos. */
   void setCatalogue(const std::vector<cuedeck::persistence::CueDefinition>& cues);
@@ -240,6 +255,15 @@ private:
   juce::Slider fadeSlider;
   juce::Label fadeValueLabel;
   juce::ToggleButton loopToggle { "Loop" };
+  juce::ToggleButton stopPreviousToggle;
+  juce::ToggleButton enabledToggle;
+  juce::TextButton editAudioButton;
+  juce::TextButton analyseAudioButton;
+  juce::ToggleButton cueEqBypassToggle;
+  juce::Label rehearsalLabel;
+  juce::ComboBox rehearsalCombo;
+  juce::TextButton addRehearsalButton;
+  juce::TextButton rehearseFromButton;
   juce::Label transitionLabel;
   juce::ComboBox transitionCombo;
   juce::Label gainLabel;

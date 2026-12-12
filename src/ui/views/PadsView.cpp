@@ -81,11 +81,25 @@ void PadsView::PadCell::paint(juce::Graphics& g)
              false);
 
   g.setColour(tokens::text);
-  g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
+  g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
   g.drawText(pad.name,
-             content.removeFromTop(content.getHeight() - 28),
+             content.removeFromTop(content.getHeight() - 40),
              juce::Justification::centred,
              true);
+
+  {
+    juce::String modeText;
+    switch (pad.mode)
+    {
+      case cuedeck::cues::PadMode::Restart: modeText = cuedeck::u8s(u8"Reiniciar"); break;
+      case cuedeck::cues::PadMode::Overlay: modeText = cuedeck::u8s(u8"Sobrepor"); break;
+      case cuedeck::cues::PadMode::Toggle: modeText = cuedeck::u8s(u8"Tocar/parar"); break;
+      case cuedeck::cues::PadMode::WhileHeld: modeText = cuedeck::u8s(u8"Enquanto premido"); break;
+    }
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(10.0f));
+    g.drawText(modeText, content.removeFromTop(14), juce::Justification::centred, true);
+  }
 
   auto footer = content;
   g.setColour(tokens::textSecondary);
@@ -131,6 +145,12 @@ void PadsView::PadCell::mouseDown(const juce::MouseEvent&)
 {
   if (hasPad_ && onTriggered)
     onTriggered();
+}
+
+void PadsView::PadCell::mouseUp(const juce::MouseEvent&)
+{
+  if (hasPad_ && onReleased)
+    onReleased();
 }
 
 //==============================================================================
@@ -252,6 +272,13 @@ PadsView::PadsView()
         return;
       if (onPadTriggered)
         onPadTriggered(pagePads[(size_t) i]);
+    };
+    pads[i].onReleased = [this, i]
+    {
+      if (! juce::isPositiveAndBelow(i, (int) pagePads.size()))
+        return;
+      if (onPadReleased)
+        onPadReleased(pagePads[(size_t) i]);
     };
     addAndMakeVisible(pads[i]);
   }

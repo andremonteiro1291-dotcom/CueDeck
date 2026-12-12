@@ -30,19 +30,55 @@ TopBar::TopBar()
   projectLabel.setFont(segoe(13.0f));
   projectLabel.setColour(juce::Label::textColourId, text);
   projectLabel.setJustificationType(juce::Justification::centredLeft);
-  projectLabel.setTooltip(cuedeck::u8s(u8"Nome do projecto — renomear em Configurações → Geral"));
   addAndMakeVisible(projectLabel);
 
   savedLabel.setFont(segoe(12.0f));
   savedLabel.setJustificationType(juce::Justification::centredLeft);
-  savedLabel.setTooltip(cuedeck::u8s(u8"Estado de gravação do JSON — ponto verde = guardado"));
   addAndMakeVisible(savedLabel);
 
   engineLabel.setFont(segoe(12.0f));
   engineLabel.setColour(juce::Label::textColourId, textSecondary);
   engineLabel.setJustificationType(juce::Justification::centredLeft);
-  engineLabel.setTooltip(cuedeck::u8s(u8"Sample rate / resumo do motor (não é certificação de carga)"));
   addAndMakeVisible(engineLabel);
+
+  lockLabel.setFont(segoe(11.0f, juce::Font::bold));
+  lockLabel.setColour(juce::Label::textColourId, warning);
+  lockLabel.setJustificationType(juce::Justification::centredLeft);
+  lockLabel.setText(cuedeck::u8s(u8"BLOQUEADO"), juce::dontSendNotification);
+  lockLabel.setVisible(false);
+  addAndMakeVisible(lockLabel);
+
+  stopwatchLabel.setFont(segoe(14.0f, juce::Font::bold));
+  stopwatchLabel.setColour(juce::Label::textColourId, text);
+  stopwatchLabel.setJustificationType(juce::Justification::centred);
+  stopwatchLabel.setVisible(false);
+  addAndMakeVisible(stopwatchLabel);
+
+  stopwatchPauseBtn.setButtonText(cuedeck::u8s(u8"⏸"));
+  stopwatchPauseBtn.setTooltip(cuedeck::u8s(u8"Pausar / retomar cronómetro"));
+  stopwatchPauseBtn.setVisible(false);
+  stopwatchPauseBtn.onClick = [this]
+  {
+    if (onStopwatchPauseToggle)
+      onStopwatchPauseToggle();
+  };
+  addAndMakeVisible(stopwatchPauseBtn);
+
+  stopwatchResetBtn.setButtonText(cuedeck::u8s(u8"↺"));
+  stopwatchResetBtn.setTooltip(cuedeck::u8s(u8"Repor cronómetro"));
+  stopwatchResetBtn.setVisible(false);
+  stopwatchResetBtn.onClick = [this]
+  {
+    if (onStopwatchReset)
+      onStopwatchReset();
+  };
+  addAndMakeVisible(stopwatchResetBtn);
+
+  audioCpuLabel.setFont(segoe(11.0f));
+  audioCpuLabel.setColour(juce::Label::textColourId, textSecondary);
+  audioCpuLabel.setJustificationType(juce::Justification::centredLeft);
+  audioCpuLabel.setTooltip(cuedeck::u8s(u8"Misses do lock de áudio (callback sem wait)"));
+  addAndMakeVisible(audioCpuLabel);
 
   conceptPill.setVisible(false);
 
@@ -56,19 +92,17 @@ TopBar::TopBar()
     button.onClick = [this, mode] { applyMode(mode, true); };
     addAndMakeVisible(button);
   };
-  // Dois modos (padrão show-control): Ensaio = editar/ensaiar; Espetáculo = operação bloqueada.
   setupMode(ensaioButton, "Ensaio", 0);
   setupMode(espetaculoButton, cuedeck::u8s(u8"Espetáculo"), 1);
   ensaioButton.setTooltip(cuedeck::u8s(
-      u8"Ensaio — programar e testar o projecto (edição livre; saltos de secção só nesta sessão)"));
+      u8"Ensaio — programar e testar o projecto"));
   espetaculoButton.setTooltip(cuedeck::u8s(
-      u8"Espetáculo — estrutura bloqueada; faders/mute/solo e transporte ao vivo"));
+      u8"Espetáculo — estrutura bloqueada; operação ao vivo"));
   applyMode(0, false);
 
   timecodeLabel.setFont(segoe(22.0f, juce::Font::bold));
   timecodeLabel.setColour(juce::Label::textColourId, text);
   timecodeLabel.setJustificationType(juce::Justification::centredRight);
-  timecodeLabel.setTooltip(cuedeck::u8s(u8"Timecode HH:MM:SS:FF — posição actual (relógio interno ou frame LTC fixture; sem HW)"));
   addAndMakeVisible(timecodeLabel);
 
   timecodeMetaLabel.setFont(segoe(11.0f));
@@ -81,6 +115,7 @@ TopBar::TopBar()
   setEngineInfo("48 kHz");
   setTimecode("00:00:00:00");
   setTimecodeMeta(25, false);
+  setAudioCpuHint({});
 
   setSize(1280, kBarHeight);
 }
@@ -109,7 +144,6 @@ void TopBar::paint(juce::Graphics& g)
     }
   }
 
-  // Indicador de estado Guardado.
   {
     const auto savedBounds = savedLabel.getBounds().toFloat();
     const float cx = savedBounds.getX() - 10.0f;
@@ -118,7 +152,12 @@ void TopBar::paint(juce::Graphics& g)
     g.fillEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f);
   }
 
-  // Ponto só com LOCK de frame LTC fixture (nunca verde permanente / sem HW).
+  if (showLocked)
+  {
+    g.setColour(warning.withAlpha(0.15f));
+    g.fillRect(lockLabel.getBounds().expanded(4, 2));
+  }
+
   if (timecodeLocked)
   {
     const auto meta = timecodeMetaLabel.getBounds().toFloat();
@@ -134,16 +173,27 @@ void TopBar::resized()
 {
   auto area = getLocalBounds().reduced(12, 6);
 
-  brandLabel.setBounds(area.removeFromLeft(128).withTrimmedLeft(36));
-  area.removeFromLeft(16);
+  brandLabel.setBounds(area.removeFromLeft(110).withTrimmedLeft(36));
+  area.removeFromLeft(10);
 
-  projectLabel.setBounds(area.removeFromLeft(160));
+  projectLabel.setBounds(area.removeFromLeft(140));
+  area.removeFromLeft(6);
+  savedLabel.setBounds(area.removeFromLeft(72).withTrimmedLeft(12));
   area.removeFromLeft(8);
-  savedLabel.setBounds(area.removeFromLeft(80).withTrimmedLeft(12));
-  area.removeFromLeft(16);
 
-  engineLabel.setBounds(area.removeFromLeft(72));
-  area.removeFromLeft(12);
+  engineLabel.setBounds(area.removeFromLeft(64));
+  area.removeFromLeft(6);
+  audioCpuLabel.setBounds(area.removeFromLeft(88));
+  area.removeFromLeft(6);
+  lockLabel.setBounds(area.removeFromLeft(showLocked ? 78 : 0));
+
+  if (stopwatchLabel.isVisible())
+  {
+    area.removeFromLeft(6);
+    stopwatchLabel.setBounds(area.removeFromLeft(72));
+    stopwatchPauseBtn.setBounds(area.removeFromLeft(28));
+    stopwatchResetBtn.setBounds(area.removeFromLeft(28));
+  }
 
   auto right = area.removeFromRight(0);
   timecodeLabel.setBounds(right.removeFromTop(right.getHeight() / 2 + 4));
@@ -151,7 +201,7 @@ void TopBar::resized()
   area.removeFromRight(12);
 
   const int gap = 4;
-  int buttonW = 120;
+  int buttonW = 110;
   if (area.getWidth() < buttonW * 2 + gap)
     buttonW = juce::jmax(72, (area.getWidth() - gap) / 2);
   const int used = buttonW * 2 + gap;
@@ -227,5 +277,31 @@ void TopBar::setTimecodeMeta(int frameRate, bool locked)
   timecodeMetaLabel.setText("Desativados", juce::dontSendNotification);
   timecodeLabel.setVisible(false);
   timecodeMetaLabel.setVisible(false);
+}
+
+void TopBar::setShowStopwatch(const juce::String& hhmmss, bool visible)
+{
+  stopwatchLabel.setVisible(visible);
+  stopwatchPauseBtn.setVisible(visible);
+  stopwatchResetBtn.setVisible(visible);
+  if (visible)
+    stopwatchLabel.setText(hhmmss, juce::dontSendNotification);
+  resized();
+}
+
+void TopBar::setShowLock(bool locked)
+{
+  showLocked = locked;
+  lockLabel.setVisible(locked);
+  resized();
+  repaint();
+}
+
+void TopBar::setAudioCpuHint(const juce::String& hint)
+{
+  if (hint.isEmpty())
+    audioCpuLabel.setText(cuedeck::u8s(u8"CPU/áudio"), juce::dontSendNotification);
+  else
+    audioCpuLabel.setText(cuedeck::u8s(u8"CPU/áudio ") + hint, juce::dontSendNotification);
 }
 }

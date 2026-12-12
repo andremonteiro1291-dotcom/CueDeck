@@ -41,8 +41,17 @@ A operação é local; não exige cloud para reproduzir áudio.
 
 - Lista de cues com criação, renomeação, duplicação, reordenação, pesquisa, cores e notas.
 - Separação entre **seleção**, **cue preparada para GO** e **instâncias em reprodução**.
+- **Definições → Atalhos**: perfil de teclado por máquina (captura, colisões, import/export JSON).
 - GO, pausa, stop, PANIC; pads; painel **Em reprodução**.
 - Espera, grupos e transições Manual / AutoContinue / AutoFollow.
+- **Parar anterior no GO** (crossfade coordenado nas cues da lista; pads/PREVIEW ficam).
+- **Cue activa / desactiva** (saltada na standby e no GO); debounce do GO a 250 ms.
+- **Editor de áudio** por cue (operações Remover/Silenciar/Manter/Ganho, Undo, Aplicar, Exportar WAV PCM 24-bit).
+- **Pads** com modos Reiniciar / Sobrepor / Tocar-parar / Enquanto premido (persistidos no projecto).
+- **Prefetch** das próximas cues de áudio (estado Pronto/Indisponível na lista).
+- **Marcas de ensaio** + «Ensaiar a partir daqui»; **Corrigir último GO**.
+- **Contadores** em reprodução (decorrido/restante); cronómetro de Espetáculo; hint CPU/áudio.
+- **Analisar áudio** (estimativa LUFS/true-peak); stub reserva 2.º PC; API remota com vozes.
 
 ### Biblioteca, mixer e saídas
 

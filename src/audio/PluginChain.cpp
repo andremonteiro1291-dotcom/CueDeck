@@ -337,10 +337,11 @@ bool PluginChain::prepareToPlay(double sampleRate, int blockSize)
     }
   }
 
-  prepared = true;
   if (loadError.isNotEmpty() && lastError.isEmpty())
     lastError = loadError;
-  return lastError.isEmpty();
+  // Só marcar prepared se todos os inserts necessários ficaram utilizáveis.
+  prepared = lastError.isEmpty();
+  return prepared;
 }
 
 void PluginChain::releaseResources()

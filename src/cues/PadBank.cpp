@@ -3,6 +3,15 @@
 
 namespace cuedeck::cues
 {
+namespace
+{
+void ensurePadId(PadDefinition& p)
+{
+  if (p.id.isEmpty())
+    p.id = "pad." + juce::String(p.number);
+}
+}
+
 std::vector<PadDefinition> PadBank::makeDemoPads()
 {
   struct Spec
@@ -18,7 +27,7 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
   const Spec page1[] = {
     { "Ambiente", "assets/demo/ambiente_sala.wav", "354152", "PA", "bus.pa", 8.0 },
     { "Abertura", "assets/demo/abertura.wav", "54C78A", "PA", "bus.pa", 6.0 },
-    { "Voz", "assets/demo/voz_apresentacao.wav", "39BFD0", "PA + PALCO", "bus.pa", 4.0 },
+    { "Voz", "assets/demo/voz_apresentacao.wav", "39BFD0", "PA", "bus.pa", 4.0 },
     { "Chuva", "assets/demo/chuva.wav", "7AA2F7", "PA", "bus.pa", 6.0 },
     { "Vento", "assets/demo/vento.wav", "54C78A", "PALCO", "bus.palco", 5.0 },
     { cuedeck::u8s(u8"Transição"), "assets/demo/transicao.wav", "39BFD0", "PA", "bus.pa", 2.0 },
@@ -35,12 +44,14 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
   {
     PadDefinition p;
     p.number = i + 1;
+    p.id = "pad." + juce::String(p.number);
     p.name = page1[i].name;
     p.mediaPath = page1[i].media;
     p.busId = page1[i].bus;
     p.colourHex = page1[i].colour;
     p.durationSec = page1[i].duration;
     p.outputLabel = page1[i].out;
+    p.mode = PadMode::Restart;
     result.push_back(p);
   }
 
@@ -54,12 +65,28 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
   {
     PadDefinition p;
     p.number = 13 + i;
+    p.id = "pad." + juce::String(p.number);
     p.name = "Pad " + juce::String(13 + i);
     p.mediaPath = page2Media[i];
     p.busId = "bus.pa";
     p.colourHex = "354152";
     p.durationSec = 3.0;
     p.outputLabel = "PA";
+    p.mode = PadMode::Restart;
+    result.push_back(p);
+  }
+  return result;
+}
+
+std::vector<PadDefinition> PadBank::makeEmptyPads(int count)
+{
+  std::vector<PadDefinition> result;
+  for (int i = 0; i < count; ++i)
+  {
+    PadDefinition p;
+    p.number = i + 1;
+    p.id = "pad." + juce::String(p.number);
+    p.name = "Pad " + juce::String(p.number);
     result.push_back(p);
   }
   return result;
@@ -67,6 +94,8 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
 
 void PadBank::setPads(std::vector<PadDefinition> next)
 {
+  for (auto& p : next)
+    ensurePadId(p);
   pads = std::move(next);
 }
 
@@ -81,5 +110,21 @@ std::vector<PadDefinition> PadBank::padsForCurrentPage() const
       out.push_back(pads[(size_t) idx]);
   }
   return out;
+}
+
+const PadDefinition* PadBank::findByNumber(int number) const
+{
+  for (const auto& p : pads)
+    if (p.number == number)
+      return &p;
+  return nullptr;
+}
+
+PadDefinition* PadBank::findByNumberMutable(int number)
+{
+  for (auto& p : pads)
+    if (p.number == number)
+      return &p;
+  return nullptr;
 }
 }
