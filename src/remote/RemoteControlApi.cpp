@@ -309,6 +309,8 @@ juce::String RemoteControlApi::embeddedUiHtml()
     <div class="meta" id="standby">Standby: —</div>
     <div class="meta" id="mode">Modo: —</div>
     <div class="meta" id="voices">Vozes: —</div>
+    <div class="meta" id="voiceList"></div>
+    <div class="meta" id="stopwatch">Cronómetro: —</div>
     <div class="meta" id="clients">Clientes: —</div>
     <div class="meta" id="status">Estado: —</div>
     <div class="err" id="err"></div>
@@ -386,8 +388,27 @@ juce::String RemoteControlApi::embeddedUiHtml()
         document.getElementById('mode').innerHTML =
           '<strong>Modo:</strong> ' + (s.mode || '—') +
           (s.panicked ? ' · <span style="color:#f0a0a0">PANIC</span>' : '');
+        const voiceRows = s.voices || [];
         document.getElementById('voices').innerHTML =
-          '<strong>Vozes:</strong> ' + (s.activeVoices != null ? s.activeVoices : '—');
+          '<strong>Vozes:</strong> ' + (s.activeVoices != null ? s.activeVoices : voiceRows.length);
+        const fmt = (sec) => {
+          const n = Number(sec);
+          if (!isFinite(n) || n < 0) return '—';
+          const m = Math.floor(n / 60);
+          const s2 = Math.floor(n % 60);
+          return m + ':' + String(s2).padStart(2, '0');
+        };
+        document.getElementById('voiceList').innerHTML = voiceRows.length
+          ? voiceRows.map(v => {
+              const name = v.label || v.cueId || '—';
+              const state = v.playing ? '' : ' (pausa)';
+              return '<div>· ' + name + state
+                + ' · ' + fmt(v.elapsedSec) + ' / rest. ' + fmt(v.remainingSec) + '</div>';
+            }).join('')
+          : '<div style="opacity:0.7">Nenhuma voz activa.</div>';
+        document.getElementById('stopwatch').innerHTML =
+          '<strong>Cronómetro do espectáculo:</strong> '
+          + (s.showStopwatch ? s.showStopwatch : '—');
         document.getElementById('clients').innerHTML =
           '<strong>Clientes:</strong> ' + (s.activeClients != null ? s.activeClients : '—');
         document.getElementById('status').innerHTML =

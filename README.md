@@ -9,7 +9,7 @@
 Prepare o espetáculo, organize as cues e controle a reprodução num único espaço de trabalho.
 
 ![Plataforma: Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat-square)
-![Versão: 0.9.2](https://img.shields.io/badge/vers%C3%A3o-0.9.2-2EA44F?style=flat-square)
+![Versão: 0.9.3](https://img.shields.io/badge/vers%C3%A3o-0.9.3-2EA44F?style=flat-square)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square)
 ![JUCE 9.0.5](https://img.shields.io/badge/JUCE-9.0.5-80C342?style=flat-square)
 [![Licença: AGPLv3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-663399?style=flat-square)](LICENSE)
@@ -21,7 +21,7 @@ Prepare o espetáculo, organize as cues e controle a reprodução num único esp
 
 ---
 
-> **CueDeck v0.9.2** (desenvolvimento ativo)
+> **CueDeck v0.9.3** (desenvolvimento ativo)
 >
 > Ainda não é um produto final nem está certificado para operação de espetáculos. Valide sempre o computador, os dispositivos e o projeto antes de uma utilização ao vivo. Detalhe das limitações: [docs/limitacoes.md](docs/limitacoes.md).
 
@@ -51,7 +51,12 @@ A operação é local; não exige cloud para reproduzir áudio.
 - **Prefetch** das próximas cues de áudio (estado Pronto/Indisponível na lista).
 - **Marcas de ensaio** + «Ensaiar a partir daqui»; **Corrigir último GO**.
 - **Contadores** em reprodução (decorrido/restante); cronómetro de Espetáculo; hint CPU/áudio.
-- **Analisar áudio** (estimativa LUFS/true-peak); stub reserva 2.º PC; API remota com vozes.
+- **Analisar áudio** (estimativa LUFS/true-peak); stub reserva 2.º PC; API remota com vozes e cronómetro.
+- **Lista de cues** com colunas redimensionáveis (persistidas por máquina); **Ctrl+Z/Y** só para estrutura do projecto.
+- **Remoto:** QR actualiza ao ligar o servidor; página HTML com vozes activas e cronómetro.
+- **Tom de teste** (Definições → Áudio) em Ensaio; editor de áudio com onda, selecção e zoom.
+- **Mixer:** LUFS/True Peak live por master; limitador (teto pós-fader + ZL opcional).
+- **Now Playing** (3 linhas) com avisos 30/10/5; prefetch real; reserva 2.º PC LAN (MVP).
 
 ### Biblioteca, mixer e saídas
 
@@ -59,7 +64,7 @@ A operação é local; não exige cloud para reproduzir áudio.
 - Vários envios por cue; saídas com dispositivo e canais configuráveis.
 - Preflight (`Ctrl+P`), snapshots de ganhos de bus, gravação atómica de projeto.
 
-### Plugins e FX (v0.9.2)
+### Plugins e FX (v0.9.3)
 
 | Tipo | Plugins |
 |------|---------|
@@ -109,7 +114,7 @@ Com WiX no PATH, a partir do código:
 .\scripts\Build-CueDeckMsi.ps1
 ```
 
-O MSI 0.9.2 inclui WixUI_Minimal (bem-vindo / progresso / conclusão), atalhos no menu Iniciar e Ambiente de Trabalho com ícone CueDeck, e arranque opcional da app no fim da instalação. Sem assinatura Authenticode nesta fase. Não instala drivers de áudio nem regista VST3 no sistema.
+O MSI 0.9.3 inclui WixUI_Minimal (bem-vindo / progresso / conclusão), atalhos no menu Iniciar e Ambiente de Trabalho com ícone CueDeck, e arranque opcional da app no fim da instalação. Sem assinatura Authenticode nesta fase. Não instala drivers de áudio nem regista VST3 no sistema.
 
 ### Pacote portátil (alternativa)
 
@@ -139,6 +144,7 @@ A atualização automática in-app **não** usa o zip — apenas o MSI.
 | `Ctrl+.` | Stop global |
 | `Esc` | PANIC (`R` rearma) |
 | `Ctrl+S` / `Ctrl+O` | Guardar / Abrir |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer (estrutura do projecto; não transporte) |
 | `Ctrl+P` | Preflight |
 | `F12` | Painel Debug |
 | `Ctrl+1`…`6` | Vistas principais |
@@ -243,6 +249,6 @@ Os VST3 ZL redistribuídos são AGPLv3 (binários oficiais não modificados); a 
 
 **Prepare com clareza. Ensaie com rigor. Opere com controlo.**
 
-[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.2](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.2) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
+[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.3](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.3) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
 
 </div>

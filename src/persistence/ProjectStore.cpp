@@ -1108,6 +1108,7 @@ juce::var ProjectStore::toVar() const
     o->setProperty("deviceLabel", b.deviceLabel);
     o->setProperty("accentHex", b.accentHex);
     o->setProperty("masterLimiterEnabled", b.masterLimiterEnabled);
+    o->setProperty("masterLimiterCeilingDb", b.masterLimiterCeilingDb);
     juce::Array<juce::var> plugins;
     for (const auto& plugin : b.pluginChain.plugins)
     {
@@ -1390,6 +1391,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       b.deviceLabel = item.getProperty("deviceLabel", "WASAPI default").toString();
       b.accentHex = item.getProperty("accentHex", "54C78A").toString();
       b.masterLimiterEnabled = (bool) item.getProperty("masterLimiterEnabled", false);
+      b.masterLimiterCeilingDb = (double) item.getProperty("masterLimiterCeilingDb", -1.0);
       if (auto* plugins = item["pluginChain"].getArray())
       {
         for (const auto& entry : *plugins)

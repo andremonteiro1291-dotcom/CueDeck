@@ -25,6 +25,8 @@ public:
   std::function<void(const juce::String& busId, double gainDb)> onGain;
   std::function<void(const juce::String& busId, bool muted)> onMute;
   std::function<void(const juce::String& busId, bool solo)> onSolo;
+  std::function<void(const juce::String& busId, bool enabled, double ceilingDb)> onLimiterChanged;
+  std::function<void(const juce::String& busId)> onResetLoudness;
 
   std::function<void(const juce::String& busId, const juce::String& path, const juce::String& name)> onAddEffect;
   std::function<void(const juce::String& busId, int effectIndex)> onRemoveEffect;
@@ -53,8 +55,7 @@ private:
     void mouseDown(const juce::MouseEvent& e) override;
 
     void apply(const cuedeck::persistence::BusDefinition& bus,
-               float peakLLinear,
-               float peakRLinear);
+               const cuedeck::audio::BusMeter& meter);
     void setSelected(bool shouldBeSelected);
 
     juce::String busId;
@@ -65,11 +66,14 @@ private:
     juce::Label nameLabel;
     juce::Label deviceLabel;
     juce::Label fxCountLabel;
+    juce::Label loudnessLabel;
     juce::Label gainLabel;
     juce::Slider fader;
     juce::TextButton muteButton { "M" };
     juce::TextButton soloButton { "S" };
     juce::TextButton fxButton { "FX" };
+    juce::ToggleButton limiterToggle { "LIM" };
+    juce::TextButton resetLufsButton { "RST" };
 
     float peakL { 0.0f };
     float peakR { 0.0f };

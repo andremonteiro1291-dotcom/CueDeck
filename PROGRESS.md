@@ -1,5 +1,34 @@
 ﻿# PROGRESS — CueDeck
 
+## Checkpoint — 2026-12-12 (release v0.9.3)
+
+- **Release:** tag `v0.9.3` — MSI + portátil no GitHub; docs/licenças actualizados.
+- **Inclui:** BCAD (limiter/LUFS, Now Playing, prefetch, failover MVP); QR/colunas/undo; fix crash Reproduzir (`TimeSliceThread`).
+
+## Checkpoint — 2026-12-12 (crash Reproduzir + TimeSliceThread)
+
+- **Causa:** `AudioTransportSource::setSource` com `readAhead > 0` e thread nulo → crash no `BufferingAudioSource` ao reproduzir (ex. MP3 com prefetch warm).
+- **Fix:** `transportReadAheadThread` no `AudioEngine`; start no play; `stopThread` só no `shutdown` após libertar vozes.
+- **Validação:** Release rebuild; reprodução MP3 confirmada pelo utilizador.
+
+## Checkpoint — 2026-12-12 (BCAD longa)
+
+- **B:** limitador pós-fader + ZL opcional; LUFS M/S/I + TP live no mixer; TestTone com canal/rampas.
+- **C:** TransportBar 3 linhas (pausa/parar/ganho); avisos 30/10/5; AUTO/off-screen; contadores sem décimas.
+- **A:** `AudioPrefetchService` worker + decode warm + read-ahead no GO.
+- **D:** TCP failover MVP Principal/Reserva (mirror GO/Stop/PANIC) + UI Remoto.
+- **Validação:** Release OK; `ctest` completo verde.
+
+## Checkpoint — 2026-12-12 (QR / colunas / undo / UI operação)
+
+- **QR remoto:** `refreshSettingsHeavy("remoto")` ao ligar/desligar/IP/token; hint se URL/QR inválidos.
+- **Colunas lista:** handles no header + `list-columns.json` em AppData.
+- **Undo estrutural:** `ProjectUndoStack` (Ctrl+Z/Y); bloqueado em Espetáculo; não desfaz transporte; teste `project_undo_stack`.
+- **Editor áudio:** onda com peaks async, selecção por arrasto, zoom com roda.
+- **Remoto HTML:** lista `voices[]` (nome/decorrido/restante) + `showStopwatch`.
+- **Tom de teste:** Definições→Áudio (sine/rosa, ganho baixo) → master em Ensaio; Stop All / PANIC / Espetáculo interrompem.
+- **Validação:** Release build OK; `ctest` **48/48**.
+
 ## Checkpoint — 2026-12-12 (plano Cursor fases 1–8)
 
 - **Build:** Release MSVC OK (`CueDeck` + suite de testes).

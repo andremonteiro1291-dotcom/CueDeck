@@ -208,18 +208,17 @@ void MixerView::refresh(const std::vector<cuedeck::persistence::BusDefinition>& 
   for (int i = 0; i < strips.size(); ++i)
   {
     const auto& bus = buses[(size_t) i];
-    float peakL = 0.0f;
-    float peakR = 0.0f;
+    cuedeck::audio::BusMeter meter;
+    meter.busId = bus.id;
     for (const auto& m : meters)
     {
       if (m.busId == bus.id)
       {
-        peakL = m.peakL;
-        peakR = m.peakR;
+        meter = m;
         break;
       }
     }
-    strips[i]->apply(bus, peakL, peakR);
+    strips[i]->apply(bus, meter);
     const bool isSelected = bus.id == selectedBusId;
     strips[i]->setSelected(isSelected);
     if (isSelected)
@@ -346,6 +345,12 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
   fxCountLabel.setInterceptsMouseClicks(false, false);
   addAndMakeVisible(fxCountLabel);
 
+  loudnessLabel.setFont(MixerView::segoe(10.0f));
+  loudnessLabel.setColour(juce::Label::textColourId, textSecondary);
+  loudnessLabel.setJustificationType(juce::Justification::centredLeft);
+  loudnessLabel.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(loudnessLabel);
+
   gainLabel.setFont(MixerView::segoe(11.0f));
   gainLabel.setColour(juce::Label::textColourId, textSecondary);
   gainLabel.setJustificationType(juce::Justification::centred);
@@ -385,6 +390,25 @@ MixerView::ChannelStrip::ChannelStrip(MixerView& ownerIn)
       owner.floatFxPanel();
   };
   addAndMakeVisible(fxButton);
+
+  limiterToggle.setClickingTogglesState(true);
+  limiterToggle.setTooltip(cuedeck::u8s(u8"Limitador de master (teto −1 dBTP pós-fader)"));
+  limiterToggle.onClick = [this]
+  {
+    if (updating)
+      return;
+    if (owner.onLimiterChanged)
+      owner.onLimiterChanged(busId, limiterToggle.getToggleState(), -1.0);
+  };
+  addAndMakeVisible(limiterToggle);
+
+  resetLufsButton.setTooltip(cuedeck::u8s(u8"Repor LUFS integrado e máximos deste master"));
+  resetLufsButton.onClick = [this]
+  {
+    if (owner.onResetLoudness)
+      owner.onResetLoudness(busId);
+  };
+  addAndMakeVisible(resetLufsButton);
 
   muteButton.onClick = [this]
   {
@@ -468,8 +492,7 @@ juce::String MixerView::ChannelStrip::formatChainLabel(const cuedeck::persistenc
 }
 
 void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& bus,
-                                    float peakLLinear,
-                                    float peakRLinear)
+                                    const cuedeck::audio::BusMeter& meter)
 {
   updating = true;
   busId = bus.id;
@@ -478,6 +501,15 @@ void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& b
   deviceLabel.setText(cuedeck::u8s(u8"Saída: ") + bus.deviceLabel, juce::dontSendNotification);
   fxCountLabel.setText(formatChainLabel(bus), juce::dontSendNotification);
   fxCountLabel.setTooltip(formatChainLabel(bus));
+  loudnessLabel.setText(
+    "M " + juce::String(meter.momentaryLufs, 1)
+      + "  S " + juce::String(meter.shortTermLufs, 1)
+      + "  I " + juce::String(meter.integratedLufs, 1)
+      + "  TP " + juce::String(meter.truePeakDb, 1),
+    juce::dontSendNotification);
+  loudnessLabel.setTooltip(
+    cuedeck::u8s(u8"LUFS momentâneo / curto / integrado + True Peak (pós-cadeia e ganho). Hold TP: ")
+      + juce::String(meter.truePeakHoldDb, 1) + " dBTP");
   if (cuedeck::ui::refresh::syncSliderFromModel(fader, bus.gainDb))
     gainLabel.setText(juce::String(bus.gainDb, 1) + " dB", juce::dontSendNotification);
 
@@ -485,11 +517,12 @@ void MixerView::ChannelStrip::apply(const cuedeck::persistence::BusDefinition& b
   solo = bus.solo;
   cuedeck::ui::refresh::syncToggleFromModel(muteButton, muted);
   cuedeck::ui::refresh::syncToggleFromModel(soloButton, solo);
+  cuedeck::ui::refresh::syncToggleFromModel(limiterToggle, bus.masterLimiterEnabled);
   styleToggle(muteButton, muted, tokens::danger);
   styleToggle(soloButton, solo, tokens::warning);
 
-  peakL = peakLLinear;
-  peakR = peakRLinear;
+  peakL = meter.peakL;
+  peakR = meter.peakR;
   updating = false;
   repaint();
 }
@@ -544,14 +577,19 @@ void MixerView::ChannelStrip::resized()
 
   deviceLabel.setBounds(area.removeFromTop(16));
   fxCountLabel.setBounds(area.removeFromTop(16));
+  loudnessLabel.setBounds(area.removeFromTop(28));
   area.removeFromTop(2);
 
   auto toggles = area.removeFromRight(28);
-  muteButton.setBounds(toggles.removeFromTop(26));
-  toggles.removeFromTop(4);
-  soloButton.setBounds(toggles.removeFromTop(26));
-  toggles.removeFromTop(4);
-  fxButton.setBounds(toggles.removeFromTop(26));
+  muteButton.setBounds(toggles.removeFromTop(22));
+  toggles.removeFromTop(2);
+  soloButton.setBounds(toggles.removeFromTop(22));
+  toggles.removeFromTop(2);
+  fxButton.setBounds(toggles.removeFromTop(22));
+  toggles.removeFromTop(2);
+  limiterToggle.setBounds(toggles.removeFromTop(22));
+  toggles.removeFromTop(2);
+  resetLufsButton.setBounds(toggles.removeFromTop(22));
 
   gainLabel.setBounds(area.removeFromBottom(20));
   area.removeFromBottom(4);

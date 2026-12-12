@@ -412,14 +412,50 @@ SettingsView::SettingsView()
   remoteCaption.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(remoteCaption);
 
-  failoverNoteLabel.setText(cuedeck::u8s(u8"Reserva 2.º PC — em desenvolvimento"),
+  failoverNoteLabel.setText(cuedeck::u8s(u8"Reserva 2.º PC (LAN TCP — MVP)"),
                             juce::dontSendNotification);
-  failoverNoteLabel.setFont(segoe(12.0f));
-  failoverNoteLabel.setColour(juce::Label::textColourId, textSecondary);
+  failoverNoteLabel.setFont(segoe(12.0f, juce::Font::bold));
+  failoverNoteLabel.setColour(juce::Label::textColourId, text);
   failoverNoteLabel.setJustificationType(juce::Justification::centredLeft);
   failoverNoteLabel.setTooltip(cuedeck::u8s(
-      u8"API de eventos esboçada (RemoteFailoverSession); sem rede nesta versão."));
+      u8"Principal escuta; Reserva liga. Mirror GO/Stop/PANIC. Sem compensação de clock."));
   addAndMakeVisible(failoverNoteLabel);
+  failoverRoleBox.addItem(cuedeck::u8s(u8"Desligado"), 1);
+  failoverRoleBox.addItem(cuedeck::u8s(u8"Principal"), 2);
+  failoverRoleBox.addItem(cuedeck::u8s(u8"Reserva"), 3);
+  failoverRoleBox.setSelectedId(1, juce::dontSendNotification);
+  addAndMakeVisible(failoverRoleBox);
+  failoverHostEditor.setText("127.0.0.1");
+  failoverHostEditor.setTooltip(cuedeck::u8s(u8"Host do Principal (só Reserva)"));
+  addAndMakeVisible(failoverHostEditor);
+  failoverPortBox.addItem("17891", 17891);
+  failoverPortBox.addItem("17892", 17892);
+  failoverPortBox.setSelectedId(17891, juce::dontSendNotification);
+  addAndMakeVisible(failoverPortBox);
+  failoverApplyButton.setColour(juce::TextButton::buttonColourId, surface);
+  failoverApplyButton.onClick = [this]
+  {
+    if (! onFailoverApply)
+      return;
+    juce::String role = "off";
+    if (failoverRoleBox.getSelectedId() == 2)
+      role = "principal";
+    else if (failoverRoleBox.getSelectedId() == 3)
+      role = "reserva";
+    onFailoverApply(role, failoverHostEditor.getText().trim(), failoverPortBox.getSelectedId());
+  };
+  addAndMakeVisible(failoverApplyButton);
+  failoverTakeoverButton.setColour(juce::TextButton::buttonColourId, surface);
+  failoverTakeoverButton.onClick = [this]
+  {
+    if (onFailoverTakeover)
+      onFailoverTakeover();
+  };
+  addAndMakeVisible(failoverTakeoverButton);
+  failoverStatusLabel.setFont(segoe(12.0f));
+  failoverStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  failoverStatusLabel.setText(cuedeck::u8s(u8"Reserva 2.º PC: desligado"), juce::dontSendNotification);
+  addAndMakeVisible(failoverStatusLabel);
 
   remoteEnableToggle.setColour(juce::ToggleButton::textColourId, text);
   remoteEnableToggle.onClick = [this]
@@ -508,6 +544,13 @@ SettingsView::SettingsView()
 
   remoteQrImage.setImagePlacement(juce::RectanglePlacement::centred);
   addAndMakeVisible(remoteQrImage);
+  remoteQrHintLabel.setFont(segoe(11.0f));
+  remoteQrHintLabel.setColour(juce::Label::textColourId, textSecondary);
+  remoteQrHintLabel.setJustificationType(juce::Justification::centredLeft);
+  remoteQrHintLabel.setMinimumHorizontalScale(0.55f);
+  remoteQrHintLabel.setText(cuedeck::u8s(u8"Active o servidor para gerar o QR."),
+                            juce::dontSendNotification);
+  addAndMakeVisible(remoteQrHintLabel);
 
   midiInputCaption.setText(cuedeck::u8s(u8"Entrada MIDI"), juce::dontSendNotification);
   midiInputCaption.setFont(segoe(12.0f));
@@ -699,6 +742,54 @@ SettingsView::SettingsView()
       onCancelMasterRecording();
   };
 
+  testToneCaption.setText(cuedeck::u8s(u8"Tom de teste (Ensaio → master)"), juce::dontSendNotification);
+  testToneCaption.setFont(segoe(12.0f, juce::Font::bold));
+  testToneCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(testToneCaption);
+  testToneStatusLabel.setFont(segoe(12.0f));
+  testToneStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  testToneStatusLabel.setText(cuedeck::u8s(u8"Parado."), juce::dontSendNotification);
+  addAndMakeVisible(testToneStatusLabel);
+  testToneKindBox.addItem(cuedeck::u8s(u8"Seno 1 kHz"), 1);
+  testToneKindBox.addItem(cuedeck::u8s(u8"Ruído rosa"), 2);
+  testToneKindBox.setSelectedId(1, juce::dontSendNotification);
+  testToneKindBox.setTooltip(cuedeck::u8s(u8"Tipo de sinal — sai no dispositivo master"));
+  addAndMakeVisible(testToneKindBox);
+  testToneGainBox.addItem("-24 dB", 24);
+  testToneGainBox.addItem("-18 dB", 18);
+  testToneGainBox.addItem("-12 dB", 12);
+  testToneGainBox.addItem("-6 dB", 6);
+  testToneGainBox.setSelectedId(18, juce::dontSendNotification);
+  testToneGainBox.setTooltip(cuedeck::u8s(u8"Ganho baixo por segurança"));
+  addAndMakeVisible(testToneGainBox);
+  testToneChannelBox.addItem(cuedeck::u8s(u8"L+R (master)"), 1);
+  testToneChannelBox.addItem(cuedeck::u8s(u8"Só L"), 2);
+  testToneChannelBox.addItem(cuedeck::u8s(u8"Só R"), 3);
+  testToneChannelBox.setSelectedId(1, juce::dontSendNotification);
+  testToneChannelBox.setTooltip(cuedeck::u8s(u8"Canais do dispositivo master"));
+  addAndMakeVisible(testToneChannelBox);
+  testToneStartButton.setColour(juce::TextButton::buttonColourId, surface);
+  testToneStartButton.setColour(juce::TextButton::textColourOffId, text);
+  testToneStopButton.setColour(juce::TextButton::buttonColourId, surface);
+  testToneStopButton.setColour(juce::TextButton::textColourOffId, text);
+  addAndMakeVisible(testToneStartButton);
+  addAndMakeVisible(testToneStopButton);
+  auto fireTestTone = [this](bool start)
+  {
+    if (! onTestToneChanged)
+      return;
+    const auto kind = testToneKindBox.getSelectedId() == 2 ? juce::String("pink") : juce::String("sine");
+    const double gainDb = -(double) juce::jmax(1, testToneGainBox.getSelectedId());
+    juce::String channel = "both";
+    if (testToneChannelBox.getSelectedId() == 2)
+      channel = "left";
+    else if (testToneChannelBox.getSelectedId() == 3)
+      channel = "right";
+    onTestToneChanged(start, kind + "|" + channel, gainDb);
+  };
+  testToneStartButton.onClick = [fireTestTone] { fireTestTone(true); };
+  testToneStopButton.onClick = [fireTestTone] { fireTestTone(false); };
+
   devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio (até 4)"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
   devicesCaption.setColour(juce::Label::textColourId, text);
@@ -859,6 +950,12 @@ SettingsView::SettingsView()
   adopt(oscStatusLabel);
   adopt(remoteCaption);
   adopt(failoverNoteLabel);
+  adopt(failoverRoleBox);
+  adopt(failoverHostEditor);
+  adopt(failoverPortBox);
+  adopt(failoverApplyButton);
+  adopt(failoverTakeoverButton);
+  adopt(failoverStatusLabel);
   adopt(remoteEnableToggle);
   adopt(remoteIpCaption);
   adopt(remoteIpBox);
@@ -871,6 +968,7 @@ SettingsView::SettingsView()
   adopt(remoteRegenTokenButton);
   adopt(remoteSecurityNote);
   adopt(remoteQrImage);
+  adopt(remoteQrHintLabel);
   adopt(midiInputCaption);
   adopt(midiInputBox);
   adopt(midiInputStatusLabel);
@@ -895,6 +993,13 @@ SettingsView::SettingsView()
   adopt(startMasterRecordButton);
   adopt(stopMasterRecordButton);
   adopt(cancelMasterRecordButton);
+  adopt(testToneCaption);
+  adopt(testToneStatusLabel);
+  adopt(testToneKindBox);
+  adopt(testToneGainBox);
+  adopt(testToneChannelBox);
+  adopt(testToneStartButton);
+  adopt(testToneStopButton);
   adopt(syncCaption);
   adopt(syncSourceCaption);
   adopt(syncSourceBox);
@@ -1255,6 +1360,20 @@ void SettingsView::layoutFormHost()
     stopMasterRecordButton.setBounds(recordRow.removeFromLeft(80));
     recordRow.removeFromLeft(8);
     cancelMasterRecordButton.setBounds(recordRow.removeFromLeft(130));
+    content.removeFromTop(14);
+    testToneCaption.setBounds(content.removeFromTop(20));
+    testToneStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(4);
+    auto toneRow = content.removeFromTop(28);
+    testToneKindBox.setBounds(toneRow.removeFromLeft(120));
+    toneRow.removeFromLeft(6);
+    testToneGainBox.setBounds(toneRow.removeFromLeft(80));
+    toneRow.removeFromLeft(6);
+    testToneChannelBox.setBounds(toneRow.removeFromLeft(110));
+    toneRow.removeFromLeft(6);
+    testToneStartButton.setBounds(toneRow.removeFromLeft(100));
+    toneRow.removeFromLeft(6);
+    testToneStopButton.setBounds(toneRow.removeFromLeft(90));
   }
   else if (section == Section::Midi)
   {
@@ -1295,8 +1414,21 @@ void SettingsView::layoutFormHost()
   {
     remoteCaption.setBounds(content.removeFromTop(20));
     content.removeFromTop(4);
-    failoverNoteLabel.setBounds(content.removeFromTop(22));
-    content.removeFromTop(6);
+    failoverNoteLabel.setBounds(content.removeFromTop(20));
+    content.removeFromTop(4);
+    auto foRow = content.removeFromTop(28);
+    failoverRoleBox.setBounds(foRow.removeFromLeft(120));
+    foRow.removeFromLeft(6);
+    failoverHostEditor.setBounds(foRow.removeFromLeft(140));
+    foRow.removeFromLeft(6);
+    failoverPortBox.setBounds(foRow.removeFromLeft(90));
+    foRow.removeFromLeft(6);
+    failoverApplyButton.setBounds(foRow.removeFromLeft(130));
+    foRow.removeFromLeft(6);
+    failoverTakeoverButton.setBounds(foRow.removeFromLeft(100));
+    content.removeFromTop(4);
+    failoverStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(8);
     remoteEnableToggle.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(220, usableW)));
     content.removeFromTop(6);
     remoteIpCaption.setBounds(content.removeFromTop(18));
@@ -1319,7 +1451,10 @@ void SettingsView::layoutFormHost()
     content.removeFromTop(4);
     remoteSecurityNote.setBounds(content.removeFromTop(40));
     content.removeFromTop(4);
-    remoteQrImage.setBounds(content.removeFromTop(148).removeFromLeft(148));
+    auto qrRow = content.removeFromTop(148);
+    remoteQrImage.setBounds(qrRow.removeFromLeft(148));
+    qrRow.removeFromLeft(8);
+    remoteQrHintLabel.setBounds(qrRow.removeFromTop(48));
   }
   else if (section == Section::Atalhos)
   {
@@ -1711,10 +1846,49 @@ void SettingsView::setRemoteControlStatus(bool running,
     }
   }
 
+  const bool onRemoto = section == Section::Remoto;
   if (qr.isValid())
+  {
     remoteQrImage.setImage(qr);
-  // QR só no separador Remoto (não em Áudio — regressão da reorganização de tabs).
-  remoteQrImage.setVisible(section == Section::Remoto && qr.isValid());
+    remoteQrHintLabel.setText(cuedeck::u8s(u8"Leia o QR no telemóvel/tablet (mesma rede Wi‑Fi)."),
+                              juce::dontSendNotification);
+  }
+  else
+  {
+    remoteQrImage.setImage({});
+    if (! running)
+      remoteQrHintLabel.setText(cuedeck::u8s(u8"Active o servidor para gerar o QR e o URL."),
+                                juce::dontSendNotification);
+    else if (url.isEmpty())
+      remoteQrHintLabel.setText(cuedeck::u8s(u8"Servidor activo, mas sem URL pública. Verifique o IP e a porta."),
+                                juce::dontSendNotification);
+    else
+      remoteQrHintLabel.setText(cuedeck::u8s(u8"Não foi possível gerar o QR. Use o URL acima."),
+                                juce::dontSendNotification);
+  }
+  // QR só no separador Remoto e só com imagem válida.
+  remoteQrImage.setVisible(onRemoto && qr.isValid());
+  remoteQrHintLabel.setVisible(onRemoto);
+}
+
+void SettingsView::setFailoverStatus(const juce::String& status)
+{
+  failoverStatusLabel.setText(status, juce::dontSendNotification);
+}
+
+void SettingsView::setTestToneStatus(bool running, bool allowed)
+{
+  testToneStartButton.setEnabled(allowed && ! running);
+  testToneStopButton.setEnabled(allowed && running);
+  testToneKindBox.setEnabled(allowed && ! running);
+  testToneGainBox.setEnabled(allowed && ! running);
+  testToneChannelBox.setEnabled(allowed && ! running);
+  if (! allowed)
+    testToneStatusLabel.setText(cuedeck::u8s(u8"Indisponível em Espetáculo."), juce::dontSendNotification);
+  else if (running)
+    testToneStatusLabel.setText(cuedeck::u8s(u8"A tocar no dispositivo master (com rampa)…"), juce::dontSendNotification);
+  else
+    testToneStatusLabel.setText(cuedeck::u8s(u8"Parado."), juce::dontSendNotification);
 }
 
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
@@ -2031,6 +2205,13 @@ void SettingsView::updateSectionVisibility()
   startMasterRecordButton.setVisible(audio);
   stopMasterRecordButton.setVisible(audio);
   cancelMasterRecordButton.setVisible(audio);
+  testToneCaption.setVisible(audio);
+  testToneStatusLabel.setVisible(audio);
+  testToneKindBox.setVisible(audio);
+  testToneGainBox.setVisible(audio);
+  testToneChannelBox.setVisible(audio);
+  testToneStartButton.setVisible(audio);
+  testToneStopButton.setVisible(audio);
 
   midiMapNote.setVisible(midi);
   oscStatusLabel.setVisible(midi);
@@ -2052,6 +2233,12 @@ void SettingsView::updateSectionVisibility()
 
   remoteCaption.setVisible(remoto);
   failoverNoteLabel.setVisible(remoto);
+  failoverRoleBox.setVisible(remoto);
+  failoverHostEditor.setVisible(remoto);
+  failoverPortBox.setVisible(remoto);
+  failoverApplyButton.setVisible(remoto);
+  failoverTakeoverButton.setVisible(remoto);
+  failoverStatusLabel.setVisible(remoto);
   remoteEnableToggle.setVisible(remoto);
   remoteIpCaption.setVisible(remoto);
   remoteIpBox.setVisible(remoto);
@@ -2063,7 +2250,16 @@ void SettingsView::updateSectionVisibility()
   remoteUnblockButton.setVisible(remoto);
   remoteRegenTokenButton.setVisible(remoto);
   remoteSecurityNote.setVisible(remoto);
-  remoteQrImage.setVisible(remoto);
+  // Visibilidade fina do QR fica em setRemoteControlStatus (só com imagem válida).
+  if (! remoto)
+  {
+    remoteQrImage.setVisible(false);
+    remoteQrHintLabel.setVisible(false);
+  }
+  else
+  {
+    remoteQrHintLabel.setVisible(true);
+  }
 
   syncCaption.setVisible(sync);
   syncSourceCaption.setVisible(sync);

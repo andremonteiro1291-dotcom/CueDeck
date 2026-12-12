@@ -102,8 +102,10 @@ struct BusDefinition
   juce::String accentHex { "54C78A" };
   /** Host insert chain (VST3 IAudioProcessor order) for this master bus. */
   PluginChain pluginChain;
-  /** Limitador de master (stub) — omissão false. */
+  /** Limitador de master (teto pós-fader + insert ZL opcional). */
   bool masterLimiterEnabled = false;
+  /** Tecto do limitador em dBTP (omissão −1). */
+  double masterLimiterCeilingDb = -1.0;
 };
 
 struct RoutingEntry

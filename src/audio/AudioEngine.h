@@ -10,6 +10,8 @@
 #include "audio/DeviceSlotEndpoint.h"
 #include "audio/MasterRecorder.h"
 #include "audio/PluginChain.h"
+#include "audio/LiveLoudnessMeter.h"
+#include "audio/TestToneGenerator.h"
 #include "persistence/ProjectStore.h"
 
 #include <array>
@@ -60,6 +62,13 @@ struct BusMeter
   juce::String busId;
   float peakL = 0.0f;
   float peakR = 0.0f;
+  float momentaryLufs = -70.0f;
+  float shortTermLufs = -70.0f;
+  float integratedLufs = -70.0f;
+  float truePeakDb = -70.0f;
+  float truePeakHoldDb = -70.0f;
+  bool limiterEnabled = false;
+  double limiterCeilingDb = -1.0;
 };
 
 /** Região de reprodução de uma cue. Valores por omissão tocam o ficheiro inteiro, sem fade.
@@ -113,12 +122,15 @@ public:
                          const juce::String& cueId, const PlayRegion& region,
                          juce::String& error);
   void stopCue(const juce::String& cueId);
+  void stopVoiceInstance(const juce::String& instanceId);
   /**
    * Fade-out linear até silêncio e liberta a voz.
    * fadeSec <= 0: stop imediato (sem a rampa de ~100 ms de stopCue / Stop All).
    */
   void fadeOutAndStopCue(const juce::String& cueId, double fadeSec);
   void pauseResumeCue(const juce::String& cueId);
+  void pauseResumeVoiceInstance(const juce::String& instanceId);
+  void setLiveVoiceGainDb(const juce::String& instanceId, double gainDb);
   void setCueLoop(const juce::String& cueId, bool enabled);
   void setBusGainDb(const juce::String& busId, double gainDb);
   /** Rampa linear no domínio linear até targetDb em fadeSec (0 = instantâneo). */
@@ -161,6 +173,8 @@ public:
   /** Chamado na thread de mensagens quando uma voz chega ao fim da região sozinha.
       Stop e Panic não disparam. O handler não corre com o lock do callback. */
   void setNaturalEndHandler(std::function<void(const juce::String& cueId)> handler);
+  /** Prefetch: amostras de read-ahead se a cue estiver Ready (0 = frio). */
+  void setWarmReadAheadProvider(std::function<int(const juce::String& cueId)> provider);
 
   /** Conta a duração de uma Wait na audio thread. durationSec <= 0 dispara já o fim natural.
       Stop e Panic cancelam sem disparar. */
@@ -215,6 +229,10 @@ public:
   void panic();
   void clearPanic();
 
+  /** Tom de teste (Ensaio): ponteiro opcional; processado no fim do callback no master. */
+  void setTestToneGenerator(cuedeck::audio::TestToneGenerator* tone) noexcept { testTone_ = tone; }
+  void stopTestTone() noexcept;
+
   int activeVoiceCount() const;
   int maxVoices() const noexcept { return kMaxVoices; }
   juce::String deviceStatus() const;
@@ -230,6 +248,8 @@ public:
   /** Contagens decrescentes das Wait activas (não dispara AutoFollow). */
   std::vector<WaitSnapshot> getActiveWaits() const;
   std::vector<BusMeter> getBusMeters() const;
+  void resetBusLoudness(const juce::String& busId);
+  void resetAllBusLoudness();
   /** Lista de dispositivos (cacheada; scanForDevices só quando forceRescan). */
   juce::StringArray getAvailableDeviceNames(bool forceRescan = false);
   /** Invalida a cache de nomes (após abrir/fechar dispositivo). */
@@ -331,11 +351,15 @@ private:
   int masterSlot = 0;
   std::vector<float> masterToRecord;
   MasterRecorder masterRecorder;
+  TestToneGenerator* testTone_ { nullptr };
+  juce::AudioBuffer<float> testToneScratch;
 
   juce::AudioDeviceManager deviceManager;
   juce::StringArray deviceNamesCache;
   bool deviceNamesCacheValid = false;
   juce::AudioFormatManager formatManager;
+  /** Thread de read-ahead para BufferingAudioSource (obrigatória se readAhead > 0). */
+  juce::TimeSliceThread transportReadAheadThread { "CueDeckTransport" };
   std::array<Voice, kMaxVoices> voices {};
   std::vector<cuedeck::persistence::BusDefinition> buses;
   std::vector<cuedeck::persistence::RoutingEntry> outputRouting;
@@ -350,6 +374,7 @@ private:
 
   mutable juce::CriticalSection lock;
   std::function<void(const juce::String& cueId)> naturalEndHandler;
+  std::function<int(const juce::String& cueId)> warmReadAheadProvider;
   std::vector<juce::String> pendingNaturalEnds;
   std::vector<WaitArm> activeWaits;
   std::atomic<bool> panicked { false };
@@ -363,5 +388,6 @@ private:
   static constexpr int kMeterSlots = 32;
   std::array<std::atomic<float>, kMeterSlots> meterPeakL {};
   std::array<std::atomic<float>, kMeterSlots> meterPeakR {};
+  std::array<LiveLoudnessMeter, kMeterSlots> liveLoudness {};
 };
 }

@@ -80,4 +80,29 @@ FailoverEventEnvelope RemoteFailoverSession::makeStateSnapshot(const juce::var& 
   e.payload = state;
   return e;
 }
+
+FailoverEventEnvelope RemoteFailoverSession::makeCommandMirror(const juce::String& command,
+                                                              const juce::var& args) const
+{
+  FailoverEventEnvelope e;
+  e.type = FailoverEventType::CommandMirror;
+  e.sessionId = sessionId;
+  e.sequence = nextSeq++;
+  e.unixMs = juce::Time::currentTimeMillis();
+  auto* o = new juce::DynamicObject();
+  o->setProperty("command", command);
+  o->setProperty("args", args);
+  e.payload = juce::var(o);
+  return e;
+}
+
+FailoverEventEnvelope RemoteFailoverSession::makeTakeoverRequest() const
+{
+  FailoverEventEnvelope e;
+  e.type = FailoverEventType::TakeoverRequest;
+  e.sessionId = sessionId;
+  e.sequence = nextSeq++;
+  e.unixMs = juce::Time::currentTimeMillis();
+  return e;
+}
 }

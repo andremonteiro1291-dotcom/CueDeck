@@ -1,6 +1,6 @@
 # Licenças de UI / FX / utilitários de terceiros (CueDeck)
 
-Atualizado: 2026-12-07 (v0.9.2).
+Atualizado: 2026-12-12 (v0.9.3).
 
 | Componente | Origem | Licença | No pacote CueDeck |
 |------------|--------|---------|-------------------|

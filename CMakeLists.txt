@@ -128,6 +128,8 @@ target_sources(CueDeck PRIVATE
   src/ui/views/StartupWelcomePanel.h
   src/persistence/ProjectStore.cpp
   src/persistence/ProjectStore.h
+  src/persistence/ProjectUndoStack.cpp
+  src/persistence/ProjectUndoStack.h
   src/persistence/ProjectPackage.cpp
   src/persistence/ProjectPackage.h
   src/persistence/AppPreferences.cpp
@@ -166,6 +168,8 @@ target_sources(CueDeck PRIVATE
   src/audio/AudioPrefetchService.h
   src/audio/LoudnessEstimate.cpp
   src/audio/LoudnessEstimate.h
+  src/audio/LiveLoudnessMeter.cpp
+  src/audio/LiveLoudnessMeter.h
   src/audio/TestToneGenerator.cpp
   src/audio/TestToneGenerator.h
   src/audio/PluginChain.cpp
@@ -242,6 +246,8 @@ target_sources(CueDeck PRIVATE
   src/remote/RemoteControlApi.h
   src/remote/RemoteFailoverSession.cpp
   src/remote/RemoteFailoverSession.h
+  src/remote/RemoteFailoverTransport.cpp
+  src/remote/RemoteFailoverTransport.h
   src/remote/QrCode.cpp
   src/remote/QrCode.h
   third_party/qrcodegen/qrcodegen.cpp
@@ -778,6 +784,61 @@ if(CUEDECK_BUILD_TESTS)
   add_test(NAME go_crossfade COMMAND cuedeck_go_crossfade_test)
   if(MSVC)
     target_compile_options(cuedeck_go_crossfade_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_project_undo_stack_test
+    tests/unit/project_undo_stack_test.cpp
+    src/persistence/ProjectUndoStack.cpp
+    src/audio/AudioEditModel.cpp
+  )
+  target_include_directories(cuedeck_project_undo_stack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_project_undo_stack_test PRIVATE juce::juce_core)
+  add_test(NAME project_undo_stack COMMAND cuedeck_project_undo_stack_test)
+  if(MSVC)
+    target_compile_options(cuedeck_project_undo_stack_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_live_loudness_meter_test
+    tests/unit/live_loudness_meter_test.cpp
+    src/audio/LiveLoudnessMeter.cpp
+  )
+  target_include_directories(cuedeck_live_loudness_meter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_live_loudness_meter_test PRIVATE juce::juce_audio_basics juce::juce_core)
+  add_test(NAME live_loudness_meter COMMAND cuedeck_live_loudness_meter_test)
+  if(MSVC)
+    target_compile_options(cuedeck_live_loudness_meter_test PRIVATE /utf-8)
+  endif()
+
+  add_executable(cuedeck_show_counters_test tests/unit/show_counters_test.cpp)
+  target_include_directories(cuedeck_show_counters_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_show_counters_test PRIVATE juce::juce_core)
+  add_test(NAME show_counters COMMAND cuedeck_show_counters_test)
+  if(MSVC)
+    target_compile_options(cuedeck_show_counters_test PRIVATE /utf-8)
+  endif()
+
+  juce_add_console_app(cuedeck_audio_prefetch_test PRODUCT_NAME "cuedeck_audio_prefetch_test")
+  target_sources(cuedeck_audio_prefetch_test PRIVATE
+    tests/unit/audio_prefetch_test.cpp
+    src/audio/AudioPrefetchService.cpp
+    src/audio/AudioEditModel.cpp
+    src/media/MediaLibrary.cpp
+    src/media/PathSafety.cpp
+    src/app/AppPaths.cpp
+  )
+  target_include_directories(cuedeck_audio_prefetch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(cuedeck_audio_prefetch_test PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    CUEDECK_SOURCE_DIR="${CUEDECK_SOURCE_DIR_POSIX}"
+  )
+  target_link_libraries(cuedeck_audio_prefetch_test PRIVATE
+    juce::juce_audio_formats
+    juce::juce_audio_basics
+    juce::juce_core
+  )
+  add_test(NAME audio_prefetch COMMAND cuedeck_audio_prefetch_test)
+  if(MSVC)
+    target_compile_options(cuedeck_audio_prefetch_test PRIVATE /utf-8)
   endif()
 
   juce_add_console_app(cuedeck_scheduler_eligible_test PRODUCT_NAME "cuedeck_scheduler_eligible_test")

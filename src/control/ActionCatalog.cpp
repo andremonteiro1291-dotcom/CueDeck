@@ -44,6 +44,10 @@ const std::vector<ActionDefinition>& buildCatalog()
     // Ctrl+E está reservado à exportação da folha de cues; editor fica sem predefinição até haver UI.
     { "edit.open_audio", cuedeck::u8s(u8"Abrir editor de áudio"), ActionCategory::Edit, ActionContext::Global,
       {}, RepeatPolicy::Ignore },
+    { "edit.undo", cuedeck::u8s(u8"Desfazer"), ActionCategory::Edit, ActionContext::Global,
+      key('z', juce::ModifierKeys::ctrlModifier), RepeatPolicy::Ignore },
+    { "edit.redo", cuedeck::u8s(u8"Refazer"), ActionCategory::Edit, ActionContext::Global,
+      key('y', juce::ModifierKeys::ctrlModifier), RepeatPolicy::Ignore },
     { "transport.correct_last_go", cuedeck::u8s(u8"Corrigir último GO"), ActionCategory::Transport, ActionContext::Global,
       {}, RepeatPolicy::Ignore },
     { "app.save", cuedeck::u8s(u8"Guardar"), ActionCategory::Application, ActionContext::Global,

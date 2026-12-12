@@ -44,6 +44,8 @@ public:
 
   FailoverEventEnvelope makeHeartbeat() const;
   FailoverEventEnvelope makeStateSnapshot(const juce::var& state) const;
+  FailoverEventEnvelope makeCommandMirror(const juce::String& command, const juce::var& args) const;
+  FailoverEventEnvelope makeTakeoverRequest() const;
 
 private:
   juce::String sessionId;

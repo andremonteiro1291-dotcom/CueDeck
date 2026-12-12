@@ -80,6 +80,8 @@ void AudioEngine::shutdown(){
   stopMasterRecording();
   stopAllImmediate();
   deviceManager.closeAudioDevice();
+  // Parar read-ahead só depois de libertar as vozes (BufferingAudioSource).
+  transportReadAheadThread.stopThread(2000);
   primaryDeviceOpen.store(false, std::memory_order_release);
   status = "parado";
 }
@@ -404,6 +406,20 @@ void AudioEngine::stopCue(const juce::String& cueId)
     }
 }
 
+void AudioEngine::stopVoiceInstance(const juce::String& instanceId)
+{
+  if (instanceId.isEmpty())
+    return;
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+    if (v.inUse && v.instanceId == instanceId)
+    {
+      v.stopping = true;
+      v.fadeStep = -v.fadeGain / (float) juce::jmax(1, currentSampleRate / 10);
+      return;
+    }
+}
+
 void AudioEngine::fadeOutAndStopCue(const juce::String& cueId, double fadeSec)
 {
   if (cueId.isEmpty())
@@ -434,6 +450,35 @@ void AudioEngine::pauseResumeCue(const juce::String& cueId)
     if (v.inUse && v.cueId == cueId && v.paused) resume = true;
   for (auto& v : voices)
     if (v.inUse && v.cueId == cueId) v.paused = ! resume;
+}
+
+void AudioEngine::pauseResumeVoiceInstance(const juce::String& instanceId)
+{
+  if (instanceId.isEmpty())
+    return;
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+  {
+    if (! v.inUse || v.instanceId != instanceId)
+      continue;
+    v.paused = ! v.paused;
+    return;
+  }
+}
+
+void AudioEngine::setLiveVoiceGainDb(const juce::String& instanceId, double gainDb)
+{
+  if (instanceId.isEmpty())
+    return;
+  const float lin = (float) std::pow(10.0, gainDb / 20.0);
+  const juce::ScopedLock sl(lock);
+  for (auto& v : voices)
+  {
+    if (! v.inUse || v.instanceId != instanceId)
+      continue;
+    v.targetVoiceGain.store(lin);
+    return;
+  }
 }
 
 void AudioEngine::setCueLoop(const juce::String& cueId, bool enabled)
@@ -521,6 +566,12 @@ void AudioEngine::setNaturalEndHandler(std::function<void(const juce::String&)> 
 {
   const juce::ScopedLock sl(lock);
   naturalEndHandler = std::move(handler);
+}
+
+void AudioEngine::setWarmReadAheadProvider(std::function<int(const juce::String& cueId)> provider)
+{
+  const juce::ScopedLock sl(lock);
+  warmReadAheadProvider = std::move(provider);
 }
 
 void AudioEngine::queueNaturalEnd(const juce::String& cueId)
@@ -716,7 +767,22 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
   auto& v = voices[(size_t) idx];
   freeVoice(v);
   v.source = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
-  v.transport.setSource(v.source.get(), 0, nullptr, v.source->getAudioFormatReader()->sampleRate);
+  int readAhead = 0;
+  if (warmReadAheadProvider && cueId.isNotEmpty())
+    readAhead = juce::jmax(0, warmReadAheadProvider(cueId));
+  // JUCE: readAhead > 0 exige TimeSliceThread válido (senão BufferingAudioSource rebenta).
+  juce::TimeSliceThread* readAheadThread = nullptr;
+  if (readAhead > 0)
+  {
+    if (! transportReadAheadThread.isThreadRunning())
+      transportReadAheadThread.startThread(juce::Thread::Priority::background);
+    readAheadThread = &transportReadAheadThread;
+  }
+  const auto* fmtReader = v.source->getAudioFormatReader();
+  const double srcRate = (fmtReader != nullptr && fmtReader->sampleRate > 0.0)
+                           ? fmtReader->sampleRate
+                           : (double) juce::jmax(1, currentSampleRate);
+  v.transport.setSource(v.source.get(), readAhead, readAheadThread, srcRate);
   // prepareToPlay debaixo de `lock` não espera pelo callback: só entra no
   // callbackLock do transport. O callback adquire `lock` antes desse
   // callbackLock, por isso não há espera cruzada.
@@ -1043,6 +1109,7 @@ std::int64_t AudioEngine::masterRecordingDroppedFrames() const noexcept
 
 void AudioEngine::stopAllWithFade(int fadeMs)
 {
+  stopTestTone();
   const int ms = juce::jmax(1, fadeMs);
   const juce::ScopedLock sl(lock);
   const float samples = (float) currentSampleRate * ((float) ms / 1000.0f);
@@ -1053,6 +1120,7 @@ void AudioEngine::stopAllWithFade(int fadeMs)
 
 void AudioEngine::stopAllImmediate()
 {
+  stopTestTone();
   const juce::ScopedLock sl(lock);
   for (auto& v : voices) freeVoice(v);
   activeWaits.clear();
@@ -1111,9 +1179,16 @@ void AudioEngine::resumeCueIds(const std::vector<juce::String>& cueIds)
   }
 }
 
+void AudioEngine::stopTestTone() noexcept
+{
+  if (testTone_ != nullptr)
+    testTone_->setEnabled(false);
+}
+
 void AudioEngine::panic()
 {
   panicked.store(true);
+  stopTestTone();
   stopAllImmediate();
   {
     const juce::ScopedLock sl(lock);
@@ -1200,9 +1275,36 @@ std::vector<BusMeter> AudioEngine::getBusMeters() const
     m.busId = buses[i].id;
     m.peakL = meterPeakL[i].load();
     m.peakR = meterPeakR[i].load();
+    m.momentaryLufs = liveLoudness[i].momentaryLufs();
+    m.shortTermLufs = liveLoudness[i].shortTermLufs();
+    m.integratedLufs = liveLoudness[i].integratedLufs();
+    m.truePeakDb = liveLoudness[i].truePeakDb();
+    m.truePeakHoldDb = liveLoudness[i].truePeakHoldDb();
+    m.limiterEnabled = buses[i].masterLimiterEnabled;
+    m.limiterCeilingDb = buses[i].masterLimiterCeilingDb;
     out.push_back(m);
   }
   return out;
+}
+
+void AudioEngine::resetBusLoudness(const juce::String& busId)
+{
+  const juce::ScopedLock sl(lock);
+  for (size_t i = 0; i < buses.size() && i < liveLoudness.size(); ++i)
+  {
+    if (buses[i].id == busId)
+    {
+      liveLoudness[i].resetAll();
+      return;
+    }
+  }
+}
+
+void AudioEngine::resetAllBusLoudness()
+{
+  const juce::ScopedLock sl(lock);
+  for (auto& m : liveLoudness)
+    m.resetAll();
 }
 
 void AudioEngine::invalidateDeviceNameCache() noexcept
@@ -1447,6 +1549,11 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
   currentBlockSize = device->getCurrentBufferSizeSamples();
   // Fora do callback: garante capacidade antes de o áudio começar a correr.
   ensureScratchCapacity(currentBlockSize, currentSampleRate);
+  if (testTone_ != nullptr)
+    testTone_->prepare((double) currentSampleRate, currentBlockSize);
+  testToneScratch.setSize(2, juce::jmax(1, currentBlockSize), false, false, true);
+  for (auto& m : liveLoudness)
+    m.prepare((double) currentSampleRate);
 
   const int scratchSamples = juce::jmax(1, currentBlockSize);
   std::vector<PluginChain*> chainsToPrepare;
@@ -1481,6 +1588,7 @@ void AudioEngine::audioDeviceStopped()
   // Relógio do PA perdido: as vozes largam os recursos deste dispositivo.
   // Não se escolhe outro dispositivo. A saída secundária não passa por aqui.
   primaryDeviceOpen.store(false, std::memory_order_release);
+  stopTestTone();
   cuedeck::diagnostics::DebugTrace::log(
     cuedeck::diagnostics::DebugCategory::AudioEngine,
     cuedeck::u8s(u8"Motor de áudio parado."));
@@ -1667,7 +1775,26 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     const float gain = busGainLinear(bus.id);
     const bool mono = route != nullptr && (route->channels.size() == 1
                       || (route->channels.size() == 2 && route->channels[0] == route->channels[1]));
+    const bool limitOn = bus.masterLimiterEnabled;
+    const float ceilingLin = (float) std::pow(10.0, bus.masterLimiterCeilingDb / 20.0);
     float peaks[2] { 0.0f, 0.0f };
+    // Buffer pós-fader (+ teto) para medição LUFS no ponto enviado à saída.
+    auto* outL = buffer.getWritePointer(0);
+    auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : outL;
+    for (int i = 0; i < numSamples; ++i)
+    {
+      float sL = outL[i] * gain * (mono ? 0.5f : 1.0f);
+      float sR = outR[i] * gain * (mono ? 0.5f : 1.0f);
+      if (limitOn)
+      {
+        sL = softLimitSample(sL, ceilingLin);
+        sR = softLimitSample(sR, ceilingLin);
+      }
+      outL[i] = sL;
+      outR[i] = sR;
+      peaks[0] = juce::jmax(peaks[0], std::abs(sL));
+      peaks[1] = juce::jmax(peaks[1], std::abs(sR));
+    }
     for (int ch = 0; ch < 2; ++ch)
     {
       const float* src = buffer.getReadPointer(ch);
@@ -1677,7 +1804,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
                             : ch;
       for (int i = 0; i < numSamples; ++i)
       {
-        const float sample = src[i] * gain * (mono ? 0.5f : 1.0f);
+        const float sample = src[i];
         if (toMaster && juce::isPositiveAndBelow(channel, numOutputChannels)
             && outputChannelData[channel] != nullptr)
           outputChannelData[channel][i] += sample;
@@ -1685,13 +1812,15 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
           satelliteMixBuffers[(size_t) slotIndex][(size_t) i * (size_t) satChannels + (size_t) channel] += sample;
         if (recordBus && i < recordFrames)
           masterToRecord[(size_t) i * 2 + (size_t) ch] += sample;
-        peaks[ch] = juce::jmax(peaks[ch], std::abs(sample));
       }
     }
     if (bi < meterPeakL.size())
     {
       meterPeakL[bi].store(juce::jmax(meterPeakL[bi].load(), peaks[0]));
       meterPeakR[bi].store(juce::jmax(meterPeakR[bi].load(), peaks[1]));
+      liveLoudness[bi].process(buffer.getReadPointer(0),
+                               buffer.getNumChannels() > 1 ? buffer.getReadPointer(1) : nullptr,
+                               numSamples);
     }
   }
 
@@ -1703,5 +1832,19 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
   }
   if (recordMasters)
     masterRecorder.pushStereo(masterToRecord.data(), recordFrames);
+
+  // Tom de teste → master (após buses; fora de panic já tratado acima).
+  if (testTone_ != nullptr && testTone_->isEnabled() && numOutputChannels > 0 && numSamples > 0
+      && testToneScratch.getNumSamples() >= numSamples)
+  {
+    testToneScratch.clear();
+    testTone_->process(testToneScratch);
+    const int mixCh = juce::jmin(2, numOutputChannels);
+    for (int ch = 0; ch < mixCh; ++ch)
+      if (outputChannelData[ch] != nullptr)
+        juce::FloatVectorOperations::add(outputChannelData[ch],
+                                         testToneScratch.getReadPointer(juce::jmin(ch, testToneScratch.getNumChannels() - 1)),
+                                         numSamples);
+  }
 }
 }

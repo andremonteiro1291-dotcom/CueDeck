@@ -8,6 +8,7 @@
 #include "app/AppSession.h"
 #include "app/UpdateService.h"
 #include "control/KeyBindingStore.h"
+#include "persistence/ProjectUndoStack.h"
 #include "persistence/UiWindowStateStore.h"
 #include "ui/SideNav.h"
 #include "ui/LookAndFeelTokens.h"
@@ -27,6 +28,7 @@
 #include "ui/UpdateProgressDialog.h"
 #include "audio/AudioPrefetchService.h"
 #include "audio/TestToneGenerator.h"
+#include "remote/RemoteFailoverTransport.h"
 
 namespace cuedeck::ui
 {
@@ -93,6 +95,10 @@ private:
   void onStopSelection();
   bool dispatchAction(const juce::String& actionId);
   bool handleBoundKey(const juce::KeyPress& key);
+  /** Snapshot antes de mutação estrutural (não transporte). */
+  void pushProjectUndo();
+  void performUndo();
+  void performRedo();
   void onSave();
   void onSaveAs();
   /** Guarda projecto + pasta media/ (ZIP opcional no diálogo). */
@@ -198,6 +204,7 @@ private:
   /** Cue ids saltados no resolvedor de media nesta sessão. */
   juce::StringArray skippedMissingCueIds;
   cuedeck::control::KeyBindingStore keyBindings;
+  cuedeck::persistence::ProjectUndoStack projectUndo;
   /** Instâncias pausadas pelo comando geral (retoma selectiva). */
   std::vector<juce::String> generalPauseCueIds;
   bool generalPauseActive { false };
@@ -205,6 +212,7 @@ private:
   std::unique_ptr<AudioEditWindow> audioEditWindow;
   cuedeck::audio::AudioPrefetchService prefetchService;
   cuedeck::audio::TestToneGenerator testTone;
+  cuedeck::remote::RemoteFailoverTransport failoverTransport;
 
   /** Cronómetro de Espetáculo (arranca no 1.º GO aceite). */
   bool showStopwatchStarted { false };

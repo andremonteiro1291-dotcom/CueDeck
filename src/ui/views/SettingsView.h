@@ -27,6 +27,9 @@ public:
   std::function<void()> onStartMasterRecording;
   std::function<void()> onStopMasterRecording;
   std::function<void()> onCancelMasterRecording;
+  /** Tom de teste (só Ensaio): kind = "sine"|"pink", gainDb, start=true/false. */
+  std::function<void(bool start, const juce::String& kind, double gainDb)> onTestToneChanged;
+  void setTestToneStatus(bool running, bool allowed);
   std::function<void(int commandId)> onMidiLearnStart; // 1=Go 2=Stop 3=Panic 4=Pause
   std::function<void()> onMidiLearnCancel;
   std::function<void(bool enabled)> onMidiClockOutToggle;
@@ -120,6 +123,10 @@ public:
   std::function<void()> onRemoteControlRegenerateToken;
   std::function<void(const juce::String& ip)> onRemoteControlBlockClient;
   std::function<void(const juce::String& ip)> onRemoteControlUnblockClient;
+  /** Reserva 2.º PC: role = off|principal|reserva, host, porto. */
+  std::function<void(const juce::String& role, const juce::String& host, int port)> onFailoverApply;
+  std::function<void()> onFailoverTakeover;
+  void setFailoverStatus(const juce::String& status);
   void setRemoteControlStatus(bool running,
                               const juce::StringArray& networkAddresses,
                               const juce::String& bindAddress,
@@ -231,6 +238,12 @@ private:
   juce::Label oscStatusLabel;
   juce::Label remoteCaption;
   juce::Label failoverNoteLabel;
+  juce::ComboBox failoverRoleBox;
+  juce::TextEditor failoverHostEditor;
+  juce::ComboBox failoverPortBox;
+  juce::TextButton failoverApplyButton { cuedeck::u8s(u8"Aplicar reserva") };
+  juce::TextButton failoverTakeoverButton { cuedeck::u8s(u8"Takeover") };
+  juce::Label failoverStatusLabel;
   juce::ToggleButton remoteEnableToggle { cuedeck::u8s(u8"Servidor HTTP activo") };
   juce::Label remoteIpCaption;
   juce::ComboBox remoteIpBox;
@@ -245,6 +258,7 @@ private:
   juce::TextButton remoteRegenTokenButton { cuedeck::u8s(u8"Novo link secreto") };
   juce::Label remoteSecurityNote;
   juce::ImageComponent remoteQrImage;
+  juce::Label remoteQrHintLabel;
   juce::Label midiInputCaption;
   juce::ComboBox midiInputBox;
   juce::StringArray midiInputIds;
@@ -276,6 +290,13 @@ private:
   juce::TextButton startMasterRecordButton { cuedeck::u8s(u8"Gravar master") };
   juce::TextButton stopMasterRecordButton { cuedeck::u8s(u8"Parar") };
   juce::TextButton cancelMasterRecordButton { cuedeck::u8s(u8"Cancelar toma") };
+  juce::Label testToneCaption;
+  juce::Label testToneStatusLabel;
+  juce::ComboBox testToneKindBox;
+  juce::ComboBox testToneGainBox;
+  juce::ComboBox testToneChannelBox;
+  juce::TextButton testToneStartButton { cuedeck::u8s(u8"Iniciar tom") };
+  juce::TextButton testToneStopButton { cuedeck::u8s(u8"Parar tom") };
 
   juce::Label syncCaption;
   juce::Label syncSourceCaption;

@@ -1,4 +1,5 @@
 #include "ui/views/CuesView.h"
+#include "app/AppPaths.h"
 #include "app/Utf8.h"
 
 #include "media/MediaImporter.h"
@@ -253,6 +254,7 @@ CuesView::CuesView()
   };
   list.onPaintInsertLine = [this](juce::Graphics& g) { paintCueReorderInsertLine(g); };
   addAndMakeVisible(list);
+  loadColumnWidths();
 }
 
 CuesView::~CuesView()
@@ -267,7 +269,8 @@ void CuesView::paint(juce::Graphics& g)
 
   auto headerArea = getLocalBounds().reduced(18, 14);
   headerArea.removeFromTop(84);
-  paintHeader(g, headerArea.removeFromTop(26));
+  lastHeaderBounds = headerArea.removeFromTop(26);
+  paintHeader(g, lastHeaderBounds);
   g.setColour(tokens::border.withAlpha(0.5f));
   const int footer = list.getBottom() + 8;
   g.drawHorizontalLine(footer, 18.0f, (float) getWidth() - 18.0f);
@@ -439,6 +442,54 @@ int CuesView::rowForCueIndex(int cueIndex) const
   return -1;
 }
 
+void CuesView::scrollToPlayingCueKeepStandby()
+{
+  for (const auto& v : voices)
+  {
+    if (! v.playing && ! v.paused)
+      continue;
+    for (int i = 0; i < (int) cues.size(); ++i)
+    {
+      if (cues[(size_t) i].id != v.cueId)
+        continue;
+      const int row = rowForCueIndex(i);
+      if (row >= 0)
+        list.scrollToEnsureRowIsOnscreen(row);
+      return;
+    }
+  }
+}
+
+bool CuesView::hasOffscreenPlayingCue(juce::String& outHint) const
+{
+  outHint.clear();
+  const int first = list.getRowContainingPosition(0, 1);
+  const int last = list.getRowContainingPosition(0, juce::jmax(1, list.getHeight() - 2));
+  for (const auto& v : voices)
+  {
+    if (! v.playing && ! v.paused)
+      continue;
+    for (int i = 0; i < (int) cues.size(); ++i)
+    {
+      if (cues[(size_t) i].id != v.cueId)
+        continue;
+      const int row = rowForCueIndex(i);
+      if (row < 0)
+        continue;
+      if (row < first || row > last)
+      {
+        const double rem = juce::jmax(0.0, v.lengthSec - v.positionSec);
+        const int total = (int) std::floor(rem + 0.5);
+        outHint = cues[(size_t) i].number + cuedeck::u8s(u8" · \u2212")
+                  + juce::String::formatted("%d:%02d", total / 60, total % 60)
+                  + (row > last ? " ↓" : " ↑");
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& nextCues,
                        int nextSelected,
                        const std::vector<cuedeck::audio::VoiceSnapshot>& nextVoices)
@@ -541,19 +592,22 @@ CuesView::ColumnLayout CuesView::layoutColumns(int width) const
   const int gap = 6;
   c.numX = pad;
   c.numW = 40;
-  c.typeW = width < 650 ? 0 : 68;
+  c.typeW = width < 650 ? 0 : juce::jlimit(48, 160, prefTypeW);
   c.transW = 0;
-  c.outW = width < 760 ? 0 : 100;
+  c.outW = width < 760 ? 0 : juce::jlimit(60, 200, prefOutW);
   c.remainW = 0;
-  c.durW = 72;
-  c.stateW = width < 500 ? 90 : 120;
+  c.durW = juce::jlimit(48, 140, prefDurW);
+  c.stateW = width < 500 ? juce::jlimit(70, 160, prefStateW)
+                         : juce::jlimit(80, 220, prefStateW);
 
   const int gaps = gap * 7;
   const int fixed = c.numW + c.typeW + c.stateW + c.durW + c.remainW + c.outW + c.transW;
   int nameW = width - pad * 2 - fixed - gaps;
+  // Preferência de Nome: não deixar abaixo do mínimo preferido se houver espaço.
+  nameW = juce::jmax(nameW, juce::jmin(prefNameW, juce::jmax(40, width / 4)));
   if (nameW < 56)
   {
-    c.stateW = juce::jmax(136, c.stateW - (56 - nameW));
+    c.stateW = juce::jmax(70, c.stateW - (56 - nameW));
     nameW = width - pad * 2 - (c.numW + c.typeW + c.stateW + c.durW + c.remainW + c.outW + c.transW) - gaps;
   }
 
@@ -566,6 +620,117 @@ CuesView::ColumnLayout CuesView::layoutColumns(int width) const
   c.outX = c.remainX + c.remainW + gap;
   c.transX = c.outX + c.outW + gap;
   return c;
+}
+
+juce::Rectangle<int> CuesView::headerHitArea() const
+{
+  return lastHeaderBounds;
+}
+
+int CuesView::resizeHandleAt(int xInHeader) const
+{
+  if (lastHeaderBounds.isEmpty())
+    return -1;
+  const auto cols = layoutColumns(lastHeaderBounds.getWidth());
+  const int hit = 4;
+  auto nearEdge = [&](int edgeX) { return std::abs(xInHeader - edgeX) <= hit; };
+  // Divisórias à direita de cada coluna redimensionável.
+  if (cols.typeW > 0 && nearEdge(cols.typeX + cols.typeW))
+    return 0; // Type
+  if (nearEdge(cols.nameX + cols.nameW))
+    return 1; // Name (ajusta prefNameW / empurra state)
+  if (nearEdge(cols.stateX + cols.stateW))
+    return 2;
+  if (nearEdge(cols.durX + cols.durW))
+    return 3;
+  if (cols.outW > 0 && nearEdge(cols.outX + cols.outW))
+    return 4;
+  return -1;
+}
+
+void CuesView::mouseMove(const juce::MouseEvent& e)
+{
+  if (! headerHitArea().contains(e.getPosition()))
+  {
+    setMouseCursor(juce::MouseCursor::NormalCursor);
+    return;
+  }
+  const int localX = e.x - headerHitArea().getX();
+  setMouseCursor(resizeHandleAt(localX) >= 0 ? juce::MouseCursor::LeftRightResizeCursor
+                                             : juce::MouseCursor::NormalCursor);
+}
+
+void CuesView::mouseDown(const juce::MouseEvent& e)
+{
+  if (! headerHitArea().contains(e.getPosition()))
+  {
+    resizingHandle = -1;
+    return;
+  }
+  const int localX = e.x - headerHitArea().getX();
+  resizingHandle = resizeHandleAt(localX);
+  resizeStartX = e.x;
+  if (resizingHandle == 0) resizeStartWidth = prefTypeW;
+  else if (resizingHandle == 1) resizeStartWidth = prefNameW;
+  else if (resizingHandle == 2) resizeStartWidth = prefStateW;
+  else if (resizingHandle == 3) resizeStartWidth = prefDurW;
+  else if (resizingHandle == 4) resizeStartWidth = prefOutW;
+}
+
+void CuesView::mouseDrag(const juce::MouseEvent& e)
+{
+  if (resizingHandle < 0)
+    return;
+  const int delta = e.x - resizeStartX;
+  const int next = juce::jlimit(48, 320, resizeStartWidth + delta);
+  if (resizingHandle == 0) prefTypeW = next;
+  else if (resizingHandle == 1) prefNameW = next;
+  else if (resizingHandle == 2) prefStateW = next;
+  else if (resizingHandle == 3) prefDurW = next;
+  else if (resizingHandle == 4) prefOutW = next;
+  repaint();
+  list.repaint();
+}
+
+void CuesView::mouseUp(const juce::MouseEvent&)
+{
+  if (resizingHandle >= 0)
+    saveColumnWidths();
+  resizingHandle = -1;
+}
+
+void CuesView::loadColumnWidths()
+{
+  const auto file = cuedeck::app::AppPaths::roamingRoot().getChildFile("list-columns.json");
+  if (! file.existsAsFile())
+    return;
+  const auto parsed = juce::JSON::parse(file);
+  if (auto* obj = parsed.getDynamicObject())
+  {
+    if (obj->hasProperty("typeW"))
+      prefTypeW = juce::jlimit(48, 160, (int) obj->getProperty("typeW"));
+    if (obj->hasProperty("nameW"))
+      prefNameW = juce::jlimit(80, 480, (int) obj->getProperty("nameW"));
+    if (obj->hasProperty("stateW"))
+      prefStateW = juce::jlimit(70, 220, (int) obj->getProperty("stateW"));
+    if (obj->hasProperty("durW"))
+      prefDurW = juce::jlimit(48, 140, (int) obj->getProperty("durW"));
+    if (obj->hasProperty("outW"))
+      prefOutW = juce::jlimit(60, 200, (int) obj->getProperty("outW"));
+  }
+}
+
+void CuesView::saveColumnWidths() const
+{
+  auto* obj = new juce::DynamicObject();
+  obj->setProperty("typeW", prefTypeW);
+  obj->setProperty("nameW", prefNameW);
+  obj->setProperty("stateW", prefStateW);
+  obj->setProperty("durW", prefDurW);
+  obj->setProperty("outW", prefOutW);
+  cuedeck::app::AppPaths::ensureDirectory(cuedeck::app::AppPaths::roamingRoot());
+  cuedeck::app::AppPaths::roamingRoot().getChildFile("list-columns.json")
+    .replaceWithText(juce::JSON::toString(juce::var(obj), true));
 }
 
 void CuesView::paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const
@@ -981,7 +1146,8 @@ juce::String CuesView::formatDuration(double sec)
   const int mins = totalTenths / 600;
   const int secs = (totalTenths / 10) % 60;
   const int tenths = totalTenths % 10;
-  return juce::String::formatted("%02d:%02d.%d", mins, secs, tenths);
+  // Contadores de show: mm:ss sem décimas (plano §6).
+  return juce::String::formatted("%02d:%02d", mins, secs);
 }
 
 double CuesView::remainingSeconds(const cuedeck::persistence::CueDefinition& cue,

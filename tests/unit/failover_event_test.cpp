@@ -33,5 +33,18 @@ int main()
     return 1;
   }
 
+  auto cmd = session.makeCommandMirror("go", {});
+  if (cmd.sequence != 3 || cmd.type != FailoverEventType::CommandMirror)
+  {
+    std::cerr << "command_mirror\n";
+    return 1;
+  }
+  // Duplicado: mesma sequence deve ser ignorável pelo receptor (teste de contrato).
+  if (cmd.sequence <= snap.sequence)
+  {
+    std::cerr << "sequence_not_monotonic\n";
+    return 1;
+  }
+
   return 0;
 }

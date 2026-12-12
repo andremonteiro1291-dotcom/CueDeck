@@ -26,6 +26,13 @@ public:
 
   void paint(juce::Graphics& g) override;
   void resized() override;
+  void mouseMove(const juce::MouseEvent& e) override;
+  void mouseDown(const juce::MouseEvent& e) override;
+  void mouseDrag(const juce::MouseEvent& e) override;
+  void mouseUp(const juce::MouseEvent& e) override;
+  /** Carrega larguras preferidas (máquina). */
+  void loadColumnWidths();
+  void saveColumnWidths() const;
   bool isInterestedInFileDrag(const juce::StringArray& files) override;
   void filesDropped(const juce::StringArray& files, int x, int y) override;
   /** Drop de ficheiros do Explorador sobre a lista (cria/atribui cue). */
@@ -43,6 +50,10 @@ public:
   void setShowLiveHint(bool liveShow);
   /** Texto opcional de prefetch na standby (ex. «Pronto»). */
   void setPrefetchHint(const juce::String& hint);
+  /** Scroll até à primeira cue a tocar, sem alterar standby/selecção. */
+  void scrollToPlayingCueKeepStandby();
+  /** true se alguma voz activa está fora da área visível da lista. */
+  bool hasOffscreenPlayingCue(juce::String& outHint) const;
 
   std::function<void(int)> onCueSelected;
   /** Preparar GO não altera a seleção nem reproduz áudio. */
@@ -146,6 +157,10 @@ private:
 
   ColumnLayout layoutColumns(int width) const;
   void paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const;
+  juce::Rectangle<int> headerHitArea() const;
+  /** Índice da divisória sob x local do header (0=após Nº …); -1 se nenhuma. */
+  int resizeHandleAt(int xInHeader) const;
+  enum class ResizeCol { Type, Name, State, Dur, Out };
   static juce::String formatDuration(double sec);
   static double remainingSeconds(const cuedeck::persistence::CueDefinition& cue,
                                  const cuedeck::audio::VoiceSnapshot* voice,
@@ -226,6 +241,17 @@ private:
   bool suppressCallback = false;
   bool liveShowHint = false;
   juce::String prefetchHint;
+
+  /** Larguras preferidas (px); Nome usa o resto no layout. */
+  int prefTypeW = 68;
+  int prefNameW = 200;
+  int prefStateW = 120;
+  int prefDurW = 72;
+  int prefOutW = 100;
+  int resizingHandle = -1;
+  int resizeStartX = 0;
+  int resizeStartWidth = 0;
+  juce::Rectangle<int> lastHeaderBounds;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CuesView)
 };
