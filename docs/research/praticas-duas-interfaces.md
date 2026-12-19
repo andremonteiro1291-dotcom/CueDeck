@@ -2,7 +2,7 @@
 
 Data: 2026-11-12
 
-Consulta para o marco a seguir aos tipos de cue: abrir dois endpoints de saída e dizer o que não se pode prometer entre relógios independentes. Este texto não altera código. A secção 6 e a secção 17 de `Prompt_Cursor_Audio_Show_Windows.md` são a regra do produto. O ADR 0003 já recusa o fallback silencioso e não afirma sincronismo à amostra entre duas placas.
+Consulta para o marco a seguir aos tipos de cue: abrir dois endpoints de saída e dizer o que não se pode prometer entre relógios independentes. Este texto não altera código. A secção 6 e a secção 17 de `docs/plans/Prompt_Cursor_Audio_Show_Windows.md` são a regra do produto. O ADR 0003 já recusa o fallback silencioso e não afirma sincronismo à amostra entre duas placas.
 
 ## Um gestor JUCE não são dois endpoints
 

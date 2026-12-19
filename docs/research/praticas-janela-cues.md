@@ -77,15 +77,16 @@ O README do QPlayer, referência nova da secção 5, nomeia fade in e fade out e
 | Fade-in | Uma vez, no arranque: o ganho sobe do silêncio até ao ganho da cue durante `fadeInSec`, a partir do início. 0 entra já no ganho da cue. |
 | Fade-out | Sem loop, desce até ao silêncio de modo a chegar a zero no fim da região. Com loop, as voltas não levam fade no ponto de costura; `fadeOutSec` aplica-se quando a cue é parada com fade (Stop). Panic continua a ser silêncio imediato, como no contrato de comandos. 0 não cria rampa. |
 | Loop | Desligado: uma passagem da região. Ligado: ao chegar ao fim, volta ao início e segue em ganho cheio até Stop ou Panic. |
-| Transição | Três valores, rótulos já usados no inspector. |
+| Entrada | Quatro valores no inspector (GO / Continue / Follow / TIME). |
 
-Transições:
+Modo de **entrada** (campo `transition` — rótulo UI «Entrada»):
 
-- **Manual** (`Manual`). Corresponde a «Do not continue». Arrancar esta cue não arranca a seguinte. No GO, a standby avança uma cue e fica à espera de outro GO.
-- **Auto-continua** (`AutoContinue`). A cue seguinte arranca no mesmo instante em que esta arranca. Não há campo de post-wait: só o caso do QLab em que a espera é zero.
-- **Auto-segue** (`AutoFollow`). A cue seguinte arranca quando esta chega ao fim da região por si. Exige loop desligado. Stop e Panic não contam como conclusão. Com loop ligado a acção não acaba sozinha, portanto o auto-segue não dispara.
+- **GO** (`Manual`). Esta cue só entra com GO do operador.
+- **Continue** (`AutoContinue`). Esta cue entra no mesmo instante do GO da cue *anterior*.
+- **Follow** (`AutoFollow`). Esta cue entra quando a cue *anterior* termina a região sozinha (não por Stop/Panic). Exige loop desligado na anterior.
+- **TIME** (`Time`). Como Continue, com atraso `entryDelaySec` (omissão 0 ≡ Continue). O GO manual nesta cue cancela o atraso pendente e entra já.
 
-Numa cadeia, um GO trata a sequência e deixa a standby na primeira cue que já não pertence a essa cadeia. Auto-continua entra na cadeia porque arranca já. Auto-segue entra na cadeia porque está programado para arrancar quando a anterior concluir, ainda que o som venha depois. A cue seguinte com transição manual já não entra: é aí que a standby fica.
+A propriedade lê-se na cue que **entra**, não na que sai. Ex.: cue 02 = Follow → após o GO da 01, a 02 parte quando a 01 acabar.
 
 Se a soma fade-in mais fade-out for maior que a região, as duas rampas encontram-se dentro da região: o fade-in começa no início e o fade-out acaba no fim. Nenhuma passa para fora da região.
 

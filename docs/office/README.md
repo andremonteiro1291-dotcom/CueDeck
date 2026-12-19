@@ -2,7 +2,7 @@
 
 Ponto central de continuidade. Última atualização: **2026-11-13 01:53 UTC** (COORD).
 
-Este diretório não substitui `PROGRESS.md`, `REQUIREMENTS_TRACEABILITY.md`, Git nem testes. É o mapa de quem faz o quê e onde o trabalho ficou.
+Este diretório não substitui `docs/PROGRESS.md`, `docs/REQUIREMENTS_TRACEABILITY.md`, Git nem testes. É o mapa de quem faz o quê e onde o trabalho ficou.
 
 ## Objetivo atual
 

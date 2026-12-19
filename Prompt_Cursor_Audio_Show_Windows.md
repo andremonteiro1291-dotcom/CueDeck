@@ -207,7 +207,7 @@ M5 — MIDI IN/OUT, LTC/MTC IN/OUT, sincronização, políticas de perda/salto e
 M6 — docking/touch/layouts, centro de configurações, preflight e gravação dos masters. Persistência deve evoluir com cada módulo, não ser adiada até aqui.
 M7 — ensaios de carga/falha, portátil/instalador Windows, manual, licenças e pacote fonte reprodutível.
 
-Em cada marco: implementar, compilar, testar, corrigir e atualizar PROGRESS.md e REQUIREMENTS_TRACEABILITY.md. Um incremento utilizável não significa que o produto completo esteja terminado. Não omitir requisitos obrigatórios para declarar sucesso. Funções sem implementação não aparecem como botões ativos. Sem hardware disponível, usar simuladores e marcar testes físicos pendentes.
+Em cada marco: implementar, compilar, testar, corrigir e atualizar docs/PROGRESS.md e docs/REQUIREMENTS_TRACEABILITY.md. Um incremento utilizável não significa que o produto completo esteja terminado. Não omitir requisitos obrigatórios para declarar sucesso. Funções sem implementação não aparecem como botões ativos. Sem hardware disponível, usar simuladores e marcar testes físicos pendentes.
 
 ### 14. Critérios de aceitação e testes
 
@@ -441,7 +441,7 @@ Cada tarefa contém ID, requisito, ficheiros permitidos, dependências, testes, 
 
 ### 25. Testes adicionais obrigatórios e rastreabilidade
 
-Criar REQUIREMENTS_TRACEABILITY.md: requisito -> módulo -> teste -> estado -> evidência. Nenhum requisito obrigatório fica apenas num TODO.
+Criar docs/REQUIREMENTS_TRACEABILITY.md: requisito -> módulo -> teste -> estado -> evidência. Nenhum requisito obrigatório fica apenas num TODO.
 
 - Editor: cortes/ripple/crossfade/normalização/export, originais intactos e undo/redo após guardar/reabrir.
 - Timeline: entrada a meio, transporte conjunto, clips sobrepostos, loops e automação; cue e pad ativos simultaneamente sem duplicar a posição do motor.
@@ -461,7 +461,7 @@ Não perguntar novamente decisões já confirmadas neste documento. Perguntas t�
 
 1. Ler o repositório e instruções locais; se vazio, criar estrutura mínima.
 2. Inventariar MSVC/CMake/SDKs, capacidades MCP/REA e dependências disponíveis sem expor credenciais.
-3. Criar docs/architecture.md, docs/research.md, docs/licenses.md, PROGRESS.md e REQUIREMENTS_TRACEABILITY.md.
+3. Criar docs/architecture.md, docs/research.md, docs/licenses.md, docs/PROGRESS.md e docs/REQUIREMENTS_TRACEABILITY.md.
 4. Registar decisões de stack/licença, contratos de projeto/clock/commands/graph e plano de marcos.
 5. Executar M0 e obter build que abre, reproduz um WAV e guarda/reabre um projeto; avançar pelos marcos restantes.
 6. No fim de cada sessão, atualizar o checkpoint com comandos executados, testes, pendências e próxima tarefa exata. Na sessão seguinte retomar esse ponto.

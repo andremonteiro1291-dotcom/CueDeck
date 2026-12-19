@@ -1,5 +1,11 @@
 # Instruções para agentes (CueDeck)
 
+## Ditar bugs → corrigir de uma vez (André)
+
+1. O André **dita a lista completa** de bugs primeiro. **Não** interromper, **não** corrigir a meio, **não** rebuild, **não** fechar a app enquanto testa ou dita — salvo autorização explícita.
+2. Só quando disser explicitamente para **corrigir**, aplicar **todas** as correcções pendentes **num único passo**.
+3. **Um** build/Release **no fim** do lote. Avisar antes de fechar/reiniciar a app.
+
 ## Documentação obrigatória em cada alteração
 
 Sempre que for feita **qualquer** atualização ao projeto (código, plugins, funcionalidades, correções, builds, packaging), o agente tem de atualizar **em conjunto**:
@@ -19,6 +25,16 @@ Sempre que for feita **qualquer** atualização ao projeto (código, plugins, fu
 ## Idioma
 
 Respostas e textos de produto/UI: **português de Portugal (pt-PT)**. Código/APIs em inglês quando for convenção.
+
+## Qualidade — testes e shell (permanente)
+
+Nunca aceitar falhas evitáveis deste tipo:
+
+1. **Comandos shell malformados** — validar a sintaxe PowerShell/bash **antes** de executar. Um comando que aborta o interpretador (erro de parse) **não** conta como corrida de testes. Preferir linhas simples; evitar constructos frágeis (`Select-Object` com vírgulas inválidas, aspas partidas, pipes partidos).
+2. **Expectativas desactualizadas** — se o produto mudar unidades ou formato (ex. relógio com décimos: `1:24.4` em vez de `1:24`), actualizar os testes **no mesmo passo** da alteração de comportamento.
+3. **Harness de áudio incompleto** — o callback do `AudioEngine` devolve silêncio se `scratchReady` for falso. Em testes offline, `AudioEngineTestAccess::initialise` tem de chamar `ensureScratchCapacity` (simular `aboutToStart`). Sem isso, `output_routing` / `vst3_output_chain` falham sem áudio real.
+
+**Antes de declarar sucesso:** correr os testes com output completo e legível (`ctest --output-on-failure` e/ou o `.exe` do teste). **Qualquer falha** fica em `docs/PROGRESS.md` com a **causa raiz** (mensagem, código de saída, asserção), não só «falhou».
 
 ## Encoding UTF-8 (anti-mojibake)
 

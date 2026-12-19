@@ -2,7 +2,7 @@
 
 Data: 2026-11-12
 
-Consulta para empacotar o CueDeck Release em Windows sem instalar drivers em silêncio e sem prometer ASIO a quem não o tem. Este texto não altera código. A regra do produto está nas secções 17 e 26 de `Prompt_Cursor_Audio_Show_Windows.md`.
+Consulta para empacotar o CueDeck Release em Windows sem instalar drivers em silêncio e sem prometer ASIO a quem não o tem. Este texto não altera código. A regra do produto está nas secções 17 e 26 de `docs/plans/Prompt_Cursor_Audio_Show_Windows.md`.
 
 ## O que o pacote leva
 

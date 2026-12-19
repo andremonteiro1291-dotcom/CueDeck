@@ -38,7 +38,7 @@ Commit `e2036dc` — persistência da cadeia de plugins por saída. Feito por se
 
 - Sem caminho de migração: schema diferente de 1 é rejeitado.
 - Snapshots cobrem apenas ganhos de bus, não plugins nem estado de UI.
-- `PROGRESS.md` e `REQUIREMENTS_TRACEABILITY.md` ainda não registam o commit `e2036dc`.
+- `docs/PROGRESS.md` e `docs/REQUIREMENTS_TRACEABILITY.md` ainda não registam o commit `e2036dc`.
 
 ## Próximo passo
 

@@ -2,7 +2,7 @@
 
 Data: 2026-11-12
 
-Consulta para gravar só os buses master, sem o canal de LTC, para um ficheiro novo, com cancelamento, e sem a reprodução parar se o disco encher. Este texto não altera código. A regra está na secção 20 de `Prompt_Cursor_Audio_Show_Windows.md`, com o LTC na secção 18.
+Consulta para gravar só os buses master, sem o canal de LTC, para um ficheiro novo, com cancelamento, e sem a reprodução parar se o disco encher. Este texto não altera código. A regra está na secção 20 de `docs/plans/Prompt_Cursor_Audio_Show_Windows.md`, com o LTC na secção 18.
 
 ## O que se grava
 

@@ -1,6 +1,6 @@
 # third_party — dependências vendorizadas
 
-Layout do CueDeck **v0.9.3**. Não mover pastas sem actualizar `CMakeLists.txt` e os scripts de packaging.
+Layout do CueDeck **v0.9.4**. Não mover pastas sem actualizar `CMakeLists.txt` e os scripts de packaging.
 
 ```
 third_party/
@@ -23,6 +23,12 @@ third_party/
 
 O CMake copia `zl_bundled/*` para `$<TARGET_FILE_DIR:CueDeck>/plugins/` no POST_BUILD.  
 `scripts/Package-CueDeckPortable.ps1` e `packaging/CueDeck.wxs` esperam a mesma árvore em `plugins/` no pacote.
+
+## Dependências via FetchContent (não nesta pasta)
+
+| Artefacto | Origem CMake |
+|-----------|--------------|
+| **libebur128** v1.2.6 (MIT) | `CMakeLists.txt` → GitHub `jiixyj/libebur128` — análise EBU R128 |
 
 ## O que não deve estar aqui
 

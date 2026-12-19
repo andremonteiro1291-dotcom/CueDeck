@@ -1,0 +1,14 @@
+---
+description: Qualidade permanente — testes, shell e harness áudio no CueDeck
+alwaysApply: true
+---
+
+# Qualidade — testes e shell (CueDeck)
+
+Nunca aceitar falhas evitáveis:
+
+1. **Shell:** validar sintaxe PowerShell/bash antes de executar. Comando que aborta o interpretador ≠ corrida de testes.
+2. **Expectativas:** após mudança de unidades/comportamento (ex. relógio com décimos), actualizar testes no **mesmo passo**.
+3. **Áudio offline:** `AudioEngineTestAccess::initialise` deve chamar `ensureScratchCapacity` (`scratchReady`); senão o callback fica em silêncio.
+
+Antes de declarar sucesso: `ctest --output-on-failure` (ou o `.exe` do teste) com output legível. Qualquer falha → `docs/PROGRESS.md` com **causa raiz**.

@@ -32,7 +32,7 @@ Medir duas matrizes: todos os envios ligados, e o padrão de um ou dois envios p
 
 Um render offline de 128 vozes prova a conta e o ficheiro. Não prova que o callback de um dispositivo real acaba a tempo.
 
-Antes de escrever que o alvo se cumpre, o relatório em `PROGRESS.md` tem de trazer, no mesmo PC:
+Antes de escrever que o alvo se cumpre, o relatório em `docs/PROGRESS.md` tem de trazer, no mesmo PC:
 
 - máquina, Windows, backend, driver e dispositivo;
 - 48 kHz e buffer 256, e também 128 e 512 quando o dispositivo os aceitar;

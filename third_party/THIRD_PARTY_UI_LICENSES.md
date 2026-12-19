@@ -1,6 +1,6 @@
 # Licenças de UI / FX / utilitários de terceiros (CueDeck)
 
-Atualizado: 2026-12-12 (v0.9.3).
+Atualizado: 2026-12-19. Sem dependências novas na 0.9.4 (JUCE 9.0.5, libebur128 v1.2.6, ZL, Frequalizer, ff_meters, qrcodegen).
 
 | Componente | Origem | Licença | No pacote CueDeck |
 |------------|--------|---------|-------------------|
@@ -10,6 +10,7 @@ Atualizado: 2026-12-12 (v0.9.3).
 | ZL Compressor | https://github.com/ZL-Audio/ZLCompressor | AGPLv3 (logos excluídos) | Sim — `zl_bundled` → `plugins/` |
 | ZL Limiter | https://github.com/ZL-Audio/ZLLimiter | AGPLv3 (logos excluídos) | Sim — `zl_bundled` → `plugins/` |
 | qrcodegen | https://www.nayuki.io/page/qr-code-generator-library | MIT | Sim — remoto HTTP/QR |
+| libebur128 | https://github.com/jiixyj/libebur128 (v1.2.6) | MIT | Sim — FetchContent, ligado ao EXE (Analisar áudio) |
 | JUCE | https://github.com/juce-framework/JUCE | AGPLv3 / comercial | FetchContent (não vendorizado em disco no git) |
 
 Cópias locais dos textos: `Frequalizer/LICENSE.md`, `ff_meters/LICENSE.md`, `qrcodegen/NOTICE.txt` + cabeçalhos MIT.

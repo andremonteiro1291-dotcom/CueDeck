@@ -12,7 +12,7 @@
 
 ## Controlos atualizados — 12/11/2026
 
-- **Biblioteca → Importar áudio...** importa vários ficheiros sem criar nem reproduzir cues; também aceita ficheiros arrastados. Selecione um ficheiro e escolha **Criar cue** ou **Atribuir à cue**.
+- **Biblioteca:** barra **Importar…** / **Pasta…** (recursivo) / Renomear / Duplicar / Apagar / Revelar / **⋯** (nova cue, atribuir, copiar caminho, substituir, propriedades). Clique direito na linha com as mesmas acções. Faixa de propriedades sob a pesquisa (duração, canais, Hz, tamanho). Arrastar ficheiros para a lista também importa. Em Espetáculo a edição fica bloqueada.
 - Na lista, use **Nova cue**, **Renomear**, **Duplicar**, **Reproduzir**, **Pausar / Retomar**, **Parar** e **Repetir**. Reproduzir dispara a cue selecionada; GO dispara a cue preparada.
 - **Repetir** altera a região da cue; em Espetáculo atua apenas nas instâncias em reprodução. **Parar** atua na cue selecionada; **Parar tudo** atua no transporte global.
 - Use **Biblioteca**, **Inspetor**, **Mixer** e **Em reprodução** para mostrar/ocultar painéis. Arraste as divisórias da biblioteca, inspetor e mixer. O layout fica guardado nesta máquina ao fechar a aplicação.
@@ -83,7 +83,7 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Nova Wait**: Ctrl+W (1 s, AutoContinue; bloqueado em Espetáculo).
 - **Reordenar cues**: Alt+↑ / Alt+↓ (bloqueado em Espetáculo).
 - **Novo Marcador**: Ctrl+M (bloqueado em Espetáculo).
-- **Ciclar transição**: Ctrl+T (Manual → AutoContinue → AutoFollow; bloqueado em Espetáculo).
+- **Ciclar entrada**: Ctrl+T (GO → Continue → Follow → TIME → GO; bloqueado em Espetáculo).
 - **Renumerar 01…N**: Ctrl+R pela ordem da lista (útil após Alt+↑/↓; bloqueado em Espetáculo). Cuidado: altera números usados por MSC Q_number.
 - **Novo Grupo**: Ctrl+G (Parallel vazio; filhos no inspector; bloqueado em Espetáculo).
 - **Nova Playlist**: Ctrl+L (vazia; itens no inspector; bloqueado em Espetáculo).
@@ -143,6 +143,13 @@ Versão alinhada ao build overnight. Este texto não certifica hardware.
 - **Preflight check**: Ctrl+P abre Configurações → **Áudio** com o painel expandido e actualiza o resumo na barra de estado. **Ir à 1.ª cue** salta para a primeira cue referida num aviso (media em falta, sem nome, Snapshot, etc.).
 - **Copiar caminho do projecto**: Configurações → Geral — caminho absoluto do `.json` actual para a área de transferência.
 - **Restaurar backup .bak**: Configurações → Geral — carrega `.bak1`–`.bak3` mais recente junto do projecto (sem autoplay; bloqueado em Espetáculo).
+
+## Controlo remoto (HTTP local)
+
+- Em **Definições → Remoto**, ligue o servidor, escolha o IP da rede técnica e abra o URL/QR no telemóvel ou tablet (mesma LAN). O link inclui um **token secreto**; regenerar o link invalida o anterior.
+- A página mostra **Operação** (próxima cue, GO, pausa/retoma selectiva, parar tudo, vozes), **Cues** (lista completa; toque só selecciona; **Preparar** arma a standby) e **Mixer** (faders bloqueados até desbloqueio explícito; ganho altera o projecto).
+- O áudio continua no PC. Sem ligação Wi-Fi, a UI congela o último estado e bloqueia comandos — **não** afirma que o áudio parou. Use o PC se precisar de actuar.
+- Utilize apenas em **rede técnica isolada**. O HTTP local não cifra o tráfego. Não partilhe o QR em redes públicas.
 
 ## Limitações
 

@@ -9,7 +9,7 @@
 Prepare o espetáculo, organize as cues e controle a reprodução num único espaço de trabalho.
 
 ![Plataforma: Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat-square)
-![Versão: 0.9.3](https://img.shields.io/badge/vers%C3%A3o-0.9.3-2EA44F?style=flat-square)
+![Versão: 0.9.4](https://img.shields.io/badge/vers%C3%A3o-0.9.4-2EA44F?style=flat-square)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square)
 ![JUCE 9.0.5](https://img.shields.io/badge/JUCE-9.0.5-80C342?style=flat-square)
 [![Licença: AGPLv3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-663399?style=flat-square)](LICENSE)
@@ -21,9 +21,16 @@ Prepare o espetáculo, organize as cues e controle a reprodução num único esp
 
 ---
 
-> **CueDeck v0.9.3** (desenvolvimento ativo)
+> **CueDeck v0.9.4** (desenvolvimento ativo)
 >
 > Ainda não é um produto final nem está certificado para operação de espetáculos. Valide sempre o computador, os dispositivos e o projeto antes de uma utilização ao vivo. Detalhe das limitações: [docs/limitacoes.md](docs/limitacoes.md).
+
+### Novidades da 0.9.4
+
+- Remoto web novo (Operação / Cues / Mixer / Pads), HTTP ligado por omissão, partilha do QR.
+- Página de produção `/production` (cronómetro, mensagens, aviso de fim de cue).
+- Pads 3×3 com volume, biblioteca na vista Pads e pré-definições de cues novas.
+- Entrada TIME, IN/OUT como limite de reprodução, toast de definições guardadas.
 
 ## O que é o CueDeck?
 
@@ -40,23 +47,30 @@ A operação é local; não exige cloud para reproduzir áudio.
 ### Cues e operação
 
 - Lista de cues com criação, renomeação, duplicação, reordenação, pesquisa, cores e notas.
-- Separação entre **seleção**, **cue preparada para GO** e **instâncias em reprodução**.
+- Separação entre **seleção**, **cue preparada para GO** e **instâncias em reprodução**. Standby mostra «Preparada · GO» (sem estados de prefetch na UI).
 - **Definições → Atalhos**: perfil de teclado por máquina (captura, colisões, import/export JSON).
 - GO, pausa, stop, PANIC; pads; painel **Em reprodução**.
-- Espera, grupos e transições Manual / AutoContinue / AutoFollow.
+- Modos de **entrada** da cue (não saída): **GO** (manual), **Follow** (entra quando a *anterior* acaba), **Continue** (entra no mesmo instante do GO da *anterior*), **TIME** (como Continue com atraso `entryDelaySec`; 0 s = Continue; GO manual ignora o atraso). Chaves: Manual / AutoFollow / AutoContinue / Time.
 - **Parar anterior no GO** (crossfade coordenado nas cues da lista; pads/PREVIEW ficam).
 - **Cue activa / desactiva** (saltada na standby e no GO); debounce do GO a 250 ms.
 - **Editor de áudio** por cue (operações Remover/Silenciar/Manter/Ganho, Undo, Aplicar, Exportar WAV PCM 24-bit).
-- **Pads** com modos Reiniciar / Sobrepor / Tocar-parar / Enquanto premido (persistidos no projecto).
-- **Prefetch** das próximas cues de áudio (estado Pronto/Indisponível na lista).
+- **IN/OUT da região** limitam a reprodução e gravam no inspetor/janela (tempos com décimos; `endSec > 0` = fim explícito; `0` = até ao EOF; contrato em `PlayRegionLimits`).
+- **Pads** em grelha **3×3** (9/página); modos Reiniciar / Sobrepor / Tocar-parar / Enquanto premido; **loop** e **volume (dB)** por pad; meia-aba de configuração; painel **Biblioteca** na própria vista (arrastar / menu / importar; persistidos no projecto). Abas de página com arrastar horizontal (scroll + mudar de página). Em ecrã estreito a biblioteca e os painéis laterais empilham sem sobrepor a grelha; divisor redimensionável; pads encolhem com a janela.
+- **Prefetch** silencioso das próximas cues (aquece disco/decode; não aparece na lista nem bloqueia o GO).
 - **Marcas de ensaio** + «Ensaiar a partir daqui»; **Corrigir último GO**.
-- **Contadores** em reprodução (decorrido/restante); cronómetro de Espetáculo; hint CPU/áudio.
-- **Analisar áudio** (estimativa LUFS/true-peak); stub reserva 2.º PC; API remota com vozes e cronómetro.
+- **Contadores** em reprodução (decorrido/restante); cronómetro de show (1.º GO aceite em Ensaio ou Espetáculo — UI, MIDI ou remoto; também na página `/production`); hint CPU/áudio.
+- **Analisar áudio** (EBU R128 via **libebur128**: LUFS integrado, short-term, true peak); Trim implícito na reprodução; stub reserva 2.º PC; API remota com vozes e cronómetro.
 - **Lista de cues** com colunas redimensionáveis (persistidas por máquina); **Ctrl+Z/Y** só para estrutura do projecto.
-- **Remoto:** QR actualiza ao ligar o servidor; página HTML com vozes activas e cronómetro.
-- **Tom de teste** (Definições → Áudio) em Ensaio; editor de áudio com onda, selecção e zoom.
+- **Remoto (HTTP local):** Definições → Remoto (ON/OFF, IP, URL com token, QR). UI web responsiva (Operação / Cues / Mixer) embutida no EXE (`src/remote/web`), sem CDN. API `api/state` + `api/cues` + `api/command` (go, pause, resume, stop, panic, select_cue, prepare_cue, set_gain) com dedupe por `commandId`. Rede técnica isolada; sem internet em espetáculo.
+- **Tom de teste** (Definições → Áudio) em Ensaio; editor de áudio com onda (envelope min/max por pixel), janela expandida com zoom/seek; tempos de show/edição em **M:SS** / **H:MM:SS** em toda a UI; barra de carga da onda com progresso real do decode.
+- **Definições** com abas horizontais (**Geral · Áudio · Remoto · Atalhos · MIDI · Sync**); Autosave na Geral; **cores por aba** (paleta na Geral); **pré-definições de cues novas** na Geral (entrada, fade in/out, ganho, loop — gravação imediata); Sync informativo (timecode numa versão futura).
+- **Lista de cues:** cor da cue na linha completa; cues inactivas a cinzento com estado «Inactiva».
+- **Tom de teste** (Ensaio): seno (freq. livre 20 Hz–20 kHz, log), rosa, white; **Soundcheck QDeck** — voz sempre em inglês («soundcheck QDeck left/right») + 2 s rosa L→R em ciclo; Iniciar/Parar manuais.
+- **Biblioteca**: barra (Importar / Pasta / Renomear / Duplicar / Apagar / Revelar / ⋯) + menu de contexto; propriedades na faixa; importar pasta; substituir ficheiro; copiar caminho; selecção múltipla em apagar/duplicar; i18n. Painel lateral nas vistas **Cues** e **Pads** (Painéis → Biblioteca); redimensionável; em janelas estreitas empilha por cima do conteúdo.
 - **Mixer:** LUFS/True Peak live por master; limitador (teto pós-fader + ZL opcional).
-- **Now Playing** (3 linhas) com avisos 30/10/5; prefetch real; reserva 2.º PC LAN (MVP).
+- **Now Playing** (3 linhas) com avisos 30/10/5; reserva 2.º PC LAN (MVP).
+- **Diagnóstico de fecho:** logs de ciclo de vida em `%LocalAppData%\CueDeck\logs\` (`debug_console.log` + `lifecycle.log`) — arranque, motivo do quit, estado do áudio e stack trace.
+- **Estabilidade áudio:** `prepareToPlay` das cadeias VST sob o mesmo lock que `setBuses` (evita UAF); callback sem realloc de scratch; logs de start/stop do dispositivo adiados à message thread (mitigação heap `0xC0000374`).
 
 ### Biblioteca, mixer e saídas
 
@@ -64,7 +78,7 @@ A operação é local; não exige cloud para reproduzir áudio.
 - Vários envios por cue; saídas com dispositivo e canais configuráveis.
 - Preflight (`Ctrl+P`), snapshots de ganhos de bus, gravação atómica de projeto.
 
-### Plugins e FX (v0.9.3)
+### Plugins e FX (v0.9.4)
 
 | Tipo | Plugins |
 |------|---------|
@@ -114,7 +128,7 @@ Com WiX no PATH, a partir do código:
 .\scripts\Build-CueDeckMsi.ps1
 ```
 
-O MSI 0.9.3 inclui WixUI_Minimal (bem-vindo / progresso / conclusão), atalhos no menu Iniciar e Ambiente de Trabalho com ícone CueDeck, e arranque opcional da app no fim da instalação. Sem assinatura Authenticode nesta fase. Não instala drivers de áudio nem regista VST3 no sistema.
+O MSI 0.9.4 inclui WixUI_Minimal (bem-vindo / progresso / conclusão), atalhos no menu Iniciar e Ambiente de Trabalho com ícone CueDeck, e arranque opcional da app no fim da instalação. Sem assinatura Authenticode nesta fase. Não instala drivers de áudio nem regista VST3 no sistema.
 
 ### Pacote portátil (alternativa)
 
@@ -194,14 +208,21 @@ Smoke: `.\build\windows-msvc-release\CueDeck_artefacts\Release\CueDeck.exe --smo
 
 ```
 CueDeck/
-├── src/                 # Aplicação (app, audio, cues, plugins, ui, …)
-├── tests/               # CTest (unitário / áudio / UI)
+├── src/                 # Aplicação (app, audio, cues, plugins, ui, remote, …)
+│   ├── remote/web/      # HTML/CSS/JS do controlo remoto e da página de produção (BinaryData)
+│   └── failover/        # Base P0 do failover (ainda não ligada ao EXE)
+├── tests/               # CTest (unitário / áudio / UI) + harness web remoto
 ├── locales/             # Traduções da UI (JSON)
 ├── scripts/             # Portátil, MSI, toolchain, relatórios
 ├── packaging/           # CueDeck.wxs (MSI), manifesto Windows
 ├── cmake/               # Versionamento Git
-├── docs/                # Manual HTML, licenças, arquitetura, investigação
-├── assets/demo/         # Media de demonstração
+├── docs/                # Manual, licenças, progresso, planos, investigação
+│   ├── plans/           # Planos de produto / prompts de desenvolvimento
+│   ├── PROGRESS.md
+│   └── REQUIREMENTS_TRACEABILITY.md
+├── assets/
+│   ├── demo/            # Media de demonstração (testes)
+│   └── test_tones/      # WAV do soundcheck
 ├── third_party/         # Dependências vendorizadas (ver README lá)
 │   ├── zl_bundled/      # VST3 oficiais ZL (EQ / Comp / Limiter)
 │   ├── Frequalizer/     # EQ built-in (fonte + assets)
@@ -209,10 +230,11 @@ CueDeck/
 │   └── qrcodegen/       # QR do remoto HTTP
 ├── CMakeLists.txt
 ├── CMakePresets.json
+├── AGENTS.md
 └── LICENSE              # AGPLv3 do CueDeck
 ```
 
-- `build/` e `dist/` são gerados localmente (não versionados).
+- `build/` e `dist/` são gerados localmente (não versionados). A app e o CMake continuam a usar `assets/demo`, `assets/test_tones`, `locales/` e `build/<preset>/` nos caminhos originais.
 - Host VST3: `CUEDECK_WITH_VST3=ON` nos presets (SDK embutido no JUCE).
 
 Detalhe de módulos: [docs/architecture.md](docs/architecture.md). Layout de instalação: [docs/instalacao-estrutura.md](docs/instalacao-estrutura.md).
@@ -230,7 +252,7 @@ Lista completa: [docs/limitacoes.md](docs/limitacoes.md).
 
 - [Manual HTML](docs/manual/index.html) · [Manual rápido](docs/manual-operador.md)
 - [Licenças de terceiros](docs/licenses.md) · [UI / FX de terceiros](third_party/THIRD_PARTY_UI_LICENSES.md)
-- [Progresso](PROGRESS.md) · [Rastreabilidade](REQUIREMENTS_TRACEABILITY.md) · [ADRs](docs/adr/)
+- [Progresso](docs/PROGRESS.md) · [Rastreabilidade](docs/REQUIREMENTS_TRACEABILITY.md) · [ADRs](docs/adr/) · [Planos](docs/plans/)
 
 ## Contribuir
 
@@ -249,6 +271,6 @@ Os VST3 ZL redistribuídos são AGPLv3 (binários oficiais não modificados); a 
 
 **Prepare com clareza. Ensaie com rigor. Opere com controlo.**
 
-[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.3](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.3) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
+[Código](https://github.com/andremonteiro1291-dotcom/CueDeck) · [Release v0.9.4](https://github.com/andremonteiro1291-dotcom/CueDeck/releases/tag/v0.9.4) · [Issues](https://github.com/andremonteiro1291-dotcom/CueDeck/issues)
 
 </div>

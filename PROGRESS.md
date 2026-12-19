@@ -1,4 +1,113 @@
-﻿# PROGRESS — CueDeck
+# PROGRESS — CueDeck
+
+Lista de bugs ditados (corrigir um a um): [bugs.md](bugs.md).  
+Plano de correção: [plan.md](plan.md).
+
+## Checkpoint — 2026-12-19 (release v0.9.4)
+
+- Pedido de publicação GitHub da **0.9.4** com o trabalho local desde `v0.9.3`.
+- Detalhe da validação em `docs/PROGRESS.md`.
+
+## Checkpoint — 2026-12-18 (Release · pacote produção + remoto)
+
+- **Build Release:** `BUILD_EXIT=0`. EXE ~9,5 MB (03:59:08). BinaryData remoto+produção regenerado (6 ficheiros).
+- **Arranque:** PID 12712, `Responding=True`, sem crash (4 s).
+
+## Pendente — lista do André (só com ordem explícita)
+
+Ver lista completa numerada em `docs/PROGRESS.md` (pontos 1–4, 9–12 registados; 5–8 reservados). **Não implementar** até ordem explícita.
+
+## Checkpoint — 2026-12-18 (produção · mensagem configurável)
+
+- **Definições → Remoto:** campos «Mensagem na página de produção» (`productionPageMessage`) e «Aviso de fim de cue» (`productionEndingWarnText`) em `AppPreferences`.
+- **API** `api/production`: `pageMessage` + `endingWarnMessage` (omissão pt-PT: «A terminar · próxima a seguir»).
+- **UI web:** banner de nota da equipa sempre visível se preenchido; banner de fim com pulso a partir de ~10 s (fases 10 / 6 / 3).
+- **Fontes só** (Release em curso; BinaryData/`/production` público ainda por fechar no link).
+
+## Checkpoint — 2026-12-18 (pads · biblioteca invisível + layout responsivo)
+
+- **Sintoma:** na vista Pads a biblioteca de áudio não aparecia → impossível arrastar/atribuir media aos pads.
+- **Causa:** `MainComponent::resized` só chamava `layoutCuesWorkspace` na vista Cues; em qualquer outra vista fazia `cueLibrary.setVisible(false)`. `showView` também ligava a biblioteca só a `view == Cues`. Menu Painéis → Biblioteca só activo em Cues. **Não** relacionado com alterações recentes em `AppSession.cpp`.
+- **Correcção (só fontes; sem build — EXE em uso):**
+  - `layoutPadsWorkspace`: biblioteca lateral + divisor redimensionável; ao entrar em Pads força `libraryOpen`.
+  - Layout responsivo Cues/Pads: se a largura for estreita (`<960` / `<820`), a biblioteca empilha por cima (altura `libraryHeight`); divisor vertical/horizontal conforme o modo.
+  - Inspetor em Cues: se `<640` empilha por baixo sem sobrepor a lista.
+  - `PadsView`: em largura `<640` empilha «Em reprodução» + config por baixo da grelha; grelha com células ≥1 px.
+  - Persistência: `libraryHeight` em `UiWindowState`.
+- **Validação:** pendente de rebuild quando o `CueDeck.exe` deixar de bloquear o link.
+
+## Checkpoint — 2026-12-18 (remoto · lista de cues no telemóvel)
+
+- **Sintoma:** cues visíveis na app, ausentes no remoto (porta 8765).
+- **Causa:** `remote.css` punha `.list-panel { display: none }` e só reativava a lista dentro de `@media (min-width: 851px)`. No telemóvel o tab Cues também ficava invisível (`.tab-cues .list-panel` estava dentro do media query).
+- **API / scheduler:** `api/state` (até 40 cues) e `api/cues` via `buildRemoteCatalogPage` OK — não era falta de dados no CueScheduler.
+- **Correcção:** `.tab-cues .list-panel { display: block }` no CSS base; tablet continua a mostrar a lista também no tab Operação.
+
+## Checkpoint — 2026-12-18 (crash arranque Release · ODR CueDefinition)
+
+- **Sintoma:** `CueDeck.exe` Release abria ~1 s e caía com diálogo de crash grave; minidump `ACCESS_VIOLATION` (0xC0000005), `RCX=0` em `strlen` via `juce::String::operator==`.
+- **Stack:** `AppSession::initialise` → `CueScheduler::setCues` (comparação `cue.id == keepSelectionId`) → `ucrtbase`.
+- **Causa raiz:** build incremental incompleta após `CueDefinition` crescer (`normalizeOffsetDb`, `entryDelaySec`). O `vector<CueDefinition>` no exe usava stride **0x140**, mas `CueScheduler.obj` (16/12) ainda compilava loops com sizeof **0x138**. Iteração desalinhada lia lixo como ponteiro de `juce::String` → nullptr → AV. **Não** era o código remoto em si no caminho de arranque (remoto só sobe com `startRemoteControl`).
+- **Correcção:** rebuild Release completo (forçar recompilação de TUs stale); higiene em `CueScheduler` (`selection`/`standby` = −1; só re-match IDs se `keep*Id` não vazio).
+- **Validação:** arranque limpo + remoto (ver abaixo / logs).
+
+## Checkpoint — 2026-03-18 (UI remota web · Fase 4)
+
+- **UI:** `src/remote/web/{index.html,remote.css,remote.js}` embutidos via `CueDeckRemoteUi` (BinaryData); Operação / Cues / Mixer; telemóvel + tablet (≥851 px).
+- **API:** `protocolVersion` 2, `sessionId`, revisões projecto/standby/catálogo, `api/cues` paginado; vozes com `instanceId`/pausa/loop/duração; `prepare_cue`, `resume`, dedupe `commandId`; ganho −60…+12 validado.
+- **Segurança:** sem CORS aberto; `Referrer-Policy: no-referrer`; Cache-Control no-store; token `/r/<token>/` preservado.
+- **Pausa:** selectiva (`pauseAllCapturingIds` + `resumeCueIds`); GO com `expectedStandbyId`.
+- **Build Release completo:** **EXIT=0** (`CueDeck.exe` em `build/windows-msvc-release/CueDeck_artefacts/Release/`). Pronto para abrir Remoto no browser.
+- **Diagnóstico dos 3 vermelhos (causa raiz):**
+  1. **`show_counters`:** `formatShowClock(84.4)` → `1:24.4` (décimos em `TimeFormat`); teste esperava `1:24`. **Corrigido** (expectativa + caso inteiro `84.0` → `1:24`).
+  2. **`output_routing` / `vst3` (1.ª falha, exit 3/5):** callback em silêncio — `scratchReady==false` porque o harness só punha `primaryDeviceOpen`. **Corrigido:** `ensureScratchCapacity` em `AudioEngineTestAccess::initialise`. `vst3_output_chain` passou depois.
+  3. **`output_routing` (exit 12):** `mag0=0.0502408` — fixture `renderSineWav` usa amplitude **0.2**, não 1.0; com voice×send −6×−6 dB o pico correcto é ≈0.0502, e o limiar 0.09 era para seno unitário. **Corrigido** (limiar 0.04–0.07). Os 4 testes (`show_counters`, `remote_token`, `output_routing`, `vst3_output_chain`) passam.
+- **Regra permanente de qualidade:** Memory MCP `CueDeck Quality — Testes e Shell`; `AGENTS.md`; `.cursor/rules/qualidade-testes-shell.mdc`.
+- **CTest final:** **53/53** PASSED (`ctest --preset windows-msvc-release`, exit 0). Build Release EXIT=0.
+- **Harness visual:** `tests/web/remote_ui_harness.html`. **Por fazer:** capturas vs PNG; ensaio QR/LAN físico.
+
+## Checkpoint — 2026-12-16 (#2 pads ↔ biblioteca)
+
+- Drop Biblioteca→pad; menu direito; meia-aba (nome/modo/loop); assign/import/clear; `loop` no JSON.
+- **Seguinte:** #5 mixer → #3 janela pads → #9 MIDI (#14 adiado).
+
+## Checkpoint — 2026-12-16 (#4 biblioteca UX)
+
+- **#4:** barra + menu contexto; importar pasta; substituir; copiar caminho; propriedades; lote; i18n. Validado.
+
+
+## Checkpoint — 2026-12-16 (validação lista bugs)
+
+- **Validados:** #1, #8, #10, #12, #13, #17–21 (IN/OUT, prefetch UI, entrada + TIME).
+- **#4** implementado (em validação).
+
+## Checkpoint — 2026-12-16 (entrada TIME)
+
+- **TIME:** quarto modo de entrada (`Time` + `entryDelaySec`); 0 s ≡ Continue; GO manual cancela wait.
+- UI: combo Entrada + campo «Tempo de entrada»; coluna lista `TIME 0:02`.
+- Motor: `armNextEntryAfterFire` + `entryDelayArms` / `armWait`; limpeza em Stop/Panic.
+- Testes: `cue_entry_time`, `scheduler_wait` (TIME), `project_roundtrip` (persistência).
+- Build Release OK (`CueDeck.exe`).
+
+## Checkpoint — 2026-12-15 (#6 analisar + onda editável)
+
+- **Analisar áudio:** diálogo async aplica `updateSelectedCueGainFade` para −23 LUFS (região), undo e ganho ao vivo.
+- **Onda nos Detalhes:** arrasto início/fim; «Ouvir região» no `bus.preview`.
+- **Editar áudio:** botão «Ouvir» pré-escuta a selecção.
+- **Build:** Release OK.
+
+## Checkpoint — 2026-12-15 (#13 + P1 parcial)
+
+- **#13 renumeração:** `ProjectStore::renumberCuesSequential` após `moveCue` / `moveCueToIndex`; Ctrl+R.
+- **P1 parcial (#6):** título «Detalhes da cue»; playhead na onda; tempos/barra maiores.
+- **Não incluído ainda:** resto de #6 (menu, Repetir, cue inactiva), #7 cor de linha, #14 MIDI out.
+- **Build:** Release OK (`CueDeck.exe`).
+
+## Checkpoint — 2026-12-15 (P0 em validação)
+
+- **#1 drag biblioteca:** opção B — criar entre linhas/vazio; atribuir sobre a linha com highlight (`CuesView` + `insertBlankAudioCueAt`).
+- **#12 tooltips Nova cue:** itens do menu com `PopupMenu::CustomComponent` + tooltip.
+- **Build:** Release OK. Aguarda validação manual antes da P1.
 
 ## Checkpoint — 2026-12-12 (release v0.9.3)
 

@@ -6,7 +6,7 @@ Visão global, prioridades, critérios de aceitação, propriedade de ficheiros,
 
 ## Ficheiros que controla
 
-`CMakeLists.txt`, `CMakePresets.json`, `src/app/AppSession.*`, `src/app/Main.cpp`, `src/ui/MainComponent.*`, `PROGRESS.md`, `REQUIREMENTS_TRACEABILITY.md`, `docs/office/**`.
+`CMakeLists.txt`, `CMakePresets.json`, `src/app/AppSession.*`, `src/app/Main.cpp`, `src/ui/MainComponent.*`, `docs/PROGRESS.md`, `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/office/**`.
 
 ## Estado atual confirmado
 
@@ -24,7 +24,7 @@ Visão global, prioridades, critérios de aceitação, propriedade de ficheiros,
 
 ## Ficheiros relevantes
 
-`PROGRESS.md`, `REQUIREMENTS_TRACEABILITY.md`, `docs/limitacoes.md`, `docs/contracts/agent_file_ownership.md`, `docs/office/agents.json`.
+`docs/PROGRESS.md`, `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/limitacoes.md`, `docs/contracts/agent_file_ownership.md`, `docs/office/agents.json`.
 
 ## Última alteração
 
@@ -38,7 +38,7 @@ Visão global, prioridades, critérios de aceitação, propriedade de ficheiros,
 
 ## Problemas pendentes
 
-- `PROGRESS.md` e `REQUIREMENTS_TRACEABILITY.md` não mencionam a persistência da cadeia de plugins (commit `e2036dc`), nem o facto de o motor ainda não a aplicar. Corrigir na integração de AUDIO-01.
+- `docs/PROGRESS.md` e `docs/REQUIREMENTS_TRACEABILITY.md` não mencionam a persistência da cadeia de plugins (commit `e2036dc`), nem o facto de o motor ainda não a aplicar. Corrigir na integração de AUDIO-01.
 - `docs/limitacoes.md` afirma que cues Stop/Pause/Resume são "All". O código mostra `stopCue`/`pauseResumeCue` por cue na UI e `TransportCue::Stop/Pause/Resume` a chamar `stopAllWithFade`/`pauseAll`/`resumeAll` nos dispatches. A redação precisa de ser verificada antes de a repetir.
 - `docs/equipa.md` e `docs/contracts/agent_wave2.md` descrevem papéis antigos com IDs de sessão mortos. Não apagar sem decidir: ou se aponta para `docs/office`, ou se remove.
 

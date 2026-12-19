@@ -40,8 +40,8 @@
       "src/app/AppSession.*",
       "src/app/Main.cpp",
       "src/ui/MainComponent.*",
-      "PROGRESS.md",
-      "REQUIREMENTS_TRACEABILITY.md",
+      "docs/PROGRESS.md",
+      "docs/REQUIREMENTS_TRACEABILITY.md",
       "docs/office/**"
     ],
     "noGitWithoutAuthorization": true,
@@ -61,8 +61,8 @@
         "src/app/AppSession.*",
         "src/app/Main.cpp",
         "src/ui/MainComponent.*",
-        "PROGRESS.md",
-        "REQUIREMENTS_TRACEABILITY.md",
+        "docs/PROGRESS.md",
+        "docs/REQUIREMENTS_TRACEABILITY.md",
         "docs/office/**"
       ],
       "conversationRef": null,

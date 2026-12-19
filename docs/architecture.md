@@ -49,7 +49,7 @@ Ver `docs/contracts/` e headers em `src/` com o mesmo nome lógico:
 ## Metas de escala (não garantias universais)
 
 - M1: 16 vozes, masters mínimos (PA, Preview, …)
-- Meta final a medir: 128 vozes / 32 masters @ 48 kHz, buffer 256 — publicar perfis em `PROGRESS.md`
+- Meta final a medir: 128 vozes / 32 masters @ 48 kHz, buffer 256 — publicar perfis em `docs/PROGRESS.md`
 
 ## Limitações M0
 

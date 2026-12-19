@@ -1,6 +1,6 @@
 # Licenças — CueDeck
 
-Atualizado: 2026-12-12 (v0.9.3). Verificar novamente ao actualizar qualquer dependência.
+Atualizado: 2026-12-19. Verificar novamente ao actualizar qualquer dependência.
 
 ## Produto
 
@@ -22,6 +22,7 @@ Atualizado: 2026-12-12 (v0.9.3). Verificar novamente ao actualizar qualquer depe
 | **ZL Compressor** | `third_party/zl_bundled` (binário 0.6.1) | **AGPLv3** (logos ZL excluídos) | https://github.com/ZL-Audio/ZLCompressor | VST3 oficial → `plugins/` |
 | **ZL Limiter** | `third_party/zl_bundled` (binário 0.1.0) | **AGPLv3** (logos ZL excluídos) | https://github.com/ZL-Audio/ZLLimiter | VST3 oficial → `plugins/` |
 | **qrcodegen** (Nayuki) | `third_party/qrcodegen` | **MIT** | https://www.nayuki.io/page/qr-code-generator-library | QR do remoto HTTP |
+| **libebur128** | FetchContent **v1.2.6** | **MIT** | https://github.com/jiixyj/libebur128 | Ligado estaticamente; Analisar áudio (EBU R128 / ITU-R BS.1770) |
 
 Textos de licença no tree: `Frequalizer/LICENSE.md`, `ff_meters/LICENSE.md`, cabeçalhos `qrcodegen.*`, `NOTICE.txt`; ZL: textos AGPL nos repositórios ZL-Audio (binários oficiais não modificados).
 
@@ -32,7 +33,7 @@ Estas bibliotecas foram avaliadas ou mencionadas em investigação, mas **não**
 | Nome | Licença típica | Notas |
 |---|---|---|
 | Airwindows | MIT (projecto Airwindows) | https://github.com/airwindows/airwindows — sem GUI rica; não empacotado |
-| Monakai / kits UI de terceiros | Varia | Não vendorado no CueDeck v0.9.3 |
+| Monakai / kits UI de terceiros | Varia | Não vendorado no CueDeck v0.9.4 |
 | 3D_knob_lnf / sound_meter | MIT / BSD (origem) | Removidos do tree de distribuição; não referenciados no CMake |
 
 ## Avisos

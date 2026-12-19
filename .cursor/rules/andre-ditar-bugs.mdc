@@ -1,0 +1,15 @@
+---
+description: Fluxo André — ditar bugs sem interrupção; corrigir só com autorização explícita; um build no fim
+alwaysApply: true
+---
+
+# Ditar bugs → corrigir tudo de uma vez (CueDeck)
+
+Regra permanente do André para este projecto:
+
+1. **Fase de ditado:** o André dita a lista completa de bugs/erros primeiro. O agente **não** interrompe, **não** corrige a meio, **não** faz rebuild, **não** fecha a app enquanto ele testa ou dita — a menos que autorize explicitamente.
+2. **Fase de correcção:** só quando o André disser explicitamente para corrigir (ex. «corrigir», «corrigir tudo», «podes corrigir agora»), o agente aplica **todas** as correcções pendentes **de uma vez**.
+3. **Build:** **um** build/Release no **fim** do lote de correcções — não rebuilds intercalados durante o ditado ou o teste.
+4. **App em teste:** nunca fechar a app nem substituir o EXE em uso sem autorização; avisar antes de fechar/reiniciar.
+
+Durante o ditado: investigar e anotar em código/docs se útil, mas **não** publicar binário nem matar o processo da app.
