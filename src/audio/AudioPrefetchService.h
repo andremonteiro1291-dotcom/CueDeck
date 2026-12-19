@@ -23,6 +23,7 @@ enum class PrefetchState
 struct PrefetchEntry
 {
   juce::String cueId;
+  juce::String mediaPath;
   PrefetchState state = PrefetchState::Unavailable;
   juce::String detail;
   int readAheadSamples = 0;
@@ -56,7 +57,9 @@ private:
   struct Job
   {
     juce::String cueId;
+    juce::String mediaPath;
     juce::File file;
+    double startSec = 0.0;
     int generation = 0;
   };
 

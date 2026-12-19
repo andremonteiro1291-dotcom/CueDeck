@@ -74,7 +74,7 @@ std::vector<MissingMediaEntry> ProjectPackage::listMissingAudio(const Project& p
     MissingMediaEntry m;
     m.ownerKind = "cue";
     m.ownerId = cue.id;
-    m.label = (cue.number.isNotEmpty() ? cue.number + " — " : juce::String())
+    m.label = (cue.number.isNotEmpty() ? cue.number + cuedeck::u8s(u8" — ") : juce::String())
               + (cue.name.isNotEmpty() ? cue.name : cue.mediaPath);
     m.storedPath = cue.mediaPath;
     missing.push_back(std::move(m));

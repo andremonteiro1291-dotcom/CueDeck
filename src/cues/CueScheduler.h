@@ -53,16 +53,11 @@ public:
   /** Se a standby actual estiver desactivada, avança para a próxima activa. */
   bool ensureStandbyEligible();
 
-  /** GO: dispara a cue em standby. Não altera a selecção.
-      Cues com enabled=false são saltadas (avança para a próxima activa).
-      Audio sem mediaPath: não avança. Group ou Playlist sem filhos: não avança.
-      Playlist com filhos avança uma vez, como Manual.
-      Group Manual ou AutoContinue com filhos avança uma vez.
-      Group AutoFollow não avança: o último filho, ao acabar sozinho, arma a seguinte.
-      Marker/Note avançam já. Wait com durationSec < 0 não avança.
-      Wait Manual/AutoContinue avançam; Wait AutoFollow espera o motor.
-      Manual e AutoContinue de áudio avançam uma cue.
-      AutoFollow de áudio não avança: o fim da cue no motor arma a seguinte. */
+  /** GO: dispara a cue em standby e avança a standby para a seguinte activa.
+      Não altera a selecção. `transition` na cue é modo de ENTRADA (GO/Continue/Follow/TIME);
+      Continue/Follow/TIME da *próxima* resolvem-se no CommandDispatcher.
+      Audio sem mediaPath / Group ou Playlist sem filhos: não avança.
+      Wait com durationSec < 0: não avança. */
   std::optional<PlayRequest> go();
 
   /** Select nunca reproduz. */
@@ -78,8 +73,9 @@ private:
   bool cueEligible(int index) const noexcept;
 
   std::vector<cuedeck::persistence::CueDefinition> cues;
-  int selection = 0;
-  int standby = 0;
+  /** −1 = nenhuma; nunca indexar cues vazias com 0 por omissão. */
+  int selection = -1;
+  int standby = -1;
   std::uint64_t generation = 1;
   bool lastWasPlay = false;
 };

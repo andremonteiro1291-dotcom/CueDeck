@@ -4,6 +4,7 @@
 #include "control/MidiSendParser.h"
 
 #include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 #include "media/MediaLibrary.h"
 
 #include <algorithm>
@@ -24,10 +25,14 @@ juce::String canonicalTransition(const juce::String& key)
 {
   if (key.equalsIgnoreCase("AutoContinue")
       || key.equalsIgnoreCase("Auto-Continue")
-      || key.equalsIgnoreCase("Auto-continua"))
+      || key.equalsIgnoreCase("Auto-continua")
+      || key.equalsIgnoreCase("Continue"))
     return "AutoContinue";
   if (isAutoFollowTransition(key))
     return "AutoFollow";
+  if (key.equalsIgnoreCase("Time") || key.equalsIgnoreCase("TIME")
+      || key.equalsIgnoreCase("AutoTime"))
+    return "Time";
   return "Manual";
 }
 
@@ -162,12 +167,14 @@ bool CommandDispatcher::playAudio(const juce::File& file, const juce::String& bu
                                   const cuedeck::audio::PlayRegion& region, juce::String& error)
 {
   if (const auto* cue = findProjectCue(store, cueId))
+  {
+    // Ganho da cue (slider) + trim de normalização — sempre no voiceGain.
+    // Os busSends são só routing/nível relativo; NÃO cancelar o ganho manual.
+    const double effectiveGain = cue->gainDb + cue->normalizeOffsetDb;
     if (! cue->busSends.empty())
-    {
-      auto sends = cue->busSends;
-      for (auto& send : sends) send.gainDb -= cue->gainDb;
-      return engine->playFileToOutputs(file, sends, label, cue->gainDb, cueId, region, error);
-    }
+      return engine->playFileToOutputs(file, cue->busSends, label, effectiveGain, cueId, region, error);
+    return engine->playFile(file, busId, label, effectiveGain, cueId, region, error);
+  }
   return engine->playFile(file, busId, label, gainDb, cueId, region, error);
 }
 
@@ -391,6 +398,7 @@ bool CommandDispatcher::correctLastGo(juce::String& error)
   }
 
   followArms.clear();
+  entryDelayArms.clear();
   playlistChain.reset();
   groupSequentialChain.reset();
 
@@ -430,6 +438,7 @@ void CommandDispatcher::dispatch(Command command)
     case Command::StopAll:
     {
       followArms.clear();
+      entryDelayArms.clear();
       playlistChain.reset();
       groupSequentialChain.reset();
       lastManualGo.reset();
@@ -446,6 +455,7 @@ void CommandDispatcher::dispatch(Command command)
     }
     case Command::Panic:
       followArms.clear();
+      entryDelayArms.clear();
       playlistChain.reset();
       groupSequentialChain.reset();
       lastManualGo.reset();
@@ -475,6 +485,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   if (! scheduler->ensureStandbyEligible())
   {
     lastError = cuedeck::u8s(u8"Nenhuma cue activa em standby.");
+    cuedeck::diagnostics::DebugTrace::log(
+      cuedeck::diagnostics::DebugCategory::AudioEngine, lastError);
     return;
   }
 
@@ -489,6 +501,9 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   }
 
   const auto cueId = standby->id;
+  // GO manual (ou Continue/TIME 0) nesta cue: cancela atraso TIME pendente.
+  engine->cancelWait(cueId);
+  clearEntryDelayArm(cueId);
   const auto cueLabel = standby->number + cuedeck::u8s(u8" — ") + standby->name;
   const auto schedulerPath = standby->mediaPath;
   const auto rawTransition = standby->transition;
@@ -519,7 +534,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       if (cue.id != cueId)
         continue;
       mediaPath = cue.mediaPath;
-      gainDb = cue.gainDb;
+      gainDb = cue.gainDb + cue.normalizeOffsetDb;
       fadeSec = cue.fadeSec;
       startSec = cue.startSec;
       endSec = cue.endSec;
@@ -568,20 +583,11 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
 
     lastGeneration = req->generation;
     lastError.clear();
-
-    if (playedTransition == "AutoFollow")
-    {
-      engine->armWait(cueId, durationSec);
-      rememberFollow(cueId, playedTransition, false, req->generation);
-      return;
-    }
-
-    if (playedTransition == "AutoContinue")
-    {
-      fireStandbyCue();
-      return;
-    }
-
+    engine->armWait(cueId, durationSec);
+    if (autoContinueDepth == 0)
+      rememberManualGoLaunch({ cueId });
+    // Entrada da próxima: Continue no mesmo GO; Follow quando a Wait acabar.
+    armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, false);
     return;
   }
 
@@ -610,8 +616,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       {
         lastError = cuedeck::u8s(u8"MidiSend: mediaPath inválido (ex. note/36/1/100 ou cc/16/1/127).");
       }
-      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
-        fireStandbyCue(autoContinueDepth + 1);
+      if (req.has_value())
+        armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, true);
       return;
     }
 
@@ -627,8 +633,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       {
         lastError = cuedeck::u8s(u8"Timecode: mediaPath inválido (ex. 01:00:00:00).");
       }
-      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
-        fireStandbyCue(autoContinueDepth + 1);
+      if (req.has_value())
+        armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, true);
       return;
     }
 
@@ -644,8 +650,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
         lastError = snapError.isNotEmpty()
                       ? snapError
                       : cuedeck::u8s(u8"Snapshot em falta ou recall sem handler (só gains de bus nesta fase).");
-      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
-        fireStandbyCue(autoContinueDepth + 1);
+      if (req.has_value())
+        armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, true);
       return;
     }
 
@@ -653,8 +659,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     {
       lastError = cuedeck::u8s(
         u8"OSC Send ainda não implementado (ver praticas-osc.md). A cue avançou sem rede.");
-      if (playedTransition == "AutoContinue" || playedTransition == "AutoFollow")
-        fireStandbyCue(autoContinueDepth + 1);
+      if (req.has_value())
+        armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, true);
       return;
     }
 
@@ -662,6 +668,7 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     if (action == TransportCue::Stop)
     {
       followArms.clear();
+      entryDelayArms.clear();
       engine->cancelAllWaits();
       const double fade = fadeOutSec > 0.0 ? fadeOutSec : fadeSec;
       const int fadeMs = fade > 0.0 ? juce::jmax(1, (int) std::lround(fade * 1000.0)) : 1;
@@ -694,7 +701,11 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
     }
 
     if (req.has_value())
+    {
       lastGeneration = req->generation;
+      // Marker/Note/Stop/… são instantâneos → Follow da próxima = Continue.
+      armNextEntryAfterFire(cueId, false, req->generation, autoContinueDepth, true);
+    }
     lastError.clear();
     return;
   }
@@ -706,10 +717,11 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
       lastError = cuedeck::u8s(u8"Stems ainda não têm cursor único no motor. O GO não toca.");
       return;
     }
+    const int groupIndex = scheduler->standbyIndex();
     if (groupMode.equalsIgnoreCase("Sequential"))
-      fireSequentialGroup(childCueIds, scheduler->standbyIndex());
+      fireSequentialGroup(childCueIds, groupIndex);
     else
-      fireParallelGroup(childCueIds, scheduler->standbyIndex(), cueId, playedTransition);
+      fireParallelGroup(childCueIds, groupIndex, cueId, playedTransition);
     return;
   }
 
@@ -799,6 +811,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   {
     scheduler->armStandby(indexBefore);
     lastError = error.isNotEmpty() ? error : cuedeck::u8s(u8"Não foi possível reproduzir o ficheiro.");
+    cuedeck::diagnostics::DebugTrace::log(
+      cuedeck::diagnostics::DebugCategory::AudioEngine, lastError);
     return;
   }
 
@@ -807,15 +821,8 @@ void CommandDispatcher::fireStandbyCue(int autoContinueDepth)
   lastError.clear();
   if (autoContinueDepth == 0)
     rememberManualGoLaunch({ req->cueId });
-  rememberFollow(req->cueId, playedTransition, regionLoop, req->generation);
-
-  // Um salto. Se a standby não avançou (fim da lista), não se volta a tocar a mesma cue.
-  if (playedTransition == "AutoContinue"
-      && autoContinueDepth < 1
-      && scheduler->standbyIndex() != indexBefore
-      && scheduler->currentGeneration() == req->generation
-      && ! engine->isPanicked())
-    fireStandbyCue(autoContinueDepth + 1);
+  // Entrada da cue seguinte (não a «saída» desta).
+  armNextEntryAfterFire(req->cueId, regionLoop, req->generation, autoContinueDepth, false);
 }
 
 bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& childCueIds,
@@ -930,27 +937,11 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
   if (engine->isPanicked() || scheduler->currentGeneration() != generation)
     return true;
 
-  // AutoFollow: a standby fica no grupo. A seguinte parte só quando o
-  // último filho armado acaba sozinho. Sem filhos de áudio não há fim
-  // natural, por isso a standby avança como Manual e não dispara nada.
-  // Um filho em loop nunca acaba sozinho, e o seguimento do grupo fica à espera.
-  const bool followWhenLastChildEnds = canonicalTransition(groupTransition) == "AutoFollow"
-                                        && groupId.isNotEmpty()
-                                        && ! launches.empty();
-  if (followWhenLastChildEnds)
-  {
-    for (const auto& launch : launches)
-    {
-      followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
-                                      [&](const FollowArm& arm) { return arm.cueId == launch.cueId; }),
-                       followArms.end());
-      followArms.push_back({ launch.cueId, generation, groupId });
-    }
-  }
-  else
-  {
+  // Standby avança para a cue a seguir ao grupo. A ENTRADA dessa cue decide:
+  // Follow → armar filhos; Continue → disparar já; GO → esperar.
+  (void) groupTransition;
+  if (indexBefore + 1 < scheduler->cueCount())
     scheduler->armStandby(indexBefore + 1);
-  }
 
   lastGeneration = generation;
   lastError.clear();
@@ -961,6 +952,23 @@ bool CommandDispatcher::fireParallelGroup(const std::vector<juce::String>& child
       ids.push_back(launch.cueId);
     if (! ids.empty())
       rememberManualGoLaunch(ids, groupId.isNotEmpty() ? groupId : ids.front());
+  }
+
+  const auto* next = scheduler->standbyCue();
+  const auto nextEntry = next != nullptr ? entryModeForCueId(next->id) : juce::String("Manual");
+  if (nextEntry == "AutoFollow" && groupId.isNotEmpty() && ! launches.empty())
+  {
+    for (const auto& launch : launches)
+    {
+      followArms.erase(std::remove_if(followArms.begin(), followArms.end(),
+                                      [&](const FollowArm& arm) { return arm.cueId == launch.cueId; }),
+                       followArms.end());
+      followArms.push_back({ launch.cueId, generation, groupId });
+    }
+  }
+  else if (nextEntry == "AutoContinue")
+  {
+    fireStandbyCue(1);
   }
   return true;
 }
@@ -1229,12 +1237,123 @@ void CommandDispatcher::rememberFollow(const juce::String& cueId,
     followArms.push_back({ cueId, generation });
 }
 
+void CommandDispatcher::rememberEntryDelay(const juce::String& cueId, std::uint64_t generation)
+{
+  clearEntryDelayArm(cueId);
+  if (cueId.isNotEmpty())
+    entryDelayArms.push_back({ cueId, generation });
+}
+
+void CommandDispatcher::clearEntryDelayArm(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return;
+  entryDelayArms.erase(std::remove_if(entryDelayArms.begin(), entryDelayArms.end(),
+                                      [&](const EntryDelayArm& arm) { return arm.cueId == cueId; }),
+                       entryDelayArms.end());
+}
+
+juce::String CommandDispatcher::entryModeForCueId(const juce::String& cueId) const
+{
+  if (store != nullptr)
+  {
+    for (const auto& cue : store->getProject().cues)
+      if (cue.id == cueId)
+        return canonicalTransition(cue.transition);
+  }
+  if (scheduler != nullptr)
+  {
+    if (const auto* st = scheduler->standbyCue(); st != nullptr && st->id == cueId)
+      return canonicalTransition(st->transition);
+    if (const auto* sel = scheduler->selectedCue(); sel != nullptr && sel->id == cueId)
+      return canonicalTransition(sel->transition);
+  }
+  return "Manual";
+}
+
+void CommandDispatcher::armNextEntryAfterFire(const juce::String& firedCueId,
+                                              bool firedLoop,
+                                              std::uint64_t generation,
+                                              int autoContinueDepth,
+                                              bool firedAlreadyEnded)
+{
+  if (scheduler == nullptr || engine == nullptr || firedCueId.isEmpty())
+    return;
+  if (engine->isPanicked() || scheduler->currentGeneration() != generation)
+    return;
+
+  const auto* next = scheduler->standbyCue();
+  if (next == nullptr)
+    return;
+
+  const auto entry = entryModeForCueId(next->id);
+  double entryDelaySec = next->entryDelaySec;
+  if (store != nullptr)
+  {
+    for (const auto& cue : store->getProject().cues)
+    {
+      if (cue.id == next->id)
+      {
+        entryDelaySec = cue.entryDelaySec;
+        break;
+      }
+    }
+  }
+
+  // Continue, ou TIME com atraso 0: mesma batida do GO.
+  // Follow em cue instantânea (já «acabou»): idem.
+  if (entry == "AutoContinue"
+      || (entry == "Time" && entryDelaySec <= 0.0)
+      || (entry == "AutoFollow" && firedAlreadyEnded))
+  {
+    if (autoContinueDepth < 1)
+      fireStandbyCue(autoContinueDepth + 1);
+    return;
+  }
+
+  // TIME com atraso: wait no motor; ao fim dispara se a standby ainda for esta cue.
+  if (entry == "Time" && entryDelaySec > 0.0)
+  {
+    rememberEntryDelay(next->id, generation);
+    engine->armWait(next->id, entryDelaySec);
+    return;
+  }
+
+  // Follow: a próxima entra quando a cue disparada acabar sozinha.
+  if (entry == "AutoFollow" && ! firedLoop)
+    rememberFollow(firedCueId, "AutoFollow", false, generation);
+}
+
 void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
 {
   if (scheduler == nullptr || engine == nullptr || store == nullptr || cueId.isEmpty())
     return;
   if (engine->isPanicked())
     return;
+
+  // Fim do atraso TIME: dispara a cue se ainda estiver em standby.
+  {
+    const auto generation = scheduler->currentGeneration();
+    bool entryDelayMatched = false;
+    entryDelayArms.erase(std::remove_if(entryDelayArms.begin(), entryDelayArms.end(),
+                                        [&](const EntryDelayArm& arm)
+                                        {
+                                          if (arm.cueId != cueId)
+                                            return false;
+                                          if (arm.generation == generation)
+                                            entryDelayMatched = true;
+                                          return true;
+                                        }),
+                         entryDelayArms.end());
+    if (entryDelayMatched)
+    {
+      const auto* st = scheduler->standbyCue();
+      if (st != nullptr && st->id == cueId)
+        fireStandbyCue();
+      return;
+    }
+  }
+
   if (continuePlaylist(cueId))
     return;
   if (continueSequentialGroup(cueId))
@@ -1266,68 +1385,12 @@ void CommandDispatcher::onVoiceEndedNaturally(const juce::String& cueId)
     return;
   }
 
-  const auto& cues = store->getProject().cues;
-  int index = -1;
-  for (int i = 0; i < (int) cues.size(); ++i)
-  {
-    if (cues[(size_t) i].id == cueId)
-    {
-      index = i;
-      break;
-    }
-  }
-  if (index < 0 || index + 1 >= (int) cues.size())
+  // Entrada Follow: a standby já aponta para a cue que deve entrar.
+  if (scheduler->standbyCue() == nullptr)
     return;
-
-  const auto& ended = cues[(size_t) index];
-  if (ended.loop || canonicalTransition(ended.transition) != "AutoFollow")
+  const auto entry = entryModeForCueId(scheduler->standbyCue()->id);
+  if (entry != "AutoFollow")
     return;
-
-  const auto& next = cues[(size_t) (index + 1)];
-  if (next.type.equalsIgnoreCase("Playlist") && ! isDeferredCueType(ended.type))
-  {
-    const int previous = scheduler->standbyIndex();
-    scheduler->armStandby(index + 1);
-    const auto* armedPlaylist = scheduler->standbyCue();
-    if (armedPlaylist == nullptr || armedPlaylist->id != next.id)
-    {
-      scheduler->armStandby(previous);
-      return;
-    }
-    fireStandbyCue();
-    return;
-  }
-  if (isDeferredCueType(next.type) || isDeferredCueType(ended.type))
-    return;
-
-  const bool nextWithoutMedia = cueDoesNotPlayFile(next.type);
-  if (! nextWithoutMedia)
-  {
-    juce::String mediaPath = next.mediaPath;
-    if (mediaPath.isEmpty())
-    {
-      lastError = cuedeck::u8s(u8"A cue em standby não tem ficheiro.");
-      return;
-    }
-    auto path = juce::File(mediaPath);
-    if (! path.existsAsFile())
-      path = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
-    if (! path.existsAsFile())
-    {
-      lastError = cuedeck::u8s(u8"Ficheiro em falta: ") + mediaPath;
-      return;
-    }
-  }
-
-  const int previous = scheduler->standbyIndex();
-  scheduler->armStandby(index + 1);
-  const auto* armed = scheduler->standbyCue();
-  if (armed == nullptr || armed->id != next.id || isDeferredCueType(armed->type))
-  {
-    scheduler->armStandby(previous);
-    return;
-  }
-
   fireStandbyCue();
 }
 

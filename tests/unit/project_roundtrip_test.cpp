@@ -41,7 +41,9 @@ int main()
       return 1;
     }
     const auto& sends = restored.cues.front().busSends;
-    if (sends.size() != 2 || sends[0].gainDb != -3.0 || sends[1].gainDb != -9.0
+    // updateSelectedCueGainFade só altera gainDb da cue (não espelha para busSends).
+    if (sends.size() != 2 || sends[0].gainDb != -6.0 || sends[1].gainDb != -12.0
+        || std::abs(restored.cues.front().gainDb - (-3.0)) > 1.0e-9
         || restored.buses.front().name != "Sala principal"
         || restored.routing.front().deviceEndpointId != "dev.slot.0"
         || restored.routing.front().channels != std::vector<int>({ 2, 3 }))
@@ -210,6 +212,41 @@ int main()
     {
       std::cerr << "cycleCueTransition falhou\n";
       return 1;
+    }
+    // Manual → Continue → Follow → TIME → Manual; TIME + entryDelaySec persistem.
+    {
+      const auto tid = mut.getProject().cues.front().id;
+      if (! mut.cycleCueTransition(tid)
+          || mut.getProject().cues.front().transition != "AutoFollow"
+          || ! mut.cycleCueTransition(tid)
+          || mut.getProject().cues.front().transition != "Time"
+          || ! mut.updateCueRegion(tid, 0.0, 0.0, 0.0, 0.0, false, "Time", 0.0)
+          || std::abs(mut.getProject().cues.front().entryDelaySec) > 1.0e-9)
+      {
+        std::cerr << "cycle TIME / entryDelay 0 (≡ Continue) falhou\n";
+        return 1;
+      }
+      if (! mut.updateCueRegion(tid, 0.0, 0.0, 0.0, 0.0, false, "Time", 2.5)
+          || std::abs(mut.getProject().cues.front().entryDelaySec - 2.5) > 1.0e-9)
+      {
+        std::cerr << "updateCueRegion entryDelaySec falhou\n";
+        return 1;
+      }
+      juce::String rtReason;
+      cuedeck::persistence::ProjectStore rtCopy;
+      if (! rtCopy.fromVar(mut.toVar(), rtReason)
+          || rtCopy.getProject().cues.front().transition != "Time"
+          || std::abs(rtCopy.getProject().cues.front().entryDelaySec - 2.5) > 1.0e-9)
+      {
+        std::cerr << "entryDelaySec não sobreviveu ao toVar/fromVar\n";
+        return 1;
+      }
+      if (! mut.cycleCueTransition(tid)
+          || mut.getProject().cues.front().transition != "Manual")
+      {
+        std::cerr << "cycle TIME → Manual falhou\n";
+        return 1;
+      }
     }
     if (! mut.removeCue(id) || mut.getProject().cues.size() != before)
     {

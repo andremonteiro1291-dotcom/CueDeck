@@ -281,7 +281,7 @@ juce::String RemoteFailoverTransport::statusText() const
   juce::String link = connected_.load() ? cuedeck::u8s(u8"ligado")
                                         : cuedeck::u8s(u8"à espera");
   const auto ms = msSinceLastHeartbeat();
-  juce::String hb = ms < 0 ? "—" : (juce::String((int) ms) + " ms");
+  juce::String hb = ms < 0 ? cuedeck::u8s(u8"—") : (juce::String((int) ms) + " ms");
   juce::String diverge;
   if (peerProjectHash_.isNotEmpty() && projectHash_.isNotEmpty()
       && peerProjectHash_ != projectHash_)

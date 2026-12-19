@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include "app/Utf8.h"
 
 #include <functional>
 #include <map>
@@ -12,7 +13,7 @@ namespace cuedeck::app
 struct LanguageInfo
 {
   juce::String code;       // ex. "pt-PT"
-  juce::String nativeName; // ex. "Português (Portugal)"
+  juce::String nativeName; // ex. Português (Portugal)
 };
 
 /**

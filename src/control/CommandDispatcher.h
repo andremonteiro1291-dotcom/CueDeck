@@ -71,19 +71,26 @@ private:
                  const juce::String& label, double gainDb, const juce::String& cueId,
                  const cuedeck::audio::PlayRegion& region, juce::String& error);
   bool timecodeEnabled = true;
-  /** Dispara a cue em standby uma vez. Sem ficheiro, ou com ficheiro em falta, não arma nem avança.
-      Áudio AutoContinue, depois de tocar, dispara a standby seguinte no mesmo GO.
-      autoContinueDepth limita esse salto a um: a cue seguinte não puxa outra por AutoContinue de áudio. */
+  /** Dispara a cue em standby. Continue/Follow referem-se à ENTRADA da cue
+      seguinte (não à saída desta). autoContinueDepth limita Continue em cadeia. */
   void fireStandbyCue(int autoContinueDepth = 0);
   /** Grupo paralelo. Devolve true se o tipo era Group e o GO ficou tratado.
-      AutoFollow não avança já: cada filho fica armado e a seguinte só parte
-      quando o último desses filhos acaba sozinho. */
+      Se a cue a seguir ao grupo tiver entrada Follow, os filhos ficam armados
+      e essa cue só parte quando o último filho acaba sozinho. */
   bool fireParallelGroup(const std::vector<juce::String>& childCueIds,
                          int indexBefore,
                          const juce::String& groupId,
                          const juce::String& groupTransition);
-  /** Último filho armado do grupo: avança a standby e dispara a cue seguinte. */
+  /** Último filho armado do grupo: dispara a cue em standby (entrada Follow). */
   void fireGroupFollowIfLast(const juce::String& groupId, std::uint64_t generation);
+  /** Após disparar `firedCueId`: lê a entrada da standby (próxima) e aplica
+      Continue/TIME 0 (mesmo GO), TIME>0 (armWait), ou Follow (fim natural).
+      Instantâneas: Follow≈Continue. */
+  void armNextEntryAfterFire(const juce::String& firedCueId,
+                             bool firedLoop,
+                             std::uint64_t generation,
+                             int autoContinueDepth,
+                             bool firedAlreadyEnded = false);
   /** Playlist: primeiro filho agora; os seguintes quando o anterior acaba sozinho. */
   bool firePlaylist(const std::vector<juce::String>& childCueIds, int indexBefore);
   bool continuePlaylist(const juce::String& endedCueId);
@@ -92,6 +99,9 @@ private:
   bool continueSequentialGroup(const juce::String& endedCueId);
   void onVoiceEndedNaturally(const juce::String& cueId);
   void rememberFollow(const juce::String& cueId, const juce::String& transition, bool loop, std::uint64_t generation);
+  void rememberEntryDelay(const juce::String& cueId, std::uint64_t generation);
+  void clearEntryDelayArm(const juce::String& cueId);
+  juce::String entryModeForCueId(const juce::String& cueId) const;
   bool acceptGoDebounce();
   void applyStopPreviousOnGo(const juce::String& newCueId, double newFadeInSec,
                              double& effectiveFadeInSec);
@@ -102,6 +112,13 @@ private:
     std::uint64_t generation = 0;
     /** Grupo paralelo em AutoFollow. Vazio = seguimento da própria cue. */
     juce::String groupId;
+  };
+
+  /** Atraso TIME: wait no motor com o id da cue em standby; ao fim dispara se ainda for a standby. */
+  struct EntryDelayArm
+  {
+    juce::String cueId;
+    std::uint64_t generation = 0;
   };
 
   struct PlaylistChain
@@ -130,6 +147,7 @@ private:
   int goDebounceMs = 250;
   std::int64_t lastGoAcceptedMs = 0;
   std::vector<FollowArm> followArms;
+  std::vector<EntryDelayArm> entryDelayArms;
   std::optional<PlaylistChain> playlistChain;
   std::optional<GroupSequentialChain> groupSequentialChain;
 

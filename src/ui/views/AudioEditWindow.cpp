@@ -2,12 +2,41 @@
 #include "audio/AudioEditCache.h"
 #include "app/Utf8.h"
 #include "ui/LookAndFeelTokens.h"
+#include "ui/TimeFormat.h"
 
 namespace cuedeck::ui
 {
 namespace
 {
 constexpr int kBins = 1024;
+
+void drawEdgeHandle(juce::Graphics& g, float x, float height, juce::Colour colour, bool isStart)
+{
+  // Padrão visual tipo sample editors MIT: linha + «orelha» triangular no topo.
+  g.setColour(colour.withAlpha(0.95f));
+  g.drawLine(x, 0.0f, x, height, 2.0f);
+
+  juce::Path ear;
+  const float earH = 10.0f;
+  const float earW = 8.0f;
+  if (isStart)
+  {
+    ear.startNewSubPath(x, 0.0f);
+    ear.lineTo(x + earW, 0.0f);
+    ear.lineTo(x, earH);
+  }
+  else
+  {
+    ear.startNewSubPath(x, 0.0f);
+    ear.lineTo(x - earW, 0.0f);
+    ear.lineTo(x, earH);
+  }
+  ear.closeSubPath();
+  g.fillPath(ear);
+
+  // Base pequena para grip.
+  g.fillRoundedRectangle(isStart ? x : x - 4.0f, height - 8.0f, 4.0f, 8.0f, 1.5f);
+}
 }
 
 AudioEditWindow::WaveformCanvas::WaveformCanvas()
@@ -31,6 +60,7 @@ void AudioEditWindow::WaveformCanvas::setMedia(const juce::File& file)
     mins.clear();
     maxs.clear();
   }
+  playheadSample = -1;
   if (file.existsAsFile())
     startThread(juce::Thread::Priority::background);
   repaint();
@@ -38,8 +68,8 @@ void AudioEditWindow::WaveformCanvas::setMedia(const juce::File& file)
 
 void AudioEditWindow::WaveformCanvas::setSelection(int64_t start, int64_t end, int sr, int64_t total)
 {
-  selStart = start;
-  selEnd = end;
+  selStart = juce::jmin(start, end);
+  selEnd = juce::jmax(start, end);
   sampleRate = juce::jmax(1, sr);
   totalSamples = juce::jmax<int64_t>(1, total);
   if (viewEnd <= viewStart || viewEnd > totalSamples)
@@ -47,6 +77,12 @@ void AudioEditWindow::WaveformCanvas::setSelection(int64_t start, int64_t end, i
     viewStart = 0;
     viewEnd = totalSamples;
   }
+  repaint();
+}
+
+void AudioEditWindow::WaveformCanvas::setPlayheadSample(int64_t sample)
+{
+  playheadSample = sample;
   repaint();
 }
 
@@ -140,6 +176,25 @@ float AudioEditWindow::WaveformCanvas::xAtSample(int64_t s) const
   return t * (float) getWidth();
 }
 
+AudioEditWindow::WaveformCanvas::DragMode AudioEditWindow::WaveformCanvas::hitTestEdge(float x) const
+{
+  const float x0 = xAtSample(selStart);
+  const float x1 = xAtSample(selEnd);
+  const float d0 = std::abs(x - x0);
+  const float d1 = std::abs(x - x1);
+  if (d0 <= kHandleHitPx && d0 <= d1)
+    return DragMode::moveStart;
+  if (d1 <= kHandleHitPx)
+    return DragMode::moveEnd;
+  return DragMode::none;
+}
+
+void AudioEditWindow::WaveformCanvas::notifySelection()
+{
+  if (onSelectionChanged)
+    onSelectionChanged(selStart, selEnd);
+}
+
 void AudioEditWindow::WaveformCanvas::paint(juce::Graphics& g)
 {
   g.fillAll(tokens::surface);
@@ -167,6 +222,7 @@ void AudioEditWindow::WaveformCanvas::paint(juce::Graphics& g)
   const float mid = (float) getHeight() * 0.5f;
   const float amp = (float) getHeight() * 0.42f;
   const int w = getWidth();
+  const float h = (float) getHeight();
   juce::Path path;
   bool started = false;
   for (int x = 0; x < w; ++x)
@@ -197,28 +253,79 @@ void AudioEditWindow::WaveformCanvas::paint(juce::Graphics& g)
   g.setColour(tokens::accent.withAlpha(0.85f));
   g.strokePath(path, juce::PathStrokeType(1.0f));
 
-  // Selecção.
   const float x0 = xAtSample(selStart);
   const float x1 = xAtSample(selEnd);
-  g.setColour(tokens::accent.withAlpha(0.22f));
-  g.fillRect(juce::Rectangle<float>(juce::jmin(x0, x1), 0.0f, std::abs(x1 - x0), (float) getHeight()));
+  const float left = juce::jmin(x0, x1);
+  const float right = juce::jmax(x0, x1);
+
+  // Fora da região — escurecido (feedback claro do intervalo activo).
+  g.setColour(tokens::background.withAlpha(0.55f));
+  if (left > 0.0f)
+    g.fillRect(0.0f, 0.0f, left, h);
+  if (right < (float) w)
+    g.fillRect(right, 0.0f, (float) w - right, h);
+
+  // Interior da região.
+  g.setColour(tokens::accent.withAlpha(0.14f));
+  g.fillRect(left, 0.0f, juce::jmax(1.0f, right - left), h);
+
+  // Handles: início = accent (ciano), fim = warning (âmbar).
+  drawEdgeHandle(g, x0, h, tokens::accent, true);
+  drawEdgeHandle(g, x1, h, tokens::warning, false);
+
+  g.setColour(tokens::accent);
+  g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+  g.drawText("IN", juce::Rectangle<float>(x0 + 4.0f, 2.0f, 28.0f, 12.0f),
+             juce::Justification::centredLeft, false);
+  g.setColour(tokens::warning);
+  g.drawText("OUT", juce::Rectangle<float>(x1 - 32.0f, 2.0f, 30.0f, 12.0f),
+             juce::Justification::centredRight, false);
+
+  // Playhead (seek) — independente da região.
+  if (playheadSample >= 0 && playheadSample <= totalSamples)
+  {
+    const float xp = xAtSample(playheadSample);
+    g.setColour(tokens::playing);
+    g.drawLine(xp, 0.0f, xp, h, 1.5f);
+  }
 }
 
 void AudioEditWindow::WaveformCanvas::mouseDown(const juce::MouseEvent& e)
 {
-  selStart = sampleAtX((float) e.x);
-  selEnd = selStart;
-  if (onSelectionChanged)
-    onSelectionChanged(selStart, selEnd);
+  // Só handles IN/OUT — sem criar região por arrasto livre.
+  dragMode = hitTestEdge((float) e.x);
   repaint();
 }
 
 void AudioEditWindow::WaveformCanvas::mouseDrag(const juce::MouseEvent& e)
 {
-  selEnd = sampleAtX((float) e.x);
-  if (onSelectionChanged)
-    onSelectionChanged(juce::jmin(selStart, selEnd), juce::jmax(selStart, selEnd));
+  if (dragMode == DragMode::none || dragMode == DragMode::create)
+    return;
+  const int64_t s = juce::jlimit<int64_t>(0, totalSamples, sampleAtX((float) e.x));
+  if (dragMode == DragMode::moveStart)
+    selStart = juce::jlimit<int64_t>(0, selEnd, s);
+  else if (dragMode == DragMode::moveEnd)
+    selEnd = juce::jlimit<int64_t>(selStart, totalSamples, s);
+  notifySelection();
   repaint();
+}
+
+void AudioEditWindow::WaveformCanvas::mouseUp(const juce::MouseEvent&)
+{
+  if (selEnd < selStart)
+    std::swap(selStart, selEnd);
+  if (selEnd == selStart && totalSamples > 0)
+    selEnd = juce::jmin(totalSamples, selStart + juce::jmax<int64_t>(1, sampleRate / 100));
+  dragMode = DragMode::none;
+  notifySelection();
+  repaint();
+}
+
+void AudioEditWindow::WaveformCanvas::mouseMove(const juce::MouseEvent& e)
+{
+  const auto hit = hitTestEdge((float) e.x);
+  setMouseCursor(hit != DragMode::none ? juce::MouseCursor::LeftRightResizeCursor
+                                       : juce::MouseCursor::NormalCursor);
 }
 
 void AudioEditWindow::WaveformCanvas::mouseWheelMove(const juce::MouseEvent& e,
@@ -227,7 +334,7 @@ void AudioEditWindow::WaveformCanvas::mouseWheelMove(const juce::MouseEvent& e,
   const auto span = juce::jmax<int64_t>(1, viewEnd - viewStart);
   const double factor = wheel.deltaY > 0 ? 0.8 : 1.25;
   auto newSpan = (int64_t) std::llround((double) span * factor);
-  newSpan = juce::jlimit<int64_t>(sampleRate / 10, totalSamples, newSpan); // min ~0.1 s
+  newSpan = juce::jlimit<int64_t>(sampleRate / 10, totalSamples, newSpan);
   const int64_t centre = sampleAtX((float) e.x);
   viewStart = juce::jlimit<int64_t>(0, totalSamples - newSpan, centre - newSpan / 2);
   viewEnd = viewStart + newSpan;
@@ -249,6 +356,35 @@ AudioEditWindow::Content::Content()
 
   selectionLabel.setColour(juce::Label::textColourId, textSecondary);
   addAndMakeVisible(selectionLabel);
+
+  seekLabel.setText(cuedeck::u8s(u8"Posição"), juce::dontSendNotification);
+  seekLabel.setColour(juce::Label::textColourId, textSecondary);
+  seekLabel.setFont(juce::FontOptions(12.0f));
+  addAndMakeVisible(seekLabel);
+
+  seekSlider.setRange(0.0, 1.0, 0.0);
+  seekSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+  seekSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 72, 22);
+  seekSlider.setColour(juce::Slider::backgroundColourId, surface);
+  seekSlider.setColour(juce::Slider::trackColourId, playing);
+  seekSlider.setColour(juce::Slider::thumbColourId, text);
+  seekSlider.setColour(juce::Slider::textBoxTextColourId, text);
+  seekSlider.setColour(juce::Slider::textBoxBackgroundColourId, background);
+  seekSlider.setColour(juce::Slider::textBoxOutlineColourId, border);
+  seekSlider.textFromValueFunction = [](double v) { return formatDurationClock(v); };
+  seekSlider.valueFromTextFunction = [](const juce::String& t) { return parseDurationClock(t); };
+  seekSlider.setTooltip(cuedeck::u8s(
+      u8"Barra de posição (seek) — independente da região IN/OUT. Clique ou arraste."));
+  seekSlider.onValueChange = [this]
+  {
+    if (suppressSeek)
+      return;
+    const double sr = juce::jmax(1, doc.sampleRate);
+    const auto sample = (int64_t) std::llround(seekSlider.getValue() * sr);
+    waveform.setPlayheadSample(juce::jlimit<int64_t>(0, doc.totalSamples(), sample));
+  };
+  addAndMakeVisible(seekSlider);
+
   addAndMakeVisible(waveform);
   waveform.onSelectionChanged = [this](int64_t a, int64_t b)
   {
@@ -266,7 +402,13 @@ AudioEditWindow::Content::Content()
   cancelBtn.setButtonText(cuedeck::u8s(u8"Cancelar"));
   exportBtn.setButtonText(cuedeck::u8s(u8"Exportar WAV"));
 
-  for (auto* b : { &removeBtn, &silenceBtn, &keepBtn, &gainBtn, &undoBtn, &applyBtn, &cancelBtn, &exportBtn })
+  removeBtn.setTooltip(cuedeck::u8s(u8"Remove a região IN–OUT"));
+  silenceBtn.setTooltip(cuedeck::u8s(u8"Silencia a região IN–OUT"));
+  keepBtn.setTooltip(cuedeck::u8s(u8"Mantém só a região IN–OUT"));
+  gainBtn.setTooltip(cuedeck::u8s(u8"Aplica −6 dB na região IN–OUT"));
+
+  for (auto* b : { &removeBtn, &silenceBtn, &keepBtn, &gainBtn,
+                   &undoBtn, &applyBtn, &cancelBtn, &exportBtn })
   {
     style(*b);
     addAndMakeVisible(*b);
@@ -286,6 +428,7 @@ AudioEditWindow::Content::Content()
     selStart = 0;
     selEnd = doc.totalSamples();
     waveform.setSelection(selStart, selEnd, doc.sampleRate, doc.totalSamples());
+    syncSeekFromPlayhead(false);
     updateSelectionLabels();
     repaint();
   };
@@ -320,11 +463,16 @@ void AudioEditWindow::Content::resized()
   area.removeFromTop(8);
   auto buttons = area.removeFromBottom(36);
   area.removeFromBottom(8);
+  auto seekRow = area.removeFromBottom(28);
+  area.removeFromBottom(8);
   waveform.setBounds(area);
+
+  seekLabel.setBounds(seekRow.removeFromLeft(64));
+  seekSlider.setBounds(seekRow);
 
   const int gap = 6;
   const int n = 8;
-  const int w = juce::jmax(70, (buttons.getWidth() - gap * (n - 1)) / n);
+  const int w = juce::jmax(64, (buttons.getWidth() - gap * (n - 1)) / n);
   auto place = [&](juce::TextButton& b)
   {
     b.setBounds(buttons.removeFromLeft(w));
@@ -359,9 +507,10 @@ void AudioEditWindow::Content::load(const cuedeck::persistence::CueDefinition& c
 
   selStart = 0;
   selEnd = doc.totalSamples();
-  titleLabel.setText(cue.number + " — " + cue.name, juce::dontSendNotification);
+  titleLabel.setText(cue.number + cuedeck::u8s(u8" — ") + cue.name, juce::dontSendNotification);
   waveform.setMedia(mediaFile);
   waveform.setSelection(selStart, selEnd, doc.sampleRate, doc.totalSamples());
+  syncSeekFromPlayhead(false);
   updateSelectionLabels();
   repaint();
 }
@@ -373,15 +522,27 @@ void AudioEditWindow::Content::pushUndo()
     undoStack.erase(undoStack.begin());
 }
 
+void AudioEditWindow::Content::syncSeekFromPlayhead(bool /*notify*/)
+{
+  const double dur = juce::jmax(0.001, doc.durationSec());
+  suppressSeek = true;
+  seekSlider.setRange(0.0, dur, 0.001);
+  seekSlider.setValue(0.0, juce::dontSendNotification);
+  waveform.setPlayheadSample(0);
+  suppressSeek = false;
+}
+
 void AudioEditWindow::Content::updateSelectionLabels()
 {
   const double sr = juce::jmax(1, doc.sampleRate);
   const double a = (double) selStart / sr;
   const double b = (double) selEnd / sr;
   selectionLabel.setText(
-    cuedeck::u8s(u8"Selecção: ") + juce::String(a, 3) + " s → " + juce::String(b, 3)
-      + " s  |  " + cuedeck::u8s(u8"Duração editada: ") + juce::String(doc.durationSec(), 3) + " s"
-      + cuedeck::u8s(u8"  (roda = zoom)"),
+    cuedeck::u8s(u8"IN ") + formatDurationClock(a) + "  ·  "
+      + cuedeck::u8s(u8"OUT ") + formatDurationClock(b) + "  ·  "
+      + cuedeck::u8s(u8"Δ ") + formatDurationClock(juce::jmax(0.0, b - a)) + "  |  "
+      + cuedeck::u8s(u8"Duração: ") + formatDurationClock(doc.durationSec())
+      + cuedeck::u8s(u8"  (roda = zoom · só handles IN/OUT)"),
     juce::dontSendNotification);
 }
 
@@ -399,6 +560,7 @@ void AudioEditWindow::Content::applyOp(bool (*op)(cuedeck::audio::AudioEditDocum
   selStart = 0;
   selEnd = doc.totalSamples();
   waveform.setSelection(selStart, selEnd, doc.sampleRate, doc.totalSamples());
+  syncSeekFromPlayhead(false);
   updateSelectionLabels();
   repaint();
 }
@@ -425,8 +587,8 @@ AudioEditWindow::AudioEditWindow()
   setUsingNativeTitleBar(true);
   setResizable(true, true);
   setContentNonOwned(&content, false);
-  content.setSize(880, 480);
-  setContentComponentSize(880, 480);
+  content.setSize(880, 520);
+  setContentComponentSize(880, 520);
 
   content.onApplyClicked = [this]
   {

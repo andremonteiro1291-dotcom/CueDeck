@@ -12,6 +12,7 @@ juce::var UiWindowStateStore::toVar(const UiWindowState& state)
   o->setProperty("inspectorOpen", state.inspectorOpen);
   o->setProperty("mixerOpen", state.mixerOpen);
   o->setProperty("libraryWidth", state.libraryWidth);
+  o->setProperty("libraryHeight", state.libraryHeight);
   o->setProperty("inspectorWidth", state.inspectorWidth);
   o->setProperty("mixerHeight", state.mixerHeight);
   o->setProperty("windowX", state.windowX);
@@ -34,7 +35,8 @@ UiWindowState UiWindowStateStore::fromVar(const juce::var& v)
   s.libraryOpen = (bool) v.getProperty("libraryOpen", false);
   s.inspectorOpen = (bool) v.getProperty("inspectorOpen", true);
   s.mixerOpen = (bool) v.getProperty("mixerOpen", false);
-  s.libraryWidth = juce::jlimit(180, 500, (int) v.getProperty("libraryWidth", 240));
+  s.libraryWidth = juce::jlimit(160, 640, (int) v.getProperty("libraryWidth", 240));
+  s.libraryHeight = juce::jlimit(120, 480, (int) v.getProperty("libraryHeight", 200));
   s.inspectorWidth = juce::jlimit(260, 600, (int) v.getProperty("inspectorWidth", 360));
   s.mixerHeight = juce::jlimit(150, 500, (int) v.getProperty("mixerHeight", 236));
   s.windowX = (int) v.getProperty("windowX", -1);

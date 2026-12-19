@@ -40,7 +40,7 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
   };
 
   std::vector<PadDefinition> result;
-  for (int i = 0; i < 12; ++i)
+  for (int i = 0; i < kPadsPerPage; ++i)
   {
     PadDefinition p;
     p.number = i + 1;
@@ -61,12 +61,12 @@ std::vector<PadDefinition> PadBank::makeDemoPads()
     "assets/demo/tema_a.wav", "assets/demo/tema_b.wav", "assets/demo/aplauso.wav",
     "assets/demo/abertura.wav", "assets/demo/ambiente_sala.wav", "assets/demo/saida_cena.wav"
   };
-  for (int i = 0; i < 12; ++i)
+  for (int i = 0; i < kPadsPerPage; ++i)
   {
     PadDefinition p;
-    p.number = 13 + i;
+    p.number = kPadsPerPage + 1 + i;
     p.id = "pad." + juce::String(p.number);
-    p.name = "Pad " + juce::String(13 + i);
+    p.name = "Pad " + juce::String(kPadsPerPage + 1 + i);
     p.mediaPath = page2Media[i];
     p.busId = "bus.pa";
     p.colourHex = "354152";
@@ -97,13 +97,21 @@ void PadBank::setPads(std::vector<PadDefinition> next)
   for (auto& p : next)
     ensurePadId(p);
   pads = std::move(next);
+  page = juce::jlimit(0, juce::jmax(0, pageCount() - 1), page);
+}
+
+int PadBank::pageCount() const noexcept
+{
+  if (pads.empty())
+    return 1;
+  return juce::jmax(1, ((int) pads.size() + kPadsPerPage - 1) / kPadsPerPage);
 }
 
 std::vector<PadDefinition> PadBank::padsForCurrentPage() const
 {
   std::vector<PadDefinition> out;
-  const int start = page * 12;
-  for (int i = 0; i < 12; ++i)
+  const int start = page * kPadsPerPage;
+  for (int i = 0; i < kPadsPerPage; ++i)
   {
     const int idx = start + i;
     if (idx < (int) pads.size())

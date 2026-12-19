@@ -38,6 +38,14 @@ public:
   /** Regista uma ação em linguagem natural. */
   static void log(DebugCategory category, const juce::String& naturalLanguageMessage);
 
+  /**
+   * Ciclo de vida da app (arranque / fecho). Espelha em debug_console.log e lifecycle.log.
+   * Se withBacktrace=true, anexa SystemStats::getStackBacktrace().
+   */
+  static void logLifecycle(const juce::String& phase,
+                           const juce::String& detail = {},
+                           bool withBacktrace = false);
+
   void clear();
   /** Cópia ordenada (mais antigo → mais recente). */
   std::vector<DebugEvent> snapshot() const;

@@ -4,11 +4,13 @@
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
 #include "ui/LookAndFeelTokens.h"
+#include "ui/TimeFormat.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace cuedeck::ui
 {
@@ -38,6 +40,8 @@ constexpr int kAddMemberH = 32;
 constexpr int kSwatchH = 22;
 constexpr int kNotesH = 44;
 constexpr double kSecondsMatch = 0.001;
+/** Tolerância para texto M:SS.d vs valor preciso (arredonda a décimos). */
+constexpr double kSecondsDisplayMatch = 0.06;
 constexpr double kFadeMatch = 0.05;
 
 
@@ -63,15 +67,12 @@ juce::String groupModeFromItem(int itemId)
 
 double parseSeconds(const juce::String& text)
 {
-  auto trimmed = text.trim().replaceCharacter(',', '.');
-  if (trimmed.isEmpty())
-    return 0.0;
-  return juce::jmax(0.0, trimmed.getDoubleValue());
+  return parseDurationClock(text);
 }
 
 juce::String formatSeconds(double sec)
 {
-  return juce::String(juce::jmax(0.0, sec), 2);
+  return formatDurationClock(sec);
 }
 
 void normaliseSecondsEditor(juce::TextEditor& editor)
@@ -102,14 +103,7 @@ bool sameSends(const std::vector<cuedeck::persistence::BusSend>& a,
 
 int transitionToId(const juce::String& key)
 {
-  if (key.equalsIgnoreCase("AutoContinue") || key.equalsIgnoreCase("Auto-Continue"))
-    return 2;
-  if (key.equalsIgnoreCase("AutoFollow") || key.equalsIgnoreCase("Auto-Follow")
-      || key.equalsIgnoreCase("Follow"))
-    return 3;
-  if (key.isEmpty() || key.equalsIgnoreCase("Manual"))
-    return 1;
-  return 99;
+  return cue_entry::idForKey(key);
 }
 
 bool isChildListType(const juce::String& type)
@@ -178,6 +172,7 @@ CueInspector::~CueInspector()
   mediaPathEditor.onCommit = nullptr;
   startEditor.onCommit = nullptr;
   endEditor.onCommit = nullptr;
+  entryDelayEditor.onCommit = nullptr;
   durationEditor.onCommit = nullptr;
   gainSlider.onValueChange = nullptr;
   gainSlider.onDragStart = nullptr;
@@ -276,7 +271,7 @@ juce::String CueInspector::ColourSwatchBar::getTooltip()
 {
   if (! enabledBar)
     return cuedeck::u8s(u8"Cor na lista — bloqueado em Espetáculo");
-  return cuedeck::u8s(u8"Cor na lista — só visual; não afecta o GO");
+  return cuedeck::u8s(u8"Cor da linha completa na lista — só visual; não afecta o GO");
 }
 void CueInspector::ColourSwatchBar::setEnabledBar(bool enabled)
 {
@@ -354,7 +349,9 @@ struct PeakBuild
   bool cancelled = false;
 };
 
-PeakBuild buildPeakOverview(const juce::String& mediaPath, const std::function<bool()>& shouldStop)
+PeakBuild buildPeakOverview(const juce::String& mediaPath,
+                            const std::function<bool()>& shouldStop,
+                            const std::function<void(float)>& onProgress)
 {
   PeakBuild out;
   const auto file = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
@@ -388,6 +385,9 @@ PeakBuild buildPeakOverview(const juce::String& mediaPath, const std::function<b
   constexpr int chunk = 8192;
   juce::AudioBuffer<float> buffer(channels, chunk);
   const auto total = reader->lengthInSamples;
+  float lastReported = -1.0f;
+  if (onProgress)
+    onProgress(0.0f);
 
   for (juce::int64 pos = 0; pos < total; pos += chunk)
   {
@@ -431,8 +431,21 @@ PeakBuild buildPeakOverview(const juce::String& mediaPath, const std::function<b
         slotMax = juce::jmax(slotMax, hi);
       }
     }
+
+    if (onProgress)
+    {
+      const float p = (float) juce::jlimit(0.0, 0.99,
+                                          (double) (pos + count) / (double) juce::jmax((juce::int64) 1, total));
+      if (p - lastReported >= 0.02f || p >= 0.99f)
+      {
+        lastReported = p;
+        onProgress(p);
+      }
+    }
   }
 
+  if (onProgress)
+    onProgress(1.0f);
   return out;
 }
 }
@@ -444,9 +457,191 @@ CueInspector::WaveformPanel::WaveformPanel()
 
 CueInspector::WaveformPanel::~WaveformPanel()
 {
+  stopTimer();
   signalThreadShouldExit();
   workAvailable.signal();
   stopThread(4000);
+}
+
+void CueInspector::WaveformPanel::timerCallback()
+{
+  repaint();
+}
+
+void CueInspector::WaveformPanel::setPlayheadSec(double positionSec, bool visible)
+{
+  {
+    const juce::ScopedLock sl(lock);
+    if (playheadVisible == visible
+        && std::abs(playheadSec - positionSec) < 0.01)
+      return;
+    playheadSec = positionSec;
+    playheadVisible = visible;
+  }
+  repaint();
+}
+
+void CueInspector::WaveformPanel::setRegion(double newStartSec, double newEndSec)
+{
+  {
+    const juce::ScopedLock sl(lock);
+    startSec = juce::jmax(0.0, newStartSec);
+    endSec = juce::jmax(0.0, newEndSec);
+  }
+  repaint();
+}
+
+juce::Rectangle<float> CueInspector::WaveformPanel::waveBounds() const
+{
+  return getLocalBounds().toFloat().reduced(8.0f, 16.0f);
+}
+
+double CueInspector::WaveformPanel::secondsAtX(float x) const
+{
+  double duration = 0.0;
+  {
+    const juce::ScopedLock sl(lock);
+    duration = fileDurationSec;
+  }
+  if (duration <= 0.0)
+    return 0.0;
+  const auto wave = waveBounds();
+  const float t = juce::jlimit(0.0f, 1.0f, (x - wave.getX()) / juce::jmax(1.0f, wave.getWidth()));
+  return (double) t * duration;
+}
+
+float CueInspector::WaveformPanel::xAtSeconds(double sec) const
+{
+  double duration = 0.0;
+  {
+    const juce::ScopedLock sl(lock);
+    duration = fileDurationSec;
+  }
+  if (duration <= 0.0)
+    return waveBounds().getX();
+  const auto wave = waveBounds();
+  const float t = (float) juce::jlimit(0.0, 1.0, sec / duration);
+  return wave.getX() + t * wave.getWidth();
+}
+
+CueInspector::WaveformPanel::DragKind CueInspector::WaveformPanel::hitTestHandle(float x) const
+{
+  double duration = 0.0;
+  double regionStart = 0.0;
+  double regionEnd = 0.0;
+  {
+    const juce::ScopedLock sl(lock);
+    duration = fileDurationSec;
+    regionStart = startSec;
+    regionEnd = endSec;
+  }
+  if (duration <= 0.0)
+    return DragKind::none;
+
+  const double end = regionEnd > 0.0 ? juce::jmin(regionEnd, duration) : duration;
+  const double start = juce::jlimit(0.0, duration, regionStart);
+  const float x0 = xAtSeconds(start);
+  const float x1 = xAtSeconds(end);
+  // Zona larga: handles nas extremidades (IN=0 / OUT=fim) são fáceis de falhar.
+  constexpr float kHit = 16.0f;
+  const float d0 = std::abs(x - x0);
+  const float d1 = std::abs(x - x1);
+  if (d0 <= kHit && d0 <= d1)
+    return DragKind::start;
+  if (d1 <= kHit)
+    return DragKind::end;
+  return DragKind::none;
+}
+
+void CueInspector::WaveformPanel::mouseDown(const juce::MouseEvent& event)
+{
+  if (! editable)
+    return;
+  bool canEdit = false;
+  {
+    const juce::ScopedLock sl(lock);
+    canEdit = active && ! missing && ! loading && fileDurationSec > 0.0;
+  }
+  if (! canEdit)
+    return;
+
+  // Só handles IN/OUT — sem criar região por arrasto livre.
+  dragKind = hitTestHandle((float) event.x);
+  regionDragHeld = (dragKind != DragKind::none);
+}
+
+void CueInspector::WaveformPanel::mouseDrag(const juce::MouseEvent& event)
+{
+  if (dragKind == DragKind::none || ! editable)
+    return;
+  regionDragHeld = true;
+
+  const double t = secondsAtX((float) event.x);
+  double duration = 0.0;
+  double newStart = 0.0;
+  double newEnd = 0.0; // 0 = EOF (não substituir por duration ao arrastar o IN)
+  {
+    const juce::ScopedLock sl(lock);
+    duration = fileDurationSec;
+    newStart = startSec;
+    newEnd = endSec;
+  }
+  if (duration <= 0.0)
+    return;
+
+  constexpr double kMinRegion = 0.10;
+  const double endLimit = newEnd > 0.0 ? newEnd : duration;
+  if (dragKind == DragKind::start)
+  {
+    newStart = juce::jlimit(0.0, juce::jmax(0.0, endLimit - kMinRegion), t);
+    // Mantém newEnd (0 = até ao EOF). Nunca gravar `duration` no lugar de 0.
+  }
+  else if (dragKind == DragKind::end)
+  {
+    newEnd = juce::jlimit(newStart + kMinRegion, duration, t);
+    if (std::abs(newEnd - duration) < 0.02)
+      newEnd = 0.0; // 0 = até ao fim
+  }
+
+  {
+    const juce::ScopedLock sl(lock);
+    startSec = newStart;
+    endSec = newEnd;
+  }
+  repaint();
+  if (onRegionEdited)
+    onRegionEdited(newStart, newEnd, false);
+}
+
+void CueInspector::WaveformPanel::mouseUp(const juce::MouseEvent&)
+{
+  if (dragKind == DragKind::none)
+    return;
+  double newStart = 0.0;
+  double newEnd = 0.0;
+  {
+    const juce::ScopedLock sl(lock);
+    newStart = startSec;
+    newEnd = endSec;
+  }
+  dragKind = DragKind::none;
+  regionDragHeld = false;
+  if (onRegionEdited)
+    onRegionEdited(newStart, newEnd, true);
+}
+
+void CueInspector::WaveformPanel::mouseMove(const juce::MouseEvent& event)
+{
+  if (! editable)
+  {
+    setMouseCursor(juce::MouseCursor::NormalCursor);
+    return;
+  }
+  const auto hit = hitTestHandle((float) event.x);
+  if (hit == DragKind::start || hit == DragKind::end)
+    setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+  else
+    setMouseCursor(juce::MouseCursor::NormalCursor);
 }
 
 void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
@@ -459,19 +654,28 @@ void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
     startSec = juce::jmax(0.0, newStartSec);
     endSec = juce::jmax(0.0, newEndSec);
     active = hasCue;
+    if (! hasCue)
+    {
+      playheadVisible = false;
+      playheadSec = -1.0;
+    }
   }
 
   if (! hasCue)
   {
-    const juce::ScopedLock sl(lock);
-    requestedPath.clear();
-    ++requestId;
-    peakMin.clear();
-    peakMax.clear();
-    fileDurationSec = 0.0;
-    missing = false;
-    loading = false;
-    loadedPath.clear();
+    {
+      const juce::ScopedLock sl(lock);
+      requestedPath.clear();
+      ++requestId;
+      peakMin.clear();
+      peakMax.clear();
+      fileDurationSec = 0.0;
+      missing = false;
+      loading = false;
+      loadProgress = 0.0f;
+      loadedPath.clear();
+    }
+    stopTimer();
     repaint();
     return;
   }
@@ -479,15 +683,19 @@ void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
   const auto file = cuedeck::media::MediaLibrary::resolvePath(mediaPath);
   if (mediaPath.isEmpty() || ! file.existsAsFile())
   {
-    const juce::ScopedLock sl(lock);
-    requestedPath.clear();
-    ++requestId;
-    peakMin.clear();
-    peakMax.clear();
-    fileDurationSec = 0.0;
-    missing = true;
-    loading = false;
-    loadedPath = mediaPath;
+    {
+      const juce::ScopedLock sl(lock);
+      requestedPath.clear();
+      ++requestId;
+      peakMin.clear();
+      peakMax.clear();
+      fileDurationSec = 0.0;
+      missing = true;
+      loading = false;
+      loadProgress = 0.0f;
+      loadedPath = mediaPath;
+    }
+    stopTimer();
     repaint();
     return;
   }
@@ -497,10 +705,14 @@ void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
     const juce::ScopedLock sl(lock);
     alreadyLoaded = loadedPath == mediaPath && ! missing && ! peakMin.empty();
     if (alreadyLoaded)
+    {
       loading = false;
+      loadProgress = 1.0f;
+    }
   }
   if (alreadyLoaded)
   {
+    stopTimer();
     repaint();
     return;
   }
@@ -515,10 +727,12 @@ void CueInspector::WaveformPanel::setMedia(const juce::String& mediaPath,
     requestedPath = mediaPath;
     ++requestId;
     loading = true;
+    loadProgress = 0.0f;
     missing = false;
     peakMin.clear();
     peakMax.clear();
   }
+  startTimerHz(20);
   repaint();
 
   if (! isThreadRunning())
@@ -547,7 +761,15 @@ void CueInspector::WaveformPanel::run()
       if (path.isEmpty() || threadShouldExit())
         break;
 
-      const auto built = buildPeakOverview(path, [this] { return threadShouldExit(); });
+      const auto built = buildPeakOverview(
+          path,
+          [this] { return threadShouldExit(); },
+          [this, id, path](float progress)
+          {
+            const juce::ScopedLock sl(lock);
+            if (requestId == id && path == requestedPath)
+              loadProgress = juce::jlimit(0.0f, 1.0f, progress);
+          });
       if (threadShouldExit() || built.cancelled)
         break;
 
@@ -563,12 +785,14 @@ void CueInspector::WaveformPanel::run()
             peakMin.clear();
             peakMax.clear();
             fileDurationSec = 0.0;
+            loadProgress = 0.0f;
           }
           else
           {
             peakMin = built.min;
             peakMax = built.max;
             fileDurationSec = built.durationSec;
+            loadProgress = 1.0f;
           }
           missing = built.missing;
           loading = false;
@@ -582,8 +806,10 @@ void CueInspector::WaveformPanel::run()
         juce::Component::SafePointer<WaveformPanel> safe(this);
         juce::MessageManager::callAsync([safe]
         {
-          if (safe != nullptr)
-            safe->repaint();
+          if (safe == nullptr)
+            return;
+          safe->stopTimer();
+          safe->repaint();
         });
       }
 
@@ -624,6 +850,18 @@ void CueInspector::WaveformPanel::paint(juce::Graphics& g)
     isMissing = missing;
   }
 
+  bool isLoading = false;
+  float progress = 0.0f;
+  double headSec = -1.0;
+  bool headVisible = false;
+  {
+    const juce::ScopedLock sl(lock);
+    isLoading = loading;
+    progress = loadProgress;
+    headSec = playheadSec;
+    headVisible = playheadVisible;
+  }
+
   auto r = getLocalBounds().toFloat().reduced(1.0f);
   g.setColour(tokens::background);
   g.fillRoundedRectangle(r, 6.0f);
@@ -641,16 +879,35 @@ void CueInspector::WaveformPanel::paint(juce::Graphics& g)
     g.setColour(tokens::textSecondary);
     g.setFont(juce::FontOptions(11.0f));
     g.drawText(cuedeck::u8s(u8"Duplo clique ou arraste da Biblioteca"),
-               r.withTrimmedTop((int) r.getHeight() - 22).toNearestInt(),
+               r.withTrimmedTop(r.getHeight() - 22.0f).toNearestInt(),
                juce::Justification::centred,
                false);
+    return;
+  }
+
+  if (isLoading && (mins.empty() || maxs.size() != mins.size() || duration <= 0.0))
+  {
+    const int pct = (int) std::lround((double) juce::jlimit(0.0f, 1.0f, progress) * 100.0);
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+    g.drawText(cuedeck::u8s(u8"A carregar onda… ") + juce::String(pct) + "%",
+               r.reduced(12).toNearestInt(),
+               juce::Justification::centred,
+               false);
+    auto bar = r.reduced(24.0f, r.getHeight() * 0.42f);
+    bar.setHeight(10.0f);
+    g.setColour(tokens::border);
+    g.fillRoundedRectangle(bar, 4.0f);
+    const float fill = juce::jlimit(0.02f, 1.0f, progress);
+    g.setColour(tokens::accent.withAlpha(0.9f));
+    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * fill), 4.0f);
     return;
   }
 
   if (mins.empty() || maxs.size() != mins.size() || duration <= 0.0)
     return;
 
-  auto wave = r.reduced(8.0f, 14.0f);
+  auto wave = r.reduced(8.0f, 16.0f);
   if (wave.getWidth() < 2.0f || wave.getHeight() < 2.0f)
     return;
 
@@ -693,33 +950,107 @@ void CueInspector::WaveformPanel::paint(juce::Graphics& g)
     g.fillRect(x, yTop, juce::jmax(1.0f, colW - 0.5f), juce::jmax(1.0f, yBottom - yTop));
   }
 
-  const bool regionSet = regionStart > 0.0 || regionEnd > 0.0;
-  if (regionSet)
+  // Marcadores IN/OUT — sempre visíveis; definem onde a cue corre no GO.
   {
     const double end = regionEnd > 0.0 ? juce::jmin(regionEnd, duration) : duration;
     const double start = juce::jlimit(0.0, duration, regionStart);
     const float x0 = wave.getX() + (float) (start / duration) * wave.getWidth();
     const float x1 = wave.getX() + (float) (juce::jlimit(start, duration, end) / duration) * wave.getWidth();
+    const float h = wave.getHeight();
 
-    g.setColour(tokens::background.withAlpha(0.62f));
+    g.setColour(tokens::background.withAlpha(0.55f));
     if (x0 > wave.getX())
-      g.fillRect(wave.getX(), wave.getY(), x0 - wave.getX(), wave.getHeight());
+      g.fillRect(wave.getX(), wave.getY(), x0 - wave.getX(), h);
     if (x1 < wave.getRight())
-      g.fillRect(x1, wave.getY(), wave.getRight() - x1, wave.getHeight());
+      g.fillRect(x1, wave.getY(), wave.getRight() - x1, h);
 
+    g.setColour(tokens::accent.withAlpha(0.12f));
+    g.fillRect(x0, wave.getY(), juce::jmax(1.0f, x1 - x0), h);
+
+    auto drawHandle = [&](float x, juce::Colour colour, bool isStart)
+    {
+      g.setColour(colour.withAlpha(0.95f));
+      g.drawLine(x, wave.getY(), x, wave.getBottom(), 2.0f);
+      juce::Path ear;
+      const float earH = 10.0f;
+      const float earW = 8.0f;
+      if (isStart)
+      {
+        ear.startNewSubPath(x, wave.getY());
+        ear.lineTo(x + earW, wave.getY());
+        ear.lineTo(x, wave.getY() + earH);
+      }
+      else
+      {
+        ear.startNewSubPath(x, wave.getY());
+        ear.lineTo(x - earW, wave.getY());
+        ear.lineTo(x, wave.getY() + earH);
+      }
+      ear.closeSubPath();
+      g.fillPath(ear);
+      g.fillRoundedRectangle(isStart ? x : x - 4.0f, wave.getBottom() - 8.0f, 4.0f, 8.0f, 1.5f);
+    };
+    drawHandle(x0, tokens::accent, true);
+    drawHandle(x1, tokens::warning, false);
+
+    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+    g.setColour(tokens::accent);
+    g.drawText("IN", juce::Rectangle<float>(x0 + 4.0f, wave.getY() + 2.0f, 28.0f, 12.0f),
+               juce::Justification::centredLeft, false);
     g.setColour(tokens::warning);
-    g.drawLine(x0, wave.getY(), x0, wave.getBottom(), 1.5f);
-    g.drawLine(x1, wave.getY(), x1, wave.getBottom(), 1.5f);
+    g.drawText("OUT", juce::Rectangle<float>(x1 - 34.0f, wave.getY() + 2.0f, 32.0f, 12.0f),
+               juce::Justification::centredRight, false);
+  }
+
+  if (headVisible && headSec >= 0.0 && duration > 0.0)
+  {
+    const double clamped = juce::jlimit(0.0, duration, headSec);
+    const float xHead = wave.getX() + (float) (clamped / duration) * wave.getWidth();
+    g.setColour(juce::Colours::white.withAlpha(0.95f));
+    g.drawLine(xHead, wave.getY(), xHead, wave.getBottom(), 2.0f);
+    g.setColour(tokens::accent);
+    g.fillEllipse(xHead - 4.0f, wave.getY() - 3.0f, 8.0f, 8.0f);
   }
 
   g.setColour(tokens::textSecondary);
-  g.setFont(juce::FontOptions(10.0f));
+  g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
   g.drawText("00:00.0",
-             (int) r.getX() + 6, (int) r.getBottom() - 14, 56, 12,
+             (int) r.getX() + 6, (int) r.getBottom() - 16, 64, 14,
              juce::Justification::centredLeft, false);
   g.drawText(CueInspector::formatDuration(duration),
-             (int) r.getRight() - 62, (int) r.getBottom() - 14, 56, 12,
+             (int) r.getRight() - 70, (int) r.getBottom() - 16, 64, 14,
              juce::Justification::centredRight, false);
+}
+
+void CueInspector::setPlayhead(double positionSec, bool visible)
+{
+  waveform.setPlayheadSec(positionSec, visible);
+}
+
+void CueInspector::setAnalyseStatus(const juce::String& text, bool busy)
+{
+  analyseStatusLabel.setText(text, juce::dontSendNotification);
+  analyseStatusLabel.setColour(juce::Label::textColourId,
+                               busy ? tokens::accent : tokens::textSecondary);
+  analyseAudioButton.setEnabled(! busy && ! showLocked && current.has_value());
+}
+
+void CueInspector::updateNormalizeTrimLabel()
+{
+  if (! current.has_value() || std::abs(current->normalizeOffsetDb) < 0.05)
+  {
+    normalizeTrimLabel.setText({}, juce::dontSendNotification);
+    clearNormalizeButton.setVisible(false);
+    return;
+  }
+  const auto off = current->normalizeOffsetDb;
+  const auto sign = off > 0.0 ? juce::String("+") : juce::String();
+  // Rótulo: «Trim» + valor (ex.: Trim −6.0 dB).
+  normalizeTrimLabel.setText(
+    cuedeck::u8s(u8"Trim ") + sign + juce::String(off, 1) + " dB",
+    juce::dontSendNotification);
+  normalizeTrimLabel.setColour(juce::Label::textColourId, tokens::accent);
+  clearNormalizeButton.setVisible(! showLocked);
 }
 
 void CueInspector::setShowLockedHint(bool locked)
@@ -727,19 +1058,23 @@ void CueInspector::setShowLockedHint(bool locked)
   showLocked = locked;
   syncSends();
   headerLabel.setText(locked
-                        ? cuedeck::u8s(u8"Inspetor da cue (Espetáculo — edição limitada)")
-                        : juce::String("Inspetor da cue"),
+                        ? cuedeck::u8s(u8"Detalhes da cue (Espetáculo — edição limitada)")
+                        : cuedeck::u8s(u8"Detalhes da cue"),
                       juce::dontSendNotification);
   colourBar.setEnabledBar(! locked && current.has_value());
   notesEditor.setEnabled(! locked && current.has_value());
+  waveform.setEditable(! locked);
+  analyseAudioButton.setEnabled(! locked && current.has_value());
+  editAudioButton.setEnabled(! locked && current.has_value());
+  expandWaveformButton.setEnabled(! locked && current.has_value());
 }
 
 CueInspector::CueInspector()
 {
   using namespace tokens;
 
-  headerLabel.setText("Inspetor da cue", juce::dontSendNotification);
-  headerLabel.setFont(juce::FontOptions(15.0f, juce::Font::bold));
+  headerLabel.setText(cuedeck::u8s(u8"Detalhes da cue"), juce::dontSendNotification);
+  headerLabel.setFont(juce::FontOptions(16.0f, juce::Font::bold));
   headerLabel.setColour(juce::Label::textColourId, text);
   addAndMakeVisible(headerLabel);
 
@@ -771,10 +1106,31 @@ CueInspector::CueInspector()
   addChildComponent(mediaPathEditor);
 
   addAndMakeVisible(waveform);
+  expandWaveformButton.setButtonText(cuedeck::u8s(u8"⤢"));
+  expandWaveformButton.setTooltip(cuedeck::u8s(
+      u8"Abrir espectro numa janela maior (marcadores IN/OUT, zoom, enquadrar)"));
+  expandWaveformButton.setColour(juce::TextButton::buttonColourId, tokens::surface);
+  expandWaveformButton.setColour(juce::TextButton::textColourOffId, tokens::text);
+  expandWaveformButton.onClick = [this] { openExpandedWaveform(); };
+  addAndMakeVisible(expandWaveformButton);
+
   waveform.onActivateMissingFile = [this]
   {
     if (onRequestAssignMedia)
       onRequestAssignMedia();
+  };
+  waveform.onRegionEdited = [this](double startSec, double endSec, bool finished)
+  {
+    if (showLocked || ! current.has_value())
+      return;
+    // Só actualizar os editores durante o arrasto — NÃO tocar em `current`.
+    // Se `current` acompanhar o preview, no mouseUp o emitRegion vê «unchanged»
+    // e não grava; o timer repõe a onda na posição antiga.
+    startEditor.setText(formatSeconds(startSec), juce::dontSendNotification);
+    endEditor.setText(formatSeconds(endSec), juce::dontSendNotification);
+    if (! finished)
+      return;
+    emitRegion(&startSec, &endSec);
   };
 
   auto styleLabel = [](juce::Label& label, const juce::String& title)
@@ -818,16 +1174,16 @@ CueInspector::CueInspector()
   };
 
   styleLabel(nameLabel, cuedeck::u8s(u8"Nº · Nome"));
-  styleLabel(colourLabel, cuedeck::u8s(u8"Cor na lista"));
+  styleLabel(colourLabel, cuedeck::u8s(u8"Cor da cue (linha)"));
   styleLabel(notesLabel, cuedeck::u8s(u8"Notas"));
-  styleLabel(startLabel, cuedeck::u8s(u8"Início (s)"));
-  styleLabel(endLabel, "Fim (s)");
-  styleLabel(durationLabel, cuedeck::u8s(u8"Duração (s)"));
+  styleLabel(startLabel, cuedeck::u8s(u8"Início"));
+  styleLabel(endLabel, cuedeck::u8s(u8"Fim"));
+  styleLabel(durationLabel, cuedeck::u8s(u8"Duração"));
   styleLabel(fadeInLabel, "Fade-in");
   styleLabel(fadeLabel, "Fade-out");
   styleLabel(gainLabel, "Ganho");
   styleLabel(outputLabel, cuedeck::u8s(u8"Saída"));
-  styleLabel(transitionLabel, cuedeck::u8s(u8"Transição"));
+  styleLabel(transitionLabel, cue_entry::sectionLabel());
   addAndMakeVisible(nameLabel);
   addAndMakeVisible(colourLabel);
   colourBar.onPick = [this](const juce::String& hex)
@@ -864,6 +1220,8 @@ CueInspector::CueInspector()
   regionLabel.setText(cuedeck::u8s(u8"Região"), juce::dontSendNotification);
   regionLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
   regionLabel.setColour(juce::Label::textColourId, text);
+  regionLabel.setTooltip(cuedeck::u8s(
+      u8"Arraste na onda os marcadores IN/OUT para definir onde a cue começa e termina no GO."));
   addAndMakeVisible(regionLabel);
 
   endHintLabel.setText(cuedeck::u8s(u8"0 = até ao fim"), juce::dontSendNotification);
@@ -924,7 +1282,7 @@ CueInspector::CueInspector()
     field->setCaretVisible(true);
     field->setPopupMenuEnabled(true);
     field->setSelectAllWhenFocused(true);
-    field->setInputRestrictions(12, "0123456789.,");
+    field->setInputRestrictions(16, "0123456789.:");
     field->setFont(juce::Font(juce::FontOptions(13.0f)));
     field->setIndents(6, 4);
     paintEditor(*field);
@@ -938,9 +1296,9 @@ CueInspector::CueInspector()
   configureSeconds(startEditor);
   configureSeconds(endEditor);
   configureSeconds(durationEditor);
-  startEditor.setTooltip(cuedeck::u8s(u8"Início da região no ficheiro (s)"));
-  endEditor.setTooltip(cuedeck::u8s(u8"Fim da região no ficheiro (s)"));
-  durationEditor.setTooltip(cuedeck::u8s(u8"Duração Wait/Fade (s) — só tipos que a usam"));
+  startEditor.setTooltip(cuedeck::u8s(u8"IN — início da região (M:SS.d ou H:MM:SS.d)"));
+  endEditor.setTooltip(cuedeck::u8s(u8"OUT — fim da região (M:SS.d; 0:00 = até ao fim do ficheiro)"));
+  durationEditor.setTooltip(cuedeck::u8s(u8"Duração Wait/Fade (M:SS ou H:MM:SS)"));
   durationEditor.onCommit = [this]
   {
     normaliseSecondsEditor(durationEditor);
@@ -952,7 +1310,14 @@ CueInspector::CueInspector()
   gainSlider.setRange(-60.0, 12.0, 0.1);
   styleSlider(gainSlider);
   bindDrag(gainSlider);
-  gainSlider.setTooltip(cuedeck::u8s(u8"Ganho da cue (dB) — aplicado no disparo"));
+  gainSlider.onDragStart = [this]
+  {
+    sliderHeld = true;
+    if (current.has_value() && onGainFadeGestureBegin)
+      onGainFadeGestureBegin(current->id);
+  };
+  gainSlider.setTooltip(cuedeck::u8s(
+      u8"Trim de ganho da cue (dB). Se houver «Normalizado», o GO usa trim + offset LUFS."));
   gainSlider.onValueChange = [this]
   {
     gainValueLabel.setText(juce::String(gainSlider.getValue(), 1) + " dB",
@@ -977,6 +1342,12 @@ CueInspector::CueInspector()
   fadeSlider.setRange(0.0, 30.0, 0.1);
   styleSlider(fadeSlider);
   bindDrag(fadeSlider);
+  fadeSlider.onDragStart = [this]
+  {
+    sliderHeld = true;
+    if (current.has_value() && onGainFadeGestureBegin)
+      onGainFadeGestureBegin(current->id);
+  };
   fadeSlider.setDoubleClickReturnValue(true, 0.0);
   fadeSlider.setTooltip(cuedeck::u8s(u8"Fade-out (s) — duplo clique = 0"));
   fadeSlider.onValueChange = [this]
@@ -989,17 +1360,38 @@ CueInspector::CueInspector()
   addAndMakeVisible(fadeSlider);
 
   styleReadout(gainValueLabel);
+  normalizeTrimLabel.setColour(juce::Label::textColourId, tokens::accent);
+  normalizeTrimLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+  normalizeTrimLabel.setJustificationType(juce::Justification::centredLeft);
+  normalizeTrimLabel.setTooltip(cuedeck::u8s(
+      u8"Offset de normalização (não destrutivo). O slider de ganho é independente; "
+      u8"no GO/saída: ganho + este Trim. O ficheiro original não foi alterado."));
+  addAndMakeVisible(normalizeTrimLabel);
+
+  clearNormalizeButton.setButtonText(cuedeck::u8s(u8"Desfazer normalização"));
+  clearNormalizeButton.setTooltip(cuedeck::u8s(u8"Remove o Trim de normalização; mantém o ganho do slider."));
+  clearNormalizeButton.onClick = [this]
+  {
+    if (! current.has_value() || ! onClearNormalizeOffset)
+      return;
+    onClearNormalizeOffset(current->id);
+  };
+  addAndMakeVisible(clearNormalizeButton);
   styleReadout(fadeInValueLabel);
   styleReadout(fadeValueLabel);
 
-  loopToggle.setButtonText("Repetir");
+  // #15: «Repetir região» → «Loop» (rótulo curto; detalhe só no tooltip).
+  loopToggle.setButtonText("Loop");
   loopToggle.setClickingTogglesState(true);
   loopToggle.setColour(juce::ToggleButton::textColourId, text);
   loopToggle.setColour(juce::ToggleButton::tickColourId, accent);
   loopToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
-  loopToggle.setTooltip(cuedeck::u8s(u8"Repetir a região Start–End até Stop/PANIC"));
+  loopToggle.setTooltip(cuedeck::u8s(
+      u8"Loop: ao chegar ao Fim da região, volta ao Início até Parar ou PANIC. "
+      u8"Não afecta pads nem PREVIEW."));
   loopToggle.onClick = [this] { emitRegion(); };
   addAndMakeVisible(loopToggle);
+  loopHelpLabel.setVisible(false);
 
   stopPreviousToggle.setButtonText(cuedeck::u8s(u8"Parar anterior no GO"));
   stopPreviousToggle.setClickingTogglesState(true);
@@ -1024,7 +1416,8 @@ CueInspector::CueInspector()
   enabledToggle.setColour(juce::ToggleButton::tickColourId, accent);
   enabledToggle.setColour(juce::ToggleButton::tickDisabledColourId, textSecondary);
   enabledToggle.setTooltip(cuedeck::u8s(
-      u8"Desligada: a cue é saltada na standby e no GO."));
+      u8"Cue activa: entra na standby e no GO. "
+      u8"Inactiva: fica na lista a cinzento, é saltada na standby/GO, e mostra «Inactiva»."));
   enabledToggle.onClick = [this]
   {
     if (suppressNotify || ! current.has_value() || ! onEnabledChanged)
@@ -1045,13 +1438,20 @@ CueInspector::CueInspector()
   addAndMakeVisible(editAudioButton);
 
   analyseAudioButton.setButtonText(cuedeck::u8s(u8"Analisar áudio"));
-  analyseAudioButton.setTooltip(cuedeck::u8s(u8"Estimativa LUFS / true-peak (offline)"));
+  analyseAudioButton.setTooltip(cuedeck::u8s(
+      u8"Estima LUFS da região e pode ajustar o ganho da cue (−23 LUFS). Não reescreve o ficheiro."));
   analyseAudioButton.onClick = [this]
   {
     if (onAnalyseLoudness)
       onAnalyseLoudness();
   };
   addAndMakeVisible(analyseAudioButton);
+
+  analyseStatusLabel.setColour(juce::Label::textColourId, textSecondary);
+  analyseStatusLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+  analyseStatusLabel.setJustificationType(juce::Justification::centredLeft);
+  analyseStatusLabel.setText({}, juce::dontSendNotification);
+  addAndMakeVisible(analyseStatusLabel);
 
   cueEqBypassToggle.setButtonText(cuedeck::u8s(u8"Bypass EQ/FX da cue"));
   cueEqBypassToggle.setClickingTogglesState(true);
@@ -1092,19 +1492,38 @@ CueInspector::CueInspector()
 
   styleCombo(transitionCombo);
 
-  transitionCombo.addItem("Manual", 1);
-  transitionCombo.addItem("Auto-continua", 2);
-  transitionCombo.addItem("Auto-segue", 3);
+  transitionCombo.refillStandardItems();
   transitionCombo.setSelectedId(1, juce::dontSendNotification);
-  transitionCombo.setTooltip(cuedeck::u8s(
-      u8"Manual = espera GO; Auto-continua = GO seguinte; Auto-segue = sem GO após o fim"));
+  transitionCombo.setTooltip(cue_entry::tooltipAll());
   transitionCombo.onChange = [this]
   {
-    if (suppressNotify)
-      return;
-    emitRegion();
+    if (! suppressNotify)
+    {
+      transitionHelpLabel.setText(cue_entry::description(transitionKey()),
+                                  juce::dontSendNotification);
+      const bool showDelay = cue_entry::isTime(transitionKey());
+      entryDelayLabel.setVisible(showDelay);
+      entryDelayEditor.setVisible(showDelay);
+      emitRegion();
+      resized();
+    }
   };
   addAndMakeVisible(transitionCombo);
+  transitionHelpLabel.setText(cue_entry::description("Manual"), juce::dontSendNotification);
+  transitionHelpLabel.setFont(juce::FontOptions(11.0f));
+  transitionHelpLabel.setColour(juce::Label::textColourId, textSecondary);
+  transitionHelpLabel.setJustificationType(juce::Justification::centredLeft);
+  transitionHelpLabel.setMinimumHorizontalScale(0.75f);
+  addAndMakeVisible(transitionHelpLabel);
+
+  styleLabel(entryDelayLabel, cuedeck::u8s(u8"Tempo de entrada"));
+  entryDelayLabel.setTooltip(cuedeck::u8s(
+      u8"Atraso após o GO da cue anterior (TIME). 0:00 = Continue. GO manual ignora."));
+  addChildComponent(entryDelayLabel);
+  configureSeconds(entryDelayEditor);
+  entryDelayEditor.setTooltip(cuedeck::u8s(u8"Atraso TIME (M:SS.d). Omissão 0:00."));
+  entryDelayEditor.setVisible(false);
+  entryDelayLabel.setVisible(false);
 
   sendsLabel.setColour(juce::Label::textColourId, textSecondary);
   sendsLabel.setFont(juce::FontOptions(12.0f));
@@ -1263,7 +1682,11 @@ int CueInspector::preferredContentHeight() const
 {
   if (inspectorTab == 2) return 210 + (int) outputBuses.size() * 46;
   if (inspectorTab == 3) return 420;
-  if (inspectorTab == 1) return 760;
+  if (inspectorTab == 1)
+  {
+    const bool norm = current.has_value() && std::abs(current->normalizeOffsetDb) >= 0.05;
+    return 830 + (norm ? 36 : 0);
+  }
   return 640 + groupBlockHeight();
 }
 
@@ -1281,7 +1704,10 @@ void CueInspector::resized()
     component.setVisible(true);
     component.setBounds(area.removeFromTop(height));
   };
-  headerLabel.setText("Propriedades", juce::dontSendNotification);
+  headerLabel.setText(showLocked
+                        ? cuedeck::u8s(u8"Detalhes da cue (Espetáculo — edição limitada)")
+                        : cuedeck::u8s(u8"Detalhes da cue"),
+                      juce::dontSendNotification);
   place(headerLabel, 26);
   cueMetaLabel.setText(current
                          ? (current->number + cuedeck::u8s(u8"  ·  ") + current->name)
@@ -1349,7 +1775,13 @@ void CueInspector::resized()
       place(tabEmptyLabel, 80);
       return;
     }
-    place(waveform, 104);
+    {
+      auto waveRow = area.removeFromTop(104);
+      expandWaveformButton.setVisible(! showLocked);
+      expandWaveformButton.setBounds(waveRow.removeFromRight(30).removeFromTop(28));
+      waveform.setVisible(true);
+      waveform.setBounds(waveRow);
+    }
     area.removeFromTop(20);
     auto labels = area.removeFromTop(20);
     startLabel.setVisible(true);
@@ -1371,6 +1803,18 @@ void CueInspector::resized()
     place(editAudioButton, 30);
     area.removeFromTop(4);
     place(analyseAudioButton, 30);
+    area.removeFromTop(4);
+    place(analyseStatusLabel, 22);
+    if (current.has_value() && std::abs(current->normalizeOffsetDb) >= 0.05)
+    {
+      area.removeFromTop(4);
+      auto trimRow = area.removeFromTop(28);
+      normalizeTrimLabel.setVisible(true);
+      clearNormalizeButton.setVisible(! showLocked);
+      normalizeTrimLabel.setBounds(trimRow.removeFromLeft(juce::jmax(100, trimRow.getWidth() / 3)));
+      trimRow.removeFromLeft(8);
+      clearNormalizeButton.setBounds(trimRow.removeFromLeft(juce::jmin(200, trimRow.getWidth())));
+    }
     area.removeFromTop(4);
     place(cueEqBypassToggle, 28);
     area.removeFromTop(10);
@@ -1396,15 +1840,42 @@ void CueInspector::resized()
   else
   {
     place(mediaLabel, 24);
-    if (audioRegionRelevant) { area.removeFromTop(8); place(waveform, 96); }
+    if (audioRegionRelevant)
+    {
+      area.removeFromTop(8);
+      auto waveRow = area.removeFromTop(96);
+      expandWaveformButton.setVisible(! showLocked);
+      expandWaveformButton.setBounds(waveRow.removeFromRight(30).removeFromTop(28));
+      waveform.setVisible(true);
+      waveform.setBounds(waveRow);
+    }
     area.removeFromTop(18);
   }
   if (showWait) field(durationLabel, durationEditor);
   if (showTypeHint) { place(typeHintLabel, 36); area.removeFromTop(8); }
   if (audioRegionRelevant || current->type.equalsIgnoreCase("Fade"))
+  {
     slider(gainLabel, gainSlider, gainValueLabel);
-  if (audioRegionRelevant) { place(loopToggle, 28); area.removeFromTop(14); }
+    if (current.has_value() && std::abs(current->normalizeOffsetDb) >= 0.05)
+    {
+      auto trimRow = area.removeFromTop(28);
+      normalizeTrimLabel.setVisible(true);
+      clearNormalizeButton.setVisible(! showLocked);
+      normalizeTrimLabel.setBounds(trimRow.removeFromLeft(juce::jmax(100, trimRow.getWidth() / 3)));
+      trimRow.removeFromLeft(8);
+      clearNormalizeButton.setBounds(trimRow.removeFromLeft(juce::jmin(200, trimRow.getWidth())));
+    }
+  }
+  if (audioRegionRelevant)
+  {
+    place(loopToggle, 28);
+    area.removeFromTop(10);
+  }
   field(transitionLabel, transitionCombo);
+  place(transitionHelpLabel, 36);
+  if (entryDelayEditor.isVisible())
+    field(entryDelayLabel, entryDelayEditor);
+  area.removeFromTop(6);
   if (! showGroup) return;
   if (showGroupMode)
   {
@@ -1437,6 +1908,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && current->number == cue->number
                        && std::abs(current->durationSec - cue->durationSec) < kSecondsMatch
                        && std::abs(current->gainDb - cue->gainDb) < 0.05
+                       && std::abs(current->normalizeOffsetDb - cue->normalizeOffsetDb) < 0.05
                        && std::abs(current->fadeSec - cue->fadeSec) < 0.05
                        && std::abs(current->fadeInSec - cue->fadeInSec) < kSecondsMatch
                        && std::abs(current->fadeOutSec - cue->fadeOutSec) < kSecondsMatch
@@ -1444,6 +1916,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                        && std::abs(current->endSec - cue->endSec) < kSecondsMatch
                        && current->loop == cue->loop
                        && current->transition == cue->transition
+                       && std::abs(current->entryDelaySec - cue->entryDelaySec) < kSecondsDisplayMatch
                        && current->childCueIds == cue->childCueIds
                        && current->groupMode == cue->groupMode
                        && current->colourHex.equalsIgnoreCase(cue->colourHex)
@@ -1459,9 +1932,9 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
                          || mediaPathEditor.hasKeyboardFocus(true)
                          || mediaPathEditor.getText() == cue->mediaPath;
     const bool startStable = startEditor.hasKeyboardFocus(true)
-                          || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsMatch;
+                          || std::abs(parseSeconds(startEditor.getText()) - cue->startSec) < kSecondsDisplayMatch;
     const bool endStable = endEditor.hasKeyboardFocus(true)
-                        || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsMatch;
+                        || std::abs(parseSeconds(endEditor.getText()) - cue->endSec) < kSecondsDisplayMatch;
     if (sameCore && nameStable && numberStable && notesStable && pathStable && startStable && endStable)
       return;
   }
@@ -1535,7 +2008,7 @@ void CueInspector::setCue(const cuedeck::persistence::CueDefinition* cue)
     mediaLabel.setText("Ficheiro: " + juce::File(cue->mediaPath).getFileName(),
                        juce::dontSendNotification);
   }
-  headerLabel.setText(cuedeck::u8s(u8"Inspetor da cue  ·  Cue ") + cue->number, juce::dontSendNotification);
+  headerLabel.setText(cuedeck::u8s(u8"Detalhes da cue  ·  Cue ") + cue->number, juce::dontSendNotification);
   const bool listWithoutFile = isChildListType(cue->type) && cue->mediaPath.isEmpty();
   const bool hideWave = listWithoutFile || showPathEditor;
   waveform.setMedia(hideWave ? juce::String() : cue->mediaPath,
@@ -1821,37 +2294,99 @@ void CueInspector::emitGainFade()
 {
   if (suppressNotify || ! current.has_value())
     return;
+  current->gainDb = gainSlider.getValue();
+  current->fadeSec = fadeSlider.getValue();
+  updateNormalizeTrimLabel();
   if (onGainFadeChanged)
-    onGainFadeChanged(current->id, gainSlider.getValue(), fadeSlider.getValue());
+    onGainFadeChanged(current->id, current->gainDb, current->fadeSec);
 }
 
-void CueInspector::emitRegion()
+void CueInspector::openExpandedWaveform()
+{
+  if (showLocked || ! current.has_value())
+    return;
+  const auto file = cuedeck::media::MediaLibrary::resolvePath(current->mediaPath);
+  if (! file.existsAsFile())
+    return;
+
+  if (regionWindow == nullptr)
+    regionWindow = std::make_unique<WaveformRegionWindow>();
+
+  const auto cueId = current->id;
+  const double start0 = current->startSec;
+  const double end0 = current->endSec;
+  regionWindow->onAccepted = [this, cueId](double startSec, double endSec)
+  {
+    if (! current.has_value() || current->id != cueId)
+      return;
+    startEditor.setText(formatSeconds(startSec), juce::dontSendNotification);
+    endEditor.setText(formatSeconds(endSec), juce::dontSendNotification);
+    waveform.setRegion(startSec, endSec);
+    emitRegion(&startSec, &endSec);
+  };
+  regionWindow->onCancelled = nullptr;
+  regionWindow->open(current->number + cuedeck::u8s(u8" — ") + current->name, file, start0, end0);
+}
+
+void CueInspector::emitRegion(const double* preciseStart, const double* preciseEnd)
 {
   if (suppressNotify || emittingRegion || ! current.has_value() || ! onRegionChanged)
     return;
 
   const auto cueId = current->id;
-  const double startSec = parseSeconds(startEditor.getText());
-  const double endSec = parseSeconds(endEditor.getText());
+  // Baseline = última região persistida em `current` (não o preview do arrasto).
+  const double persistedStart = current->startSec;
+  const double persistedEnd = current->endSec;
+  double startSec = persistedStart;
+  double endSec = persistedEnd;
+  if (preciseStart != nullptr && preciseEnd != nullptr)
+  {
+    startSec = *preciseStart;
+    endSec = *preciseEnd;
+  }
+  else
+  {
+    // Editores: re-parsear se o texto divergir do valor persistido.
+    const auto startText = startEditor.getText().trim();
+    const auto endText = endEditor.getText().trim();
+    if (std::abs(parseSeconds(startText) - persistedStart) >= kSecondsDisplayMatch)
+      startSec = parseSeconds(startText);
+    if (std::abs(parseSeconds(endText) - persistedEnd) >= kSecondsDisplayMatch)
+      endSec = parseSeconds(endText);
+  }
+  // endSec == 0 → EOF. end <= start (colapso) → EOF, nunca região de 50 ms.
+  if (endSec > 0.0 && endSec <= startSec)
+    endSec = 0.0;
   const double fadeInSec = juce::jmax(0.0, fadeInSlider.getValue());
   const double fadeOutSec = juce::jmax(0.0, fadeSlider.getValue());
   const bool loop = loopToggle.getToggleState();
   const auto transition = transitionKey();
+  double entryDelaySec = current->entryDelaySec;
+  if (cue_entry::isTime(transition))
+  {
+    const auto delayText = entryDelayEditor.getText().trim();
+    if (std::abs(parseSeconds(delayText) - current->entryDelaySec) >= kSecondsDisplayMatch
+        || delayText != formatSeconds(current->entryDelaySec))
+      entryDelaySec = juce::jmax(0.0, parseSeconds(delayText));
+  }
+  else
+    entryDelaySec = 0.0;
   const int shownTransition = transitionCombo.getSelectedId();
   const bool sameTransition = transitionToId(current->transition) == shownTransition
                            && (shownTransition != 99 || transitionCombo.getText() == current->transition);
-  const bool unchanged = std::abs(current->startSec - startSec) < kSecondsMatch
-                      && std::abs(current->endSec - endSec) < kSecondsMatch
+  const bool unchanged = std::abs(persistedStart - startSec) < kSecondsMatch
+                      && std::abs(persistedEnd - endSec) < kSecondsMatch
                       && std::abs(current->fadeInSec - fadeInSec) < kFadeMatch
                       && std::abs(displayedFadeOut(*current) - fadeOutSec) < kFadeMatch
                       && current->loop == loop
-                      && sameTransition;
+                      && sameTransition
+                      && std::abs(current->entryDelaySec - entryDelaySec) < kSecondsMatch;
   if (unchanged)
     return;
 
   {
     FlagGuard guard(emittingRegion);
-    onRegionChanged(cueId, startSec, endSec, fadeInSec, fadeOutSec, loop, transition);
+    onRegionChanged(cueId, startSec, endSec, fadeInSec, fadeOutSec, loop, transition, entryDelaySec);
   }
 
   if (current.has_value() && current->id == cueId)
@@ -1863,6 +2398,7 @@ void CueInspector::emitRegion()
     current->fadeSec = fadeOutSec;
     current->loop = loop;
     current->transition = transition;
+    current->entryDelaySec = entryDelaySec;
   }
 }
 
@@ -1928,6 +2464,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
     fadeInSlider.setValue(0.0, juce::dontSendNotification);
     fadeSlider.setValue(0.0, juce::dontSendNotification);
     gainValueLabel.setText("0.0 dB", juce::dontSendNotification);
+    updateNormalizeTrimLabel();
     fadeInValueLabel.setText("0.0 s", juce::dontSendNotification);
     fadeValueLabel.setText("0.0 s", juce::dontSendNotification);
     showSeconds(startEditor, {}, keepStartText);
@@ -1985,6 +2522,7 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   fadeInSlider.setValue(current->fadeInSec, juce::dontSendNotification);
   fadeSlider.setValue(fadeOut, juce::dontSendNotification);
   gainValueLabel.setText(juce::String(current->gainDb, 1) + " dB", juce::dontSendNotification);
+  updateNormalizeTrimLabel();
   fadeInValueLabel.setText(juce::String(current->fadeInSec, 1) + " s", juce::dontSendNotification);
   fadeValueLabel.setText(juce::String(fadeOut, 1) + " s", juce::dontSendNotification);
   showSeconds(startEditor, formatSeconds(current->startSec), keepStartText);
@@ -2008,12 +2546,19 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
   for (const auto& m : current->rehearsalMarks)
   {
     const auto label = (m.name.isNotEmpty() ? m.name : juce::String("Marca"))
-                       + " @ " + juce::String(m.timeSec, 3) + " s";
+                       + " @ " + formatDurationClock(m.timeSec);
     rehearsalCombo.addItem(label, markId++);
   }
   if (rehearsalCombo.getNumItems() > 0)
     rehearsalCombo.setSelectedItemIndex(0, juce::dontSendNotification);
   showTransition(current->transition);
+  {
+    const bool showDelay = cue_entry::isTime(current->transition);
+    entryDelayLabel.setVisible(showDelay && ! showLocked);
+    entryDelayEditor.setVisible(showDelay);
+    entryDelayEditor.setEnabled(showDelay && ! showLocked);
+    showSeconds(entryDelayEditor, formatSeconds(current->entryDelaySec), false);
+  }
   syncSends();
   sendsLabel.setText(cuedeck::u8s(u8"Selecione as saídas e ajuste o nível de cada envio."), juce::dontSendNotification);
 
@@ -2024,29 +2569,29 @@ void CueInspector::syncControlsFromCue(bool keepStartText, bool keepEndText, boo
 void CueInspector::showTransition(const juce::String& key)
 {
   const int id = transitionToId(key);
-  transitionCombo.clear(juce::dontSendNotification);
-  transitionCombo.addItem("Manual", 1);
-  transitionCombo.addItem("Auto-continua", 2);
-  transitionCombo.addItem("Auto-segue", 3);
+  transitionCombo.refillStandardItems();
   if (id == 99)
     transitionCombo.addItem(key, 99);
   transitionCombo.setSelectedId(id, juce::dontSendNotification);
+  transitionHelpLabel.setText(cue_entry::description(key.isNotEmpty() ? key : "Manual"),
+                              juce::dontSendNotification);
+  const bool showDelay = cue_entry::isTime(key);
+  entryDelayLabel.setVisible(showDelay);
+  entryDelayEditor.setVisible(showDelay);
 }
 
 juce::String CueInspector::transitionKey() const
 {
-  switch (transitionCombo.getSelectedId())
-  {
-    case 2: return "AutoContinue";
-    case 3: return "AutoFollow";
-    case 99: return transitionCombo.getText();
-    default: return "Manual";
-  }
+  const int id = transitionCombo.getSelectedId();
+  if (id == 99)
+    return transitionCombo.getText();
+  return cue_entry::keyForId(id);
 }
 
 bool CueInspector::dragInProgress() const
 {
   if (sliderHeld
+      || waveform.isRegionDragInProgress()
       || gainSlider.isMouseButtonDown()
       || fadeSlider.isMouseButtonDown()
       || fadeInSlider.isMouseButtonDown())
@@ -2059,12 +2604,7 @@ bool CueInspector::dragInProgress() const
 
 juce::String CueInspector::formatDuration(double sec)
 {
-  sec = juce::jmax(0.0, sec);
-  const int totalTenths = (int) std::llround(sec * 10.0);
-  const int mins = totalTenths / 600;
-  const int secs = (totalTenths / 10) % 60;
-  const int tenths = totalTenths % 10;
-  return juce::String::formatted("%02d:%02d.%d", mins, secs, tenths);
+  return formatSeconds(sec);
 }
 
 juce::String CueInspector::busIdToLabel(const juce::String& busId)

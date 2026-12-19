@@ -4,7 +4,9 @@
 
 #include "media/MediaImporter.h"
 #include "media/MediaLibrary.h"
+#include "ui/CueEntryMode.h"
 #include "ui/LookAndFeelTokens.h"
+#include "ui/TimeFormat.h"
 
 #include <algorithm>
 #include <cmath>
@@ -149,7 +151,8 @@ CuesView::CuesView()
   playButton.setButtonText(cuedeck::u8s(u8"Reproduzir"));
   pauseButton.setButtonText(cuedeck::u8s(u8"Pausar / Retomar"));
   stopButton.setButtonText(cuedeck::u8s(u8"Parar"));
-  loopButton.setButtonText(cuedeck::u8s(u8"Repetir"));
+  loopButton.setButtonText("Loop");
+  loopButton.setClickingTogglesState(true);
 
   for (auto* button : { &newButton, &moreButton, &prepareButton, &renameButton, &duplicateButton,
                         &playButton, &pauseButton, &stopButton, &loopButton })
@@ -161,20 +164,82 @@ CuesView::CuesView()
     button->setWantsKeyboardFocus(false);
     addAndMakeVisible(*button);
   }
+  newButton.setTooltip(cuedeck::u8s(u8"Criar uma nova cue — escolha o tipo no menu."));
   newButton.onClick = [this]
   {
+    // Uma só descrição: texto inline sob o título ao pairar (sem setTooltip —
+    // evitava TooltipWindow flutuante duplicado por cima do menu).
+    auto addTipped = [](juce::PopupMenu& menu, int id, const juce::String& label, const juce::String& tip)
+    {
+      struct TippedItem final : public juce::PopupMenu::CustomComponent
+      {
+        juce::String title, tipText;
+        explicit TippedItem(juce::String t, juce::String tipIn)
+          : juce::PopupMenu::CustomComponent(true),
+            title(std::move(t)),
+            tipText(std::move(tipIn))
+        {
+          setInterceptsMouseClicks(true, false);
+          setRepaintsOnMouseActivity(true);
+        }
+        void getIdealSize(int& idealWidth, int& idealHeight) override
+        {
+          idealWidth = 320;
+          idealHeight = 44;
+        }
+        void paint(juce::Graphics& g) override
+        {
+          auto bounds = getLocalBounds().reduced(8, 2);
+          auto r = getLocalBounds().toFloat().reduced(2.0f, 1.0f);
+          const bool hi = isItemHighlighted();
+          if (hi)
+          {
+            g.setColour(juce::Colours::white.withAlpha(0.14f));
+            g.fillRoundedRectangle(r, 3.0f);
+          }
+          g.setColour(juce::Colours::white.withAlpha(0.95f));
+          g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+          g.drawText(title, bounds.removeFromTop(20), juce::Justification::centredLeft, true);
+          if (hi && tipText.isNotEmpty())
+          {
+            g.setColour(juce::Colours::white.withAlpha(0.72f));
+            g.setFont(juce::FontOptions(12.0f));
+            g.drawFittedText(tipText, bounds, juce::Justification::centredLeft, 2);
+          }
+        }
+      };
+
+      juce::PopupMenu::Item item;
+      item.itemID = id;
+      item.text = label;
+      item.customComponent = juce::ReferenceCountedObjectPtr<juce::PopupMenu::CustomComponent>(
+        new TippedItem(label, tip));
+      menu.addItem(std::move(item));
+    };
+
     juce::PopupMenu menu;
-    menu.addItem(1, cuedeck::u8s(u8"Áudio"));
-    menu.addItem(2, "Espera");
-    menu.addItem(3, "Grupo");
-    menu.addItem(4, "Playlist");
-    menu.addItem(5, "Marcador");
-    menu.addItem(6, "Fade");
-    menu.addItem(7, "MIDI");
-    menu.addItem(8, "Parar tudo");
-    menu.addItem(9, "Pausar tudo");
-    menu.addItem(10, "Retomar tudo");
-    menu.addItem(11, "Snapshot");
+    addTipped(menu, 1, cuedeck::u8s(u8"Áudio"),
+              cuedeck::u8s(u8"Cue de reprodução de ficheiro de áudio (WAV, MP3, etc.)."));
+    addTipped(menu, 2, cuedeck::u8s(u8"Espera"),
+              cuedeck::u8s(u8"Pausa temporizada na sequência (Wait) antes da próxima cue."));
+    addTipped(menu, 3, cuedeck::u8s(u8"Grupo"),
+              cuedeck::u8s(u8"Agrupa várias cues (paralelo ou sequencial)."));
+    addTipped(menu, 4, "Playlist",
+              cuedeck::u8s(u8"Lista de cues filhas tocadas em sequência como uma unidade."));
+    addTipped(menu, 5, cuedeck::u8s(u8"Marcador"),
+              cuedeck::u8s(u8"Marcador de ensaio / nota na lista — sem áudio."));
+    addTipped(menu, 6, "Fade",
+              cuedeck::u8s(u8"Fade de nível sobre uma cue ou master (transição de ganho)."));
+    addTipped(menu, 7, "MIDI",
+              cuedeck::u8s(u8"Envia uma mensagem MIDI (nota, CC, etc.) no GO."));
+    addTipped(menu, 8, cuedeck::u8s(u8"Parar tudo"),
+              cuedeck::u8s(u8"Cue que para todas as reproduções activas."));
+    addTipped(menu, 9, cuedeck::u8s(u8"Pausar tudo"),
+              cuedeck::u8s(u8"Cue que pausa todas as vozes activas."));
+    addTipped(menu, 10, cuedeck::u8s(u8"Retomar tudo"),
+              cuedeck::u8s(u8"Cue que retoma o que estava em pausa."));
+    addTipped(menu, 11, "Snapshot",
+              cuedeck::u8s(u8"Recolhe ou aplica um snapshot de ganhos de bus."));
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&newButton),
       [safe = juce::Component::SafePointer<CuesView>(this)](int result)
       {
@@ -214,7 +279,7 @@ CuesView::CuesView()
   playButton.setTooltip(cuedeck::u8s(u8"Reproduzir a cue selecionada (não prepara standby)"));
   pauseButton.setTooltip(cuedeck::u8s(u8"Pausar a reprodução da cue selecionada"));
   stopButton.setTooltip(cuedeck::u8s(u8"Parar a reprodução da cue selecionada"));
-  loopButton.setTooltip(cuedeck::u8s(u8"Ativar ou desativar repetição da região da cue selecionada"));
+  loopButton.setTooltip(cuedeck::u8s(u8"Loop da região Início–Fim da cue seleccionada"));
   list.setColour(juce::ListBox::backgroundColourId, panel);
   list.setColour(juce::ListBox::outlineColourId, border);
   list.setRowHeight(52);
@@ -227,16 +292,18 @@ CuesView::CuesView()
   {
     const auto desc = details.description.toString();
     if (isLibraryMediaDrag(desc))
-      return ! liveShowHint && onAssignLibraryPath != nullptr;
+      return ! liveShowHint
+             && (onAssignLibraryPath != nullptr || onCreateCueFromLibraryPath != nullptr);
     return canReorderByDrag() && isCueReorderDrag(desc);
   };
   list.onDragMove = [this](const juce::DragAndDropTarget::SourceDetails& details)
   {
     if (isLibraryMediaDrag(details.description.toString()))
     {
-      list.dragInsertRow = -1;
+      handleLibraryMediaDragMove(details);
       return;
     }
+    list.dragAssignRow = -1;
     handleCueReorderDragMove(details);
   };
   list.onDropped = [this](const juce::DragAndDropTarget::SourceDetails& details)
@@ -251,8 +318,13 @@ CuesView::CuesView()
   list.onDragExit = [this]
   {
     list.dragInsertRow = -1;
+    list.dragAssignRow = -1;
   };
-  list.onPaintInsertLine = [this](juce::Graphics& g) { paintCueReorderInsertLine(g); };
+  list.onPaintInsertLine = [this](juce::Graphics& g)
+  {
+    paintLibraryAssignHighlight(g);
+    paintCueReorderInsertLine(g);
+  };
   addAndMakeVisible(list);
   loadColumnWidths();
 }
@@ -411,14 +483,6 @@ void CuesView::rebuildVisibleRows()
   }
 }
 
-void CuesView::setPrefetchHint(const juce::String& hint)
-{
-  if (prefetchHint == hint)
-    return;
-  prefetchHint = hint;
-  repaint();
-}
-
 void CuesView::setShowLiveHint(bool liveShow)
 {
   if (liveShowHint == liveShow)
@@ -479,10 +543,9 @@ bool CuesView::hasOffscreenPlayingCue(juce::String& outHint) const
       if (row < first || row > last)
       {
         const double rem = juce::jmax(0.0, v.lengthSec - v.positionSec);
-        const int total = (int) std::floor(rem + 0.5);
         outHint = cues[(size_t) i].number + cuedeck::u8s(u8" · \u2212")
-                  + juce::String::formatted("%d:%02d", total / 60, total % 60)
-                  + (row > last ? " ↓" : " ↑");
+                  + formatDurationClock(rem)
+                  + (row > last ? cuedeck::u8s(u8" ↓") : cuedeck::u8s(u8" ↑"));
         return true;
       }
     }
@@ -500,7 +563,9 @@ void CuesView::refresh(const std::vector<cuedeck::persistence::CueDefinition>& n
   updateActionState();
   const juce::ScopedValueSetter<bool> selectionGuard(suppressCallback, true);
   juce::String signature;
-  for (const auto& cue : cues) signature += cue.id + "|" + cue.number + "|" + cue.name + "|" + cue.notes + "|" + cue.type + "\n";
+  for (const auto& cue : cues)
+    signature += cue.id + "|" + cue.number + "|" + cue.name + "|" + cue.notes + "|" + cue.type
+                 + "|" + cue.colourHex + "|" + (cue.enabled ? "1" : "0") + "|" + (cue.loop ? "1" : "0") + "\n";
   if (signature != listSignature)
   {
     listSignature = signature;
@@ -593,7 +658,7 @@ CuesView::ColumnLayout CuesView::layoutColumns(int width) const
   c.numX = pad;
   c.numW = 40;
   c.typeW = width < 650 ? 0 : juce::jlimit(48, 160, prefTypeW);
-  c.transW = 0;
+  c.transW = width < 980 ? 0 : juce::jlimit(88, 200, prefTransW);
   c.outW = width < 760 ? 0 : juce::jlimit(60, 200, prefOutW);
   c.remainW = 0;
   c.durW = juce::jlimit(48, 140, prefDurW);
@@ -645,6 +710,8 @@ int CuesView::resizeHandleAt(int xInHeader) const
     return 3;
   if (cols.outW > 0 && nearEdge(cols.outX + cols.outW))
     return 4;
+  if (cols.transW > 0 && nearEdge(cols.transX + cols.transW))
+    return 5;
   return -1;
 }
 
@@ -675,6 +742,7 @@ void CuesView::mouseDown(const juce::MouseEvent& e)
   else if (resizingHandle == 2) resizeStartWidth = prefStateW;
   else if (resizingHandle == 3) resizeStartWidth = prefDurW;
   else if (resizingHandle == 4) resizeStartWidth = prefOutW;
+  else if (resizingHandle == 5) resizeStartWidth = prefTransW;
 }
 
 void CuesView::mouseDrag(const juce::MouseEvent& e)
@@ -688,6 +756,7 @@ void CuesView::mouseDrag(const juce::MouseEvent& e)
   else if (resizingHandle == 2) prefStateW = next;
   else if (resizingHandle == 3) prefDurW = next;
   else if (resizingHandle == 4) prefOutW = next;
+  else if (resizingHandle == 5) prefTransW = next;
   repaint();
   list.repaint();
 }
@@ -717,6 +786,8 @@ void CuesView::loadColumnWidths()
       prefDurW = juce::jlimit(48, 140, (int) obj->getProperty("durW"));
     if (obj->hasProperty("outW"))
       prefOutW = juce::jlimit(60, 200, (int) obj->getProperty("outW"));
+    if (obj->hasProperty("transW"))
+      prefTransW = juce::jlimit(88, 200, (int) obj->getProperty("transW"));
   }
 }
 
@@ -728,6 +799,7 @@ void CuesView::saveColumnWidths() const
   obj->setProperty("stateW", prefStateW);
   obj->setProperty("durW", prefDurW);
   obj->setProperty("outW", prefOutW);
+  obj->setProperty("transW", prefTransW);
   cuedeck::app::AppPaths::ensureDirectory(cuedeck::app::AppPaths::roamingRoot());
   cuedeck::app::AppPaths::roamingRoot().getChildFile("list-columns.json")
     .replaceWithText(juce::JSON::toString(juce::var(obj), true));
@@ -752,7 +824,7 @@ void CuesView::paintHeader(juce::Graphics& g, juce::Rectangle<int> area) const
   draw(cols.durX, cols.durW, "Tempo");
   draw(cols.remainX, cols.remainW, "Restante");
   draw(cols.outX, cols.outW, cuedeck::u8s(u8"Saída"));
-  draw(cols.transX, cols.transW, cuedeck::u8s(u8"Transição"));
+  draw(cols.transX, cols.transW, cue_entry::sectionLabel());
 }
 
 void CuesView::paintListBoxItem(int rowNumber,
@@ -770,21 +842,31 @@ void CuesView::paintListBoxItem(int rowNumber,
   const bool playing = voice != nullptr && voice->playing;
   const bool selected = cueIndex == selectedIndex;
   const bool standby = cueIndex == standbyIndex;
+  const bool inactive = ! cue.enabled;
+  const auto cueColour = colourFromHex(cue.colourHex, tokens::accent);
 
   auto bounds = juce::Rectangle<float>(0.0f, 1.0f, (float) width, (float) height - 2.0f);
   const auto warning = fileWarningFor(cue);
-  g.setColour(selected ? tokens::accent.withAlpha(0.13f) : tokens::panel);
+  if (inactive)
+    g.setColour(tokens::surface.withAlpha(0.55f));
+  else if (selected)
+    g.setColour(cueColour.withAlpha(0.16f));
+  else
+    g.setColour(cueColour.withAlpha(0.07f));
   g.fillRect(bounds);
-  if (selected)
+  // Barra de cor da cue (linha completa) — distinta das notas (#7).
+  g.setColour(inactive ? tokens::textSecondary.withAlpha(0.35f) : cueColour);
+  g.fillRect(0, 2, 5, height - 4);
+  if (selected && ! inactive)
   {
-    g.setColour(tokens::accent);
-    g.fillRect(0, 4, 3, height - 8);
+    g.setColour(cueColour);
+    g.fillRect(5, 4, 2, height - 8);
   }
   g.setColour(tokens::border.withAlpha(0.35f));
   g.drawHorizontalLine(height - 1, 0.0f, (float) width);
   const auto cols = layoutColumns(width);
-  const auto textColour = tokens::text;
-  const auto secondary = tokens::textSecondary;
+  const auto textColour = inactive ? tokens::textSecondary.withAlpha(0.65f) : tokens::text;
+  const auto secondary = inactive ? tokens::textSecondary.withAlpha(0.5f) : tokens::textSecondary;
   g.setColour(standby ? tokens::warning : secondary);
   g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
   g.drawText(cue.number, cols.numX, 0, cols.numW, height, juce::Justification::centredLeft);
@@ -792,9 +874,8 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.fillEllipse((float) cols.numX - 7.0f, (float) height * 0.5f - 2.0f, 4.0f, 4.0f);
   if (cols.typeW > 0)
   {
-    g.setColour(secondary);
     g.setFont(juce::FontOptions(11.0f));
-    g.setColour(colourFromHex(cue.colourHex, tokens::accent));
+    g.setColour(inactive ? secondary : cueColour);
     g.fillEllipse((float) cols.typeX, (float) height * 0.5f - 2.0f, 4.0f, 4.0f);
     g.setColour(secondary);
     g.drawText(typeLabelFor(cue), cols.typeX + 12, 0, cols.typeW - 12, height, juce::Justification::centredLeft, true);
@@ -825,7 +906,15 @@ void CuesView::paintListBoxItem(int rowNumber,
   }
 
   // Sem ficheiro e ficheiro em falta ficam visíveis mesmo na standby ou na selecção.
-  if (warning.isNotEmpty())
+  if (inactive && warning.isEmpty() && ! playing)
+  {
+    g.setColour(tokens::textSecondary);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText(cuedeck::u8s(u8"Inactiva"),
+               cols.stateX, 0, cols.stateW, height,
+               juce::Justification::centredLeft, true);
+  }
+  else if (warning.isNotEmpty())
   {
     g.setColour(tokens::danger);
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
@@ -850,13 +939,13 @@ void CuesView::paintListBoxItem(int rowNumber,
 
     const float progress = (float) juce::jlimit(0.0, 1.0, voice->progress);
     auto bar = juce::Rectangle<float>((float) cols.stateX + 16.0f,
-                                      (float) height * 0.62f,
+                                      (float) height * 0.58f,
                                       (float) cols.stateW - 20.0f,
-                                      4.0f);
+                                      7.0f);
     g.setColour(tokens::border);
-    g.fillRoundedRectangle(bar, 2.0f);
+    g.fillRoundedRectangle(bar, 3.0f);
     g.setColour(tokens::playing);
-    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * progress), 2.0f);
+    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * progress), 3.0f);
   }
   else if (voice != nullptr)
   {
@@ -874,11 +963,10 @@ void CuesView::paintListBoxItem(int rowNumber,
   }
   else if (standby)
   {
+    // Standby = próxima no GO. Sem estados de prefetch na UI.
     g.setColour(textColour);
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText(prefetchHint.isNotEmpty()
-                 ? (cuedeck::u8s(u8"Preparada · ") + prefetchHint)
-                 : cuedeck::u8s(u8"Preparada · GO"),
+    g.drawText(cuedeck::u8s(u8"Preparada · GO"),
                cols.stateX, 0, cols.stateW, height,
                juce::Justification::centredLeft, true);
   }
@@ -893,7 +981,7 @@ void CuesView::paintListBoxItem(int rowNumber,
 
   // Duração / decorrido
   g.setColour(secondary);
-  g.setFont(juce::FontOptions(12.0f));
+  g.setFont(juce::FontOptions(14.0f));
   if (voice != nullptr && (playing || voice->paused))
   {
     g.drawText(formatDuration(voice->positionSec) + " / " + formatDuration(cue.durationSec),
@@ -909,7 +997,7 @@ void CuesView::paintListBoxItem(int rowNumber,
 
   // Restante: conta atrás só enquanto esta cue está a tocar.
   g.setColour(playing ? tokens::playing : secondary);
-  g.setFont(juce::FontOptions(12.0f, playing ? juce::Font::bold : juce::Font::plain));
+  g.setFont(juce::FontOptions(14.0f, playing ? juce::Font::bold : juce::Font::plain));
   g.drawText(formatDuration(remainingSeconds(cue, voice, playing)),
              cols.remainX, 0, cols.remainW, height,
              juce::Justification::centredLeft, false);
@@ -921,12 +1009,22 @@ void CuesView::paintListBoxItem(int rowNumber,
     g.drawText(outputLabelFor(cue), cols.outX, 0, cols.outW, height, juce::Justification::centredLeft, true);
   }
 
-  // Transição
-  g.setColour(secondary);
-  g.setFont(juce::FontOptions(11.0f));
-  g.drawText(transitionLabelFor(cue),
-             cols.transX, 0, cols.transW, height,
-             juce::Justification::centredLeft, true);
+  // Entrada (GO / Follow / Continue) + descrição curta
+  if (cols.transW > 0)
+  {
+    const auto title = transitionLabelFor(cue);
+    const auto desc = cue_entry::description(cue.transition);
+    g.setColour(secondary);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText(title,
+               cols.transX, 4, cols.transW, 18,
+               juce::Justification::centredLeft, true);
+    g.setColour(secondary.withMultipliedAlpha(0.85f));
+    g.setFont(juce::FontOptions(10.0f));
+    g.drawText(desc,
+               cols.transX, 22, cols.transW, height - 26,
+               juce::Justification::centredLeft, true);
+  }
 }
 
 void CuesView::listBoxItemClicked(int row, const juce::MouseEvent& e)
@@ -1141,13 +1239,7 @@ bool CuesView::keyPressed(const juce::KeyPress& key, juce::Component*)
 
 juce::String CuesView::formatDuration(double sec)
 {
-  sec = juce::jmax(0.0, sec);
-  const int totalTenths = (int) std::llround(sec * 10.0);
-  const int mins = totalTenths / 600;
-  const int secs = (totalTenths / 10) % 60;
-  const int tenths = totalTenths % 10;
-  // Contadores de show: mm:ss sem décimas (plano §6).
-  return juce::String::formatted("%02d:%02d", mins, secs);
+  return formatDurationClock(sec);
 }
 
 double CuesView::remainingSeconds(const cuedeck::persistence::CueDefinition& cue,
@@ -1165,15 +1257,10 @@ double CuesView::remainingSeconds(const cuedeck::persistence::CueDefinition& cue
 
 juce::String CuesView::transitionLabelFor(const cuedeck::persistence::CueDefinition& cue)
 {
-  const auto& key = cue.transition;
-  if (key.isEmpty() || key.equalsIgnoreCase("Manual"))
-    return "Manual";
-  if (key.equalsIgnoreCase("AutoContinue") || key.equalsIgnoreCase("Auto-Continue"))
-    return cuedeck::u8s(u8"Auto-continua");
-  if (key.equalsIgnoreCase("AutoFollow") || key.equalsIgnoreCase("Auto-Follow")
-      || key.equalsIgnoreCase("Follow"))
-    return cuedeck::u8s(u8"Auto-segue");
-  return key;
+  auto label = cue_entry::displayLabel(cue.transition);
+  if (cue_entry::isTime(cue.transition) && cue.entryDelaySec > 0.0)
+    label += " " + formatDurationClock(cue.entryDelaySec);
+  return label;
 }
 
 juce::String CuesView::fileWarningFor(const cuedeck::persistence::CueDefinition& cue)
@@ -1305,27 +1392,142 @@ juce::String CuesView::libraryPathFromDragDescription(const juce::String& descri
   return description.fromFirstOccurrenceOf("cuedeck-media:", false, false);
 }
 
+bool CuesView::resolveLibraryDropTarget(juce::Point<int> listLocalPos,
+                                        int& outAssignCueIndex,
+                                        int& outCreateInsertAt) const
+{
+  outAssignCueIndex = -1;
+  outCreateInsertAt = (int) cues.size();
+
+  const int numVisible = (int) visibleRows.size();
+  const int row = list.getRowContainingPosition(listLocalPos.x, listLocalPos.y);
+
+  if (row >= 0 && row < numVisible)
+  {
+    const auto rowBounds = list.getRowPosition(row, true);
+    const float rel = rowBounds.getHeight() > 0
+                        ? (float) (listLocalPos.y - rowBounds.getY()) / (float) rowBounds.getHeight()
+                        : 0.5f;
+    // Zona central da linha → atribuir; bordas → inserir (padrão QLab/SCS).
+    if (rel > 0.22f && rel < 0.78f)
+    {
+      outAssignCueIndex = cueIndexForRow(row);
+      return outAssignCueIndex >= 0;
+    }
+  }
+
+  int insertRow = list.getInsertionIndexForPosition(listLocalPos.x, listLocalPos.y);
+  if (insertRow < 0)
+    insertRow = numVisible;
+
+  if (numVisible <= 0)
+  {
+    outCreateInsertAt = 0;
+    return false;
+  }
+
+  if (insertRow <= 0)
+  {
+    outCreateInsertAt = cueIndexForRow(0);
+    if (outCreateInsertAt < 0)
+      outCreateInsertAt = 0;
+  }
+  else if (insertRow >= numVisible)
+  {
+    const int lastCue = cueIndexForRow(numVisible - 1);
+    outCreateInsertAt = lastCue >= 0 ? lastCue + 1 : (int) cues.size();
+  }
+  else
+  {
+    outCreateInsertAt = cueIndexForRow(insertRow);
+    if (outCreateInsertAt < 0)
+      outCreateInsertAt = (int) cues.size();
+  }
+
+  outCreateInsertAt = juce::jlimit(0, (int) cues.size(), outCreateInsertAt);
+  return false;
+}
+
+void CuesView::handleLibraryMediaDragMove(const juce::DragAndDropTarget::SourceDetails& details)
+{
+  if (liveShowHint)
+  {
+    list.dragInsertRow = -1;
+    list.dragAssignRow = -1;
+    list.repaint();
+    return;
+  }
+
+  int assignCue = -1;
+  int createAt = 0;
+  const bool assign = resolveLibraryDropTarget(details.localPosition, assignCue, createAt);
+
+  int newAssignRow = -1;
+  int newInsertRow = -1;
+  if (assign)
+  {
+    newAssignRow = rowForCueIndex(assignCue);
+  }
+  else
+  {
+    newInsertRow = list.getInsertionIndexForPosition(details.localPosition.x, details.localPosition.y);
+    if (newInsertRow < 0)
+      newInsertRow = (int) visibleRows.size();
+  }
+
+  if (newAssignRow == list.dragAssignRow && newInsertRow == list.dragInsertRow)
+    return;
+
+  list.dragAssignRow = newAssignRow;
+  list.dragInsertRow = newInsertRow;
+  list.repaint();
+}
+
 void CuesView::handleLibraryMediaDrop(const juce::DragAndDropTarget::SourceDetails& details)
 {
   list.dragInsertRow = -1;
-  if (liveShowHint || onAssignLibraryPath == nullptr)
+  list.dragAssignRow = -1;
+  if (liveShowHint)
     return;
 
   const auto path = libraryPathFromDragDescription(details.description.toString());
   if (path.isEmpty())
     return;
 
-  const int row = list.getRowContainingPosition(details.localPosition.x, details.localPosition.y);
-  int cueIndex = cueIndexForRow(row);
-  if (cueIndex < 0 && juce::isPositiveAndBelow(selectedIndex, (int) cues.size()))
-    cueIndex = selectedIndex;
-  // Projecto sem cues / sem selecção: index -1 → o handler cria cue Áudio e atribui.
-  onAssignLibraryPath(cueIndex, path);
+  int assignCue = -1;
+  int createAt = 0;
+  const bool assign = resolveLibraryDropTarget(details.localPosition, assignCue, createAt);
+
+  if (assign)
+  {
+    if (onAssignLibraryPath)
+      onAssignLibraryPath(assignCue, path);
+    return;
+  }
+
+  if (onCreateCueFromLibraryPath)
+    onCreateCueFromLibraryPath(createAt, path);
+  else if (onAssignLibraryPath)
+    onAssignLibraryPath(-1, path); // fallback: criar via fluxo antigo
+}
+
+void CuesView::paintLibraryAssignHighlight(juce::Graphics& g) const
+{
+  if (list.dragAssignRow < 0)
+    return;
+  const auto rowBounds = list.getRowPosition(list.dragAssignRow, true);
+  if (rowBounds.isEmpty())
+    return;
+  g.setColour(tokens::accent.withAlpha(0.28f));
+  g.fillRoundedRectangle(rowBounds.toFloat().reduced(2.0f, 1.0f), 4.0f);
+  g.setColour(tokens::accent);
+  g.drawRoundedRectangle(rowBounds.toFloat().reduced(2.0f, 1.0f), 4.0f, 1.5f);
 }
 
 bool CuesView::isInterestedInFileDrag(const juce::StringArray& files)
 {
-  if (liveShowHint || onAssignExternalFile == nullptr)
+  if (liveShowHint
+      || (onAssignExternalFile == nullptr && onCreateCueFromLibraryPath == nullptr))
     return false;
   for (const auto& f : files)
   {
@@ -1338,15 +1540,27 @@ bool CuesView::isInterestedInFileDrag(const juce::StringArray& files)
 
 void CuesView::filesDropped(const juce::StringArray& files, int x, int y)
 {
-  if (liveShowHint || onAssignExternalFile == nullptr || files.isEmpty())
+  if (liveShowHint || files.isEmpty())
     return;
   // x/y são relativos a CuesView — converter para a ListBox.
   const auto listPos = list.getLocalPoint(this, juce::Point<int>(x, y));
-  const int row = list.getRowContainingPosition(listPos.x, listPos.y);
-  int cueIndex = cueIndexForRow(row);
-  if (cueIndex < 0 && juce::isPositiveAndBelow(selectedIndex, (int) cues.size()))
-    cueIndex = selectedIndex;
-  onAssignExternalFile(cueIndex, files[0]);
+  int assignCue = -1;
+  int createAt = 0;
+  const bool assign = resolveLibraryDropTarget(listPos, assignCue, createAt);
+  const auto& filePath = files[0];
+
+  if (assign)
+  {
+    if (onAssignExternalFile)
+      onAssignExternalFile(assignCue, filePath);
+    return;
+  }
+
+  // Criar cue a partir do Explorador: reutilizar create + assign no MainComponent.
+  if (onCreateCueFromLibraryPath)
+    onCreateCueFromLibraryPath(createAt, filePath);
+  else if (onAssignExternalFile)
+    onAssignExternalFile(-1, filePath);
 }
 
 int CuesView::cueIndexFromDragDescription(const juce::var& description) const
@@ -1417,23 +1631,28 @@ void CuesView::handleCueReorderDrop(const juce::DragAndDropTarget::SourceDetails
 
 void CuesView::paintCueReorderInsertLine(juce::Graphics& g) const
 {
-  if (list.dragInsertRow < 0 || ! canReorderByDrag())
+  // Linha de inserção: reordenar cues OU criar cue a partir da biblioteca (não em modo atribuir).
+  if (list.dragInsertRow < 0 || list.dragAssignRow >= 0)
     return;
 
-  // Em método const: usar o modelo filtrado, não ListBox::getNumRows (inexistente).
   const int numRows = (int) visibleRows.size();
   int lineY = 0;
   if (numRows <= 0)
-    return;
-
-  if (list.dragInsertRow >= numRows)
+  {
+    lineY = 4;
+  }
+  else if (list.dragInsertRow >= numRows)
+  {
     lineY = list.getRowPosition(numRows - 1, true).getBottom();
+  }
   else
+  {
     lineY = list.getRowPosition(list.dragInsertRow, true).getY();
+  }
 
   g.setColour(tokens::accent);
   const int pad = 6;
-  g.fillRect(pad, lineY - 1, list.getVisibleContentWidth() - pad * 2, 2);
+  g.fillRect(pad, lineY - 1, juce::jmax(8, list.getVisibleContentWidth() - pad * 2), 2);
 }
 
 }

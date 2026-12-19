@@ -82,8 +82,15 @@ public:
   juce::File demoWavPath() const { return demoWav; }
   juce::File demoProjectPath() const { return demoProject; }
   juce::String lastStatus() const { return statusMessage; }
-  /** Texto HH:MM:SS do cronómetro de espetáculo para o remoto (vazio se inactivo). */
-  void setRemoteShowStopwatch(const juce::String& hhmmss) { remoteShowStopwatch = hhmmss; }
+  /**
+   * Cronómetro de show (Ensaio e Espetáculo): arranca no 1.º GO aceite
+   * (UI, MIDI ou remoto). Sincroniza texto para API remota/produção.
+   */
+  void syncShowStopwatch();
+  bool isShowStopwatchStarted() const noexcept { return showStopwatchStarted; }
+  juce::String showStopwatchText() const { return remoteShowStopwatch; }
+  void toggleShowStopwatchPause();
+  void resetShowStopwatch();
   bool previousSessionCrashed() const noexcept
   {
     return sessionLock != nullptr && sessionLock->previousSessionCrashed();
@@ -98,6 +105,24 @@ public:
 
   bool saveProject(juce::String& error);
   bool importLibraryFiles(const juce::StringArray& paths, juce::String& error);
+  /** Importa recursivamente áudio de uma pasta para `media/imported`. */
+  bool importLibraryFolder(const juce::File& folder, juce::String& error);
+  /** Renomeia ficheiro na pasta media; actualiza cues que apontam para ele. */
+  bool renameLibraryMedia(const juce::String& relativePath,
+                          const juce::String& newBaseName,
+                          juce::String& error);
+  bool deleteLibraryMedia(const juce::String& relativePath, juce::String& error);
+  bool deleteLibraryMediaBatch(const juce::StringArray& relativePaths, juce::String& error);
+  bool duplicateLibraryMedia(const juce::String& relativePath, juce::String& error);
+  bool duplicateLibraryMediaBatch(const juce::StringArray& relativePaths, juce::String& error);
+  /**
+   * Substitui o ficheiro na biblioteca: copia `replacement` para o caminho do
+   * `relativePath` (mesmo nome relativo) e actualiza metadados via rescan.
+   * As cues que já apontam para `relativePath` mantêm o path.
+   */
+  bool replaceLibraryMedia(const juce::String& relativePath,
+                           const juce::File& replacement,
+                           juce::String& error);
   bool configureOutput(const juce::String& busId, const juce::String& name,
                        const juce::String& endpoint, const juce::String& device,
                        int leftChannel, int rightChannel, juce::String& error);
@@ -159,6 +184,8 @@ public:
   juce::String duplicateCue(const juce::String& cueId, juce::String& error);
   /** Insere cue Áudio vazia. Bloqueado em Espetáculo. Sem autoplay. */
   juce::String insertBlankAudioCue(juce::String& error);
+  /** Insere cue Áudio vazia no índice absoluto. Bloqueado em Espetáculo. Sem autoplay. */
+  juce::String insertBlankAudioCueAt(int insertAt, juce::String& error);
   /** Insere Wait (1 s por omissão). Bloqueado em Espetáculo. Sem autoplay. */
   juce::String insertWaitCue(juce::String& error, double durationSec = 1.0);
   /** Reordena cue (−1 sobe / +1 desce). Bloqueado em Espetáculo. */
@@ -200,10 +227,25 @@ public:
                          const juce::String& voiceLabel,
                          juce::String& error,
                          double gainDb = 0.0,
-                         const juce::String& voiceId = {});
+                         const juce::String& voiceId = {},
+                         bool loop = false);
   bool importAudioForSelectedCue(juce::String& error);
   bool assignFileToSelectedCue(const juce::File& source, juce::String& error);
   bool importAudioForPad(int padNumber, juce::String& error);
+  /** Atribui um caminho relativo da biblioteca ao pad (Ensaio). */
+  bool assignLibraryPathToPad(int padNumber, const juce::String& relativePath, juce::String& error);
+  bool clearPadMedia(int padNumber, juce::String& error);
+  bool updatePadMode(int padNumber, cuedeck::cues::PadMode mode, juce::String& error);
+  bool updatePadLoop(int padNumber, bool loop, juce::String& error);
+  bool updatePadName(int padNumber, const juce::String& name, juce::String& error);
+  bool updatePadGainDb(int padNumber, double gainDb, juce::String& error);
+  /** Dispara / solta pad (UI + remoto). Devolve false se skip (toggle stop) ou erro. */
+  bool triggerPad(int padNumber, juce::String& error);
+  void releasePad(int padNumber);
+  /** Copia padBank → projecto e marca dirty. */
+  void persistPads();
+  /** Aplica pré-definições da app a uma cue áudio acabada de criar. */
+  void applyNewCueDefaults(const juce::String& cueId);
   /** Aplica sample rate/buffer e reabre os slots do projecto (master + satélites). */
   bool applyAudioSettings(int sampleRate, int bufferSize, juce::String& error);
   /** Compat: grava o nome no slot master e chama applyAudioSettings. */
@@ -255,8 +297,13 @@ public:
   juce::StringArray remoteControlNetworkAddresses() const;
   int remoteControlPort() const noexcept;
   juce::String remoteControlUrl() const;
+  /** URL público da vista de produção (sem token), ex. http://ip:8765/production */
+  juce::String productionViewUrl() const;
   juce::String remoteControlStatusText() const;
   juce::Image remoteControlQrImage() const;
+  juce::Image productionViewQrImage() const;
+  /** Após alterar mensagens da página de produção (AppPreferences). */
+  void bumpProductionPrefsRevision() noexcept;
   int remoteControlActiveClientCount() const;
   std::vector<cuedeck::remote::RemoteClientInfo> remoteControlClients() const;
   void blockRemoteClient(const juce::String& ip);
@@ -307,14 +354,28 @@ private:
   void evaluateExternalClockLock(double hostSec);
   void wireRemoteControlHandlers();
   cuedeck::remote::RemoteStateSnapshot buildRemoteStateSnapshot() const;
+  cuedeck::remote::RemoteCatalogPage buildRemoteCatalogPage(int offset, int limit) const;
+  cuedeck::remote::RemoteProductionSnapshot buildRemoteProductionSnapshot() const;
   juce::String handleRemoteCommand(const juce::String& command, const juce::var& payload);
+  void bumpRemoteProjectRevision();
+  void ensureRemoteSessionId();
 
   std::unique_ptr<SessionLock> sessionLock;
   cuedeck::remote::RemoteHttpServer remoteServer;
   cuedeck::remote::RemoteControlApi remoteApi;
   juce::String remoteBindAddressPreference;
+  juce::String remoteSessionId;
+  juce::int64 remoteProjectRevision { 1 };
+  juce::int64 remoteStandbyRevision { 1 };
+  juce::int64 remoteCatalogRevision { 1 };
+  mutable juce::String lastRemoteStandbyId;
+  std::vector<juce::String> remoteGeneralPauseCueIds;
+  bool remoteGeneralPauseActive { false };
   mutable juce::String remoteQrUrlCache;
   mutable juce::Image remoteQrCache;
+  mutable juce::String productionQrUrlCache;
+  mutable juce::Image productionQrCache;
+  juce::int64 remoteProductionPrefsRevision { 1 };
   static constexpr int kRemoteControlPort = 8765;
   cuedeck::persistence::ProjectStore projectStore;
   cuedeck::persistence::RecentProjectsStore recentStore;
@@ -351,6 +412,12 @@ private:
   juce::File mediaRoot;
   juce::String statusMessage;
   juce::String remoteShowStopwatch;
+  bool showStopwatchStarted { false };
+  bool showStopwatchPaused { false };
+  double showStopwatchAccumSec { 0.0 };
+  double showStopwatchLastTickSec { 0.0 };
+  /** Geração de play já consumida — próximo GO aceite (gen > arm) inicia o relógio (Ensaio/Espetáculo). */
+  std::uint64_t showStopwatchArmGeneration { 0 };
   juce::String clockLossStatus;
   double lastExternalTcHostSec { -1.0 };
   bool externalTcLocked { false };

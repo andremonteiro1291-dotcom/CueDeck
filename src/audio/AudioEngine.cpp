@@ -1,4 +1,5 @@
 #include "audio/AudioEngine.h"
+#include "audio/PlayRegionLimits.h"
 #include "plugins/Vst3Processor.h"
 #include "app/Utf8.h"
 #include "diagnostics/DebugTrace.h"
@@ -602,6 +603,16 @@ void AudioEngine::armWait(const juce::String& cueId, double durationSec)
   activeWaits.push_back({ cueId, samples });
 }
 
+void AudioEngine::cancelWait(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return;
+  const juce::ScopedLock sl(lock);
+  activeWaits.erase(std::remove_if(activeWaits.begin(), activeWaits.end(),
+                                   [&](const WaitArm& arm) { return arm.cueId == cueId; }),
+                    activeWaits.end());
+}
+
 void AudioEngine::cancelAllWaits()
 {
   const juce::ScopedLock sl(lock);
@@ -709,6 +720,7 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
   double endSec = std::isfinite(region.endSec) ? juce::jmax(0.0, region.endSec) : 0.0;
   const double fadeInSec = std::isfinite(region.fadeInSec) ? juce::jmax(0.0, region.fadeInSec) : 0.0;
   const double fadeOutSec = std::isfinite(region.fadeOutSec) ? juce::jmax(0.0, region.fadeOutSec) : 0.0;
+  normalizePlayRegion(startSec, endSec, lengthSec);
 
   if (lengthSec > 0.05 && startSec >= lengthSec)
   {
@@ -716,8 +728,15 @@ bool AudioEngine::playFileToOutputs(const juce::File& file,
     return false;
   }
 
-  if (lengthSec > 0.0 && endSec > lengthSec)
-    endSec = lengthSec;
+  {
+    using cuedeck::diagnostics::DebugCategory;
+    using cuedeck::diagnostics::DebugTrace;
+    DebugTrace::log(DebugCategory::AudioEngine,
+                    cuedeck::u8s(u8"Play «") + label + cuedeck::u8s(u8"» IN=")
+                      + juce::String(startSec, 3) + cuedeck::u8s(u8"s OUT=")
+                      + (endSec > 0.0 ? juce::String(endSec, 3) + "s" : cuedeck::u8s(u8"EOF"))
+                      + cuedeck::u8s(u8" len=") + juce::String(lengthSec, 3) + "s");
+  }
 
   const juce::ScopedLock sl(lock);
   for (const auto& send : sends)
@@ -1231,7 +1250,7 @@ std::vector<VoiceSnapshot> AudioEngine::getVoiceSnapshots() const
     s.busId = v.busId;
     s.cueId = v.cueId;
     s.loop = v.loopRegion;
-    s.lengthSec = v.regionEndSec > v.regionStartSec ? v.regionEndSec : v.lengthSec;
+    s.lengthSec = resolvedRegionEndSec(v.regionStartSec, v.regionEndSec, v.lengthSec);
     const double end = s.lengthSec;
     s.lengthSec = juce::jmax(0.0, end - v.regionStartSec);
     s.positionSec = juce::jlimit(0.0, s.lengthSec, v.transport.getCurrentPosition() - v.regionStartSec);
@@ -1417,7 +1436,7 @@ void AudioEngine::decayMeters(int numSamples)
 
 bool AudioEngine::rewindToRegionStart(Voice& v)
 {
-  const double regionEnd = v.regionEndSec > v.regionStartSec ? v.regionEndSec : v.lengthSec;
+  const double regionEnd = resolvedRegionEndSec(v.regionStartSec, v.regionEndSec, v.lengthSec);
   if (! (regionEnd > v.regionStartSec))
     return false;
 
@@ -1442,11 +1461,13 @@ float AudioEngine::regionEnvelope(const Voice& v, double filePos) const noexcept
     env *= (float) juce::jlimit(0.0, 1.0, elapsed / v.fadeInSec);
   }
 
-  // Sem loop, o fade-out chega a zero em endSec e não passa da região.
-  const bool explicitEnd = v.regionEndSec > v.regionStartSec;
-  if (! v.loopRegion && explicitEnd && v.fadeOutSec > 0.0)
+  // Sem loop, o fade-out chega a zero no OUT e não passa da região.
+  if (! v.loopRegion
+      && hasExplicitRegionEnd(v.regionStartSec, v.regionEndSec)
+      && v.fadeOutSec > 0.0)
   {
-    const double remaining = v.regionEndSec - filePos;
+    const double end = resolvedRegionEndSec(v.regionStartSec, v.regionEndSec, v.lengthSec);
+    const double remaining = end - filePos;
     env *= (float) juce::jlimit(0.0, 1.0, remaining / v.fadeOutSec);
   }
   return env;
@@ -1454,14 +1475,13 @@ float AudioEngine::regionEnvelope(const Voice& v, double filePos) const noexcept
 
 bool AudioEngine::pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int numSamples)
 {
-  // endSec > startSec limita a região; 0 toca até ao fim do ficheiro.
-  // Com loop, a voz volta a startSec em ganho cheio em vez de ser libertada.
+  // OUT explícito só com end > start; 0 ou end <= start = EOF. Loop volta a IN.
   v.blockOriginSec = v.transport.getCurrentPosition();
   v.renderedInBlock = 0;
   v.loopRestartSample = -1;
 
-  const bool explicitEnd = v.regionEndSec > v.regionStartSec;
-  const double regionEnd = explicitEnd ? v.regionEndSec : v.lengthSec;
+  const bool explicitEnd = hasExplicitRegionEnd(v.regionStartSec, v.regionEndSec);
+  const double regionEnd = resolvedRegionEndSec(v.regionStartSec, v.regionEndSec, v.lengthSec);
   const bool constrain = v.loopRegion || explicitEnd;
 
   auto atBoundary = [&](int sampleIndex) -> bool
@@ -1532,10 +1552,12 @@ bool AudioEngine::pullRegionAudio(Voice& v, juce::AudioBuffer<float>& dest, int 
       continue;
     }
 
+    // Seek/buffer (ex. MP3 a meio do ficheiro) pode não avançar a posição num
+    // bloco. Antes isto marcava a voz como terminada → «nem chega a reproduzir».
     if (posAfter <= posBefore + 1.0e-9)
     {
       v.renderedInBlock = rendered;
-      return true;
+      return v.transport.hasStreamFinished();
     }
   }
 
@@ -1556,31 +1578,41 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
     m.prepare((double) currentSampleRate);
 
   const int scratchSamples = juce::jmax(1, currentBlockSize);
-  std::vector<PluginChain*> chainsToPrepare;
+  // prepareToPlay TEM de ficar sob o mesmo lock que setBuses (swap/destruição das cadeias).
+  // Ponteiros crus fora do lock → use-after-free / heap 0xC0000374 quando setBuses corre em paralelo.
   {
     const juce::ScopedLock sl(lock);
     busScratchCapacity = scratchSamples;
     for (auto& buffer : busScratch)
       buffer->setSize(2, busScratchCapacity, false, true, true);
-    chainsToPrepare.reserve(busPluginChains.size());
     for (auto& chain : busPluginChains)
-      chainsToPrepare.push_back(chain.second.get());
+      if (chain.second != nullptr)
+        chain.second->prepareToPlay(currentSampleRate, currentBlockSize);
     for (auto& v : voices)
       v.transport.prepareToPlay(currentBlockSize, currentSampleRate);
+    // Satélites: capacidade fixa para o callback nunca fazer assign/new.
+    for (int si = 0; si < cuedeck::persistence::kMaxDeviceSlots; ++si)
+    {
+      if (si == masterSlot || satelliteSlots[(size_t) si] == nullptr)
+        continue;
+      const int chCount = juce::jmax(1, satelliteSlots[(size_t) si]->channelCount());
+      const size_t needed = (size_t) DeviceSlotEndpoint::kFifoFrames * (size_t) juce::jmax(chCount, 2);
+      if (satelliteMixBuffers[(size_t) si].size() < needed)
+        satelliteMixBuffers[(size_t) si].assign(needed, 0.0f);
+    }
   }
-
-  // IAudioProcessor prepare (sample rate / block size) outside the lock before the device callback runs.
-  for (auto* chain : chainsToPrepare)
-    if (chain != nullptr)
-      chain->prepareToPlay(currentSampleRate, currentBlockSize);
 
   primaryDeviceOpen.store(true, std::memory_order_release);
   status = device->getName() + " OK";
-  cuedeck::diagnostics::DebugTrace::log(
-    cuedeck::diagnostics::DebugCategory::AudioEngine,
-    cuedeck::u8s(u8"Motor de áudio iniciado (") + device->getName()
-      + cuedeck::u8s(u8", ") + juce::String(currentSampleRate) + " Hz, buffer "
-      + juce::String(currentBlockSize) + ").");
+  // Log fora da thread de dispositivo: alocação + I/O de ficheiro não são RT-safe.
+  const auto startedMsg = cuedeck::u8s(u8"Motor de áudio iniciado (") + device->getName()
+                        + cuedeck::u8s(u8", ") + juce::String(currentSampleRate) + " Hz, buffer "
+                        + juce::String(currentBlockSize) + ").";
+  juce::MessageManager::callAsync([startedMsg]
+  {
+    cuedeck::diagnostics::DebugTrace::log(
+      cuedeck::diagnostics::DebugCategory::AudioEngine, startedMsg);
+  });
 }
 
 void AudioEngine::audioDeviceStopped()
@@ -1589,9 +1621,12 @@ void AudioEngine::audioDeviceStopped()
   // Não se escolhe outro dispositivo. A saída secundária não passa por aqui.
   primaryDeviceOpen.store(false, std::memory_order_release);
   stopTestTone();
-  cuedeck::diagnostics::DebugTrace::log(
-    cuedeck::diagnostics::DebugCategory::AudioEngine,
-    cuedeck::u8s(u8"Motor de áudio parado."));
+  juce::MessageManager::callAsync([]
+  {
+    cuedeck::diagnostics::DebugTrace::log(
+      cuedeck::diagnostics::DebugCategory::AudioEngine,
+      cuedeck::u8s(u8"Motor de áudio parado."));
+  });
   if (masterRecorder.isRecording())
     stopMasterRecording();
   {
@@ -1599,7 +1634,8 @@ void AudioEngine::audioDeviceStopped()
     for (auto& v : voices)
       freeVoice(v);
     for (auto& chain : busPluginChains)
-      chain.second->releaseResources();
+      if (chain.second != nullptr)
+        chain.second->releaseResources();
     activeWaits.clear();
   }
   status = cuedeck::u8s(u8"PA parado: dispositivo perdido. Sem fallback. Reabra em Configurações.");
@@ -1628,10 +1664,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     return;
   }
 
-  // Sem alocação no callback: reutiliza a capacidade pré-alocada em ensureScratchCapacity.
-  // Referência, não cópia: o construtor de cópia de juce::AudioBuffer aloca memória.
+  // Sem alocação no callback (heap 0xC0000374 observado após reinícios do dispositivo).
+  // Capacidade insuficiente → silêncio; ensureScratchCapacity só em aboutToStart/prepare.
   if (! scratchReady || voiceScratch.getNumSamples() < numSamples)
-    ensureScratchCapacity(numSamples, currentSampleRate);
+  {
+    decayMeters(numSamples);
+    return;
+  }
   auto& temp = voiceScratch;
   temp.setSize(2, numSamples, false, false, true);
 
@@ -1658,9 +1697,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
     auto& mix = satelliteMixBuffers[(size_t) si];
     const size_t needed = (size_t) satFrames * (size_t) chCount;
     if (mix.size() < needed)
-      mix.assign(needed, 0.0f);
-    else
-      juce::FloatVectorOperations::clear(mix.data(), (int) needed);
+      continue; // sem realloc no callback — aboutToStart pré-dimensiona
+    juce::FloatVectorOperations::clear(mix.data(), (int) needed);
   }
   if (recordMasters)
     juce::FloatVectorOperations::clear(masterToRecord.data(), recordFrames * 2);
@@ -1833,18 +1871,25 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const*,
   if (recordMasters)
     masterRecorder.pushStereo(masterToRecord.data(), recordFrames);
 
-  // Tom de teste → master (após buses; fora de panic já tratado acima).
+  // Tom de teste → master (após buses). Scratch estéreo: ch0=L, ch1=R — não colapsar
+  // R no L (evitar jmin(ch, nCh-1) quando nCh==1, que enviava o mesmo buffer aos dois outs).
   if (testTone_ != nullptr && testTone_->isEnabled() && numOutputChannels > 0 && numSamples > 0
+      && testToneScratch.getNumChannels() >= 2
       && testToneScratch.getNumSamples() >= numSamples)
   {
     testToneScratch.clear();
     testTone_->process(testToneScratch);
+    const int srcCh = testToneScratch.getNumChannels();
     const int mixCh = juce::jmin(2, numOutputChannels);
     for (int ch = 0; ch < mixCh; ++ch)
-      if (outputChannelData[ch] != nullptr)
-        juce::FloatVectorOperations::add(outputChannelData[ch],
-                                         testToneScratch.getReadPointer(juce::jmin(ch, testToneScratch.getNumChannels() - 1)),
-                                         numSamples);
+    {
+      if (outputChannelData[ch] == nullptr || ch >= srcCh)
+        continue;
+      juce::FloatVectorOperations::add(outputChannelData[ch],
+                                       testToneScratch.getReadPointer(ch),
+                                       numSamples);
+    }
   }
 }
+
 }

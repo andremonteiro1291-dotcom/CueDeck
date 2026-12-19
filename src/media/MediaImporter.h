@@ -27,5 +27,8 @@ public:
                          juce::String& error,
                          juce::File* absoluteOut = nullptr,
                          bool moveInsteadOfCopy = false);
+
+  /** Lista ficheiros de áudio suportados sob `folder` (recursivo). */
+  static juce::StringArray collectAudioFilesInFolder(const juce::File& folder);
 };
 }

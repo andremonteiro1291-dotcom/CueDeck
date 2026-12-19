@@ -40,15 +40,22 @@ void CueScheduler::setCues(std::vector<cuedeck::persistence::CueDefinition> next
     keepStandbyId = cues[(size_t) standby].id;
 
   cues = std::move(next);
-  // Preservar seleção e standby por ID ao editar ou reordenar.
+  // Preservar selecção e standby por ID ao editar ou reordenar.
   selection = cues.empty() ? -1 : 0;
   standby = cues.empty() ? -1 : 0;
-  for (int i = 0; i < (int) cues.size(); ++i)
-    if (cues[(size_t) i].id == keepSelectionId)
+
+  // Só comparar quando há ID a preservar (evita work inútil no 1.º load).
+  if (keepSelectionId.isNotEmpty())
+  {
+    for (int i = 0; i < (int) cues.size(); ++i)
     {
-      selection = i;
-      break;
+      if (cues[(size_t) i].id == keepSelectionId)
+      {
+        selection = i;
+        break;
+      }
     }
+  }
 
   if (keepStandbyId.isNotEmpty())
   {
@@ -233,29 +240,18 @@ std::optional<PlayRequest> CueScheduler::go()
   req.endSec = cue->endSec;
   req.fadeInSec = cue->fadeInSec;
   req.loop = cue->loop;
-  const bool groupWaitsForChildren = isGroup
-                                     && canonicalTransition(cue->transition) == "AutoFollow";
-  req.transition = (isPlaylist || (isGroup && ! groupWaitsForChildren))
-                     ? juce::String("Manual")
-                     : canonicalTransition(cue->transition);
+  // `transition` na cue é modo de ENTRADA desta cue (GO/Continue/Follow),
+  // não saída. O go() devolve a chave da cue disparada só para diagnóstico;
+  // Continue/Follow da *seguinte* são tratados no CommandDispatcher.
+  req.transition = canonicalTransition(cue->transition);
+  if (isPlaylist || isGroup)
+    req.transition = "Manual";
   req.generation = generation;
   lastWasPlay = true;
 
-  // Playlist e Group Manual/AutoContinue avançam uma vez.
-  // Group AutoFollow fica na standby até o último filho acabar sozinho.
-  // Wait AutoFollow fica na standby até o motor contar a duração.
-  // Marker/Note avançam já. No áudio, AutoFollow espera o fim da região.
-  if (isPlaylist || (isGroup && ! groupWaitsForChildren))
-    advanceStandby();
-  else if (isWait)
-  {
-    if (req.transition != "AutoFollow")
-      advanceStandby();
-  }
-  else if (withoutMedia || req.transition != "AutoFollow")
-  {
-    advanceStandby();
-  }
+  // Sempre avança a standby após disparar. A entrada da próxima (Continue =
+  // mesmo GO, Follow = quando esta acabar) decide-se no dispatcher.
+  advanceStandby();
 
   return req;
 }

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>CueDeck Remoto · harness de validação visual</title>
+  <link rel="stylesheet" href="../../src/remote/web/remote.css"/>
+  <style>
+    /* Harness só para capturas — não entra no BinaryData de produção. */
+    body.harness-note::before {
+      content: "HARNESS · dados simulados (não é o produto)";
+      display: block;
+      text-align: center;
+      font: 700 11px/1.2 "Segoe UI", sans-serif;
+      letter-spacing: 1px;
+      color: #ffc474;
+      padding: 6px;
+      background: #2a2114;
+    }
+  </style>
+</head>
+<body class="harness-note">
+  <div id="app" class="app">
+    <header class="top">
+      <div class="brand" aria-label="CueDeck">
+        <span class="logo" aria-hidden="true"></span>
+        <strong class="wordmark">Cue<em>Deck</em></strong>
+        <span class="remote-tag">REMOTE</span>
+      </div>
+      <nav class="tabs desktop-tabs" id="tabsDesktop" aria-label="Secções"></nav>
+      <div id="connPill" class="conn" role="status">● …</div>
+    </header>
+    <div id="lostBanner" class="lost" hidden>
+      Ligação perdida · Comandos bloqueados
+      <span>Verifica o PC. O áudio poderá continuar.</span>
+    </div>
+    <div class="meta-row">
+      <div class="meta-left">
+        <strong id="projectName">—</strong>
+        <span id="modeBadge" class="badge">—</span>
+      </div>
+      <div id="stopwatch" class="stopwatch" aria-live="off">—</div>
+    </div>
+    <main id="main" class="main"></main>
+    <footer class="foot">
+      <span id="footStatus" class="foot-status">A ligar…</span>
+      <button type="button" id="btnPanic" class="panic" aria-label="Pânico">PÂNICO</button>
+    </footer>
+    <nav class="bottom-tabs" id="tabsMobile" aria-label="Secções"></nav>
+  </div>
+  <script>
+    const names = ["Abertura","Vento na floresta","Piano distante","Entrada da rainha","Passos no gelo","Dança dos espelhos","Queda de neve","Final do ato"];
+    const durs = [86,240,96,162,28,185,69,203];
+    const cues = names.map((name, i) => ({
+      id: "c" + i, number: String(11 + i).padStart(3, "0"), name,
+      durationSec: durs[i], transition: "Manual", eligible: true
+    }));
+    let offline = new URLSearchParams(location.search).get("offline") === "1";
+    let tabParam = new URLSearchParams(location.search).get("tab");
+    const mockState = {
+      protocolVersion: "2", sessionId: "harness", projectRevision: 1, standbyRevision: 1,
+      catalogRevision: 1, projectName: "Wonderland", mode: "espetaculo",
+      standby: { id: "c3", number: "014", name: "Entrada da rainha", index: 3,
+        durationSec: 162, eligible: true, transition: "Manual" },
+      activeVoices: 2, panicked: false, generalPause: false, status: "Harness visual",
+      buses: [
+        { id: "b1", name: "Principal", gainDb: -6, muted: false },
+        { id: "b2", name: "Efeitos", gainDb: -12, muted: false },
+        { id: "b3", name: "Música", gainDb: -3, muted: false },
+        { id: "b4", name: "Retorno", gainDb: -18, muted: false }
+      ],
+      slots: [], cues: cues.slice(0, 40), activeClients: 1,
+      voices: [
+        { instanceId: "v1", cueId: "c1", label: "012 — Vento na floresta",
+          elapsedSec: 85, remainingSec: 155, durationSec: 240, progress: 85/240, playing: true, paused: false, loop: false },
+        { instanceId: "v2", cueId: "c2", label: "013 — Piano distante",
+          elapsedSec: 88, remainingSec: 8, durationSec: 96, progress: 88/96, playing: true, paused: false, loop: false }
+      ],
+      showStopwatch: "00:18:42"
+    };
+    window.fetch = async (url, opts) => {
+      const u = String(url);
+      if (offline) throw new Error("offline");
+      if (u.includes("api/state")) {
+        return { ok: true, status: 200, json: async () => mockState };
+      }
+      if (u.includes("api/cues")) {
+        return { ok: true, status: 200, json: async () => ({
+          catalogRevision: 1, offset: 0, limit: 500, total: cues.length, cues
+        })};
+      }
+      if (u.includes("api/command")) {
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    if (tabParam != null) {
+      document.addEventListener("DOMContentLoaded", () => {
+        setTimeout(() => {
+          const buttons = document.querySelectorAll("#tabsMobile button, #tabsDesktop button");
+          const idx = Number(tabParam) || 0;
+          if (buttons[idx]) buttons[idx].click();
+        }, 200);
+      });
+    }
+  </script>
+  <script src="../../src/remote/web/remote.js" defer></script>
+</body>
+</html>

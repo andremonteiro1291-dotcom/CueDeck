@@ -61,6 +61,16 @@ private:
   public:
     bool vertical = true;
     std::function<void(int)> onMove;
+    void paint(juce::Graphics& g) override
+    {
+      g.fillAll(juce::Colour(0xff1a222f));
+      g.setColour(juce::Colour(0xff52e2d2).withAlpha(0.45f));
+      const auto r = getLocalBounds().toFloat();
+      if (vertical)
+        g.fillRoundedRectangle(r.getCentreX() - 1.0f, r.getY() + 10.0f, 2.0f, r.getHeight() - 20.0f, 1.0f);
+      else
+        g.fillRoundedRectangle(r.getX() + 10.0f, r.getCentreY() - 1.0f, r.getWidth() - 20.0f, 2.0f, 1.0f);
+    }
     void mouseDown(const juce::MouseEvent&) override { lastDistance = 0; }
     void mouseDrag(const juce::MouseEvent& event) override
     {
@@ -82,6 +92,8 @@ private:
   void wireCallbacks();
   void wireLibraryPanel(CueLibraryPanel& panel);
   void layoutCuesWorkspace(juce::Rectangle<int> area);
+  /** Pads + painel Biblioteca à esquerda (drag para atribuir media). */
+  void layoutPadsWorkspace(juce::Rectangle<int> area);
   void styleMixerToggle();
   void applyLibraryMediaPath(const juce::String& path);
   void openLibraryAndAssignMedia();
@@ -122,6 +134,13 @@ private:
   juce::File resolveManualIndex() const;
   juce::File resolveAboutPage() const;
   void completeQuitAfterSaveChoice(std::function<void()> onConfirmed, bool shouldSave);
+  /** Agenda apply+save das Configurações (debounce). */
+  void scheduleSettingsCommit();
+  void commitSettingsNow();
+  /** Grava o projecto se dirty e mostra «Guardado com sucesso». */
+  void persistAndFlashSaved();
+  void flashSavedStatus();
+  void scheduleProjectPersist();
 
   enum MenuCommand : int
   {
@@ -164,7 +183,7 @@ private:
   CueLibraryPanel cueLibrary;
   juce::Viewport cueInspectorViewport;
   juce::TextButton mixerToggle { "Mixer" };
-  juce::TextButton libraryToggle { "Biblioteca" }, inspectorToggle { "Inspetor" };
+  juce::TextButton libraryToggle { "Biblioteca" }, inspectorToggle { "Detalhes" };
   juce::TextButton playbackToggle;
   juce::Label playbackTitle;
   PadsView::NowPlayingPanel playbackPanel;
@@ -173,6 +192,8 @@ private:
   WorkspaceDivider libraryDivider, inspectorDivider, mixerDivider;
   bool libraryOpen = false, inspectorOpen = true;
   int libraryWidth = 240, inspectorWidth = 360, mixerHeight = 236;
+  /** Altura da biblioteca quando o layout empilha (ecrã estreito). */
+  int libraryHeight = 200;
   std::unique_ptr<juce::FileChooser> libraryChooser;
   bool cuesMixerOpen = false;
 
@@ -185,9 +206,12 @@ private:
   bool startupWelcomeVisible { true };
 
   juce::Label statusBar;
+  /** Toast flutuante de confirmação (definições guardadas) — acima do conteúdo. */
+  juce::Label savedToast;
   juce::Label masterLabel;
   juce::Slider masterSlider;
-  juce::TooltipWindow tooltipWindow { this, 700 };
+  /** nullptr = Desktop: cobre menus popup noutra HWND (senão tooltips do «Nova cue» falham). */
+  juce::TooltipWindow tooltipWindow { nullptr, 400 };
   std::unique_ptr<DebugTraceWindow> debugTraceWindow;
 
   /** Diálogo modal de progresso da atualização (barra + estado). */
@@ -199,6 +223,11 @@ private:
   juce::String groupCandidateId;
   juce::Component* activeCentre { nullptr };
   double autosaveAccumSec { 0.0 };
+  /** Debounce apply+save das Configurações (segundos restantes). */
+  double settingsCommitRemainSec { 0.0 };
+  bool settingsCommitPending { false };
+  /** Toast «Guardado com sucesso» (segundos restantes). */
+  double savedFlashRemainSec { 0.0 };
   int lastHighlightedPad { -1 };
   bool quitDialogOpen { false };
   /** Cue ids saltados no resolvedor de media nesta sessão. */
@@ -214,15 +243,11 @@ private:
   cuedeck::audio::TestToneGenerator testTone;
   cuedeck::remote::RemoteFailoverTransport failoverTransport;
 
-  /** Cronómetro de Espetáculo (arranca no 1.º GO aceite). */
-  bool showStopwatchStarted { false };
-  bool showStopwatchPaused { false };
-  double showStopwatchAccumSec { 0.0 };
-  double showStopwatchLastTickSec { 0.0 };
-
   void openAudioEditorForSelection();
   void onCorrectLastGo();
   void analyseSelectedCueLoudness();
+
+  bool analyseBusy = false;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

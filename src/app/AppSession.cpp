@@ -3,6 +3,7 @@
 #include "app/Localization.h"
 #include "app/UpdateService.h"
 #include "app/Utf8.h"
+#include "ui/TimeFormat.h"
 #include "diagnostics/DebugTrace.h"
 #include "persistence/ProjectPackage.h"
 #include "persistence/ProjectVersionHistory.h"
@@ -12,6 +13,7 @@
 #include "plugins/BuiltinEffects.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace cuedeck::app
 {
@@ -136,6 +138,14 @@ void AppSession::initialise()
 
 void AppSession::shutdown()
 {
+  cuedeck::diagnostics::DebugTrace::logLifecycle(
+      "AppSession.shutdown.begin",
+      "voices=" + juce::String(audioEngine.activeVoiceCount())
+          + " audioOpen=" + juce::String(audioEngine.isPrimaryDeviceOpen() ? "yes" : "no")
+          + " device=\"" + audioEngine.getPrimaryDeviceName() + "\""
+          + " sr=" + juce::String(audioEngine.sampleRate())
+          + " panicked=" + juce::String(audioEngine.isPanicked() ? "yes" : "no"),
+      true);
   midiDispatchEnabled.store(false, std::memory_order_release);
   stopRemoteControl();
   sleepGuard.setShowActive(false);
@@ -147,6 +157,7 @@ void AppSession::shutdown()
     sessionLock->clearCleanly();
     sessionLock.reset();
   }
+  cuedeck::diagnostics::DebugTrace::logLifecycle("AppSession.shutdown.done");
 }
 
 juce::StringArray AppSession::availableMidiInputNames() const
@@ -467,6 +478,7 @@ void AppSession::setMode(SessionMode next) noexcept
     statusMessage = cuedeck::u8s(u8"Saída de Espetáculo: estado dos buses gravado no projecto.");
   }
   sessionMode = next;
+  // Cronómetro: Ensaio e Espetáculo — troca de modo não reinicia nem para a contagem.
   // Só Espetáculo impede suspensão; Ensaio liberta o SO.
   sleepGuard.setShowActive(next == SessionMode::Espetaculo);
 }
@@ -475,6 +487,67 @@ void AppSession::tick(double deltaSec)
 {
   midiClockTx.advance(deltaSec);
   maybeAutoSave(deltaSec);
+  syncShowStopwatch();
+}
+
+void AppSession::syncShowStopwatch()
+{
+  // Ensaio e Espetáculo: 1.º GO aceite (UI / MIDI / remoto) inicia; modo não limpa o relógio.
+  const auto gen = commands.lastPlayGeneration();
+  if (gen > showStopwatchArmGeneration)
+  {
+    if (! showStopwatchStarted)
+    {
+      showStopwatchStarted = true;
+      showStopwatchPaused = false;
+      showStopwatchAccumSec = 0.0;
+      showStopwatchLastTickSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    }
+    showStopwatchArmGeneration = gen;
+  }
+
+  if (! showStopwatchStarted)
+  {
+    remoteShowStopwatch.clear();
+    return;
+  }
+
+  double elapsed = showStopwatchAccumSec;
+  if (! showStopwatchPaused)
+  {
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    elapsed += now - showStopwatchLastTickSec;
+  }
+  remoteShowStopwatch = cuedeck::ui::formatDurationClock(elapsed);
+}
+
+void AppSession::toggleShowStopwatchPause()
+{
+  if (! showStopwatchStarted)
+    return;
+  if (! showStopwatchPaused)
+  {
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    showStopwatchAccumSec += now - showStopwatchLastTickSec;
+    showStopwatchPaused = true;
+  }
+  else
+  {
+    showStopwatchLastTickSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    showStopwatchPaused = false;
+  }
+  syncShowStopwatch();
+}
+
+void AppSession::resetShowStopwatch()
+{
+  showStopwatchStarted = false;
+  showStopwatchPaused = false;
+  showStopwatchAccumSec = 0.0;
+  showStopwatchLastTickSec = 0.0;
+  remoteShowStopwatch.clear();
+  // Próximo GO aceite (gen > arm) volta a iniciar; GOs já feitos não reactivam.
+  showStopwatchArmGeneration = commands.lastPlayGeneration();
 }
 
 std::vector<cuedeck::persistence::ProjectVersionHistory::Entry> AppSession::projectVersionHistory() const
@@ -867,11 +940,11 @@ bool AppSession::resetToBlankProject(juce::String& error)
   cuedeck::app::AppPaths::ensureDirectory(mediaRoot.getChildFile("imported"));
   mediaLibrary.scanDemoFolder(mediaRoot);
   cuedeck::media::MediaLibrary::setProjectRoot(mediaRoot);
-  // Grelha de pads vazia (12 slots) — disparo tátil disponível; media depois.
+  // Grelha de pads vazia (18 slots = 2×3×3) — disparo tátil disponível; media depois.
   {
     std::vector<cuedeck::cues::PadDefinition> blankPads;
-    blankPads.reserve(12);
-    for (int i = 0; i < 12; ++i)
+    blankPads.reserve(18);
+    for (int i = 0; i < 18; ++i)
     {
       cuedeck::cues::PadDefinition p;
       p.number = i + 1;
@@ -964,6 +1037,24 @@ juce::String AppSession::insertBlankAudioCue(juce::String& error)
     return {};
   }
   const auto id = projectStore.insertBlankAudioCue(scheduler.selectedIndex());
+  applyNewCueDefaults(id);
+  scheduler.setCues(projectStore.getProject().cues);
+  scheduler.selectById(id);
+  statusMessage = cuedeck::u8s(u8"Nova cue Áudio criada (sem ficheiro).");
+  error.clear();
+  return id;
+}
+
+juce::String AppSession::insertBlankAudioCueAt(int insertAt, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se criam cues.");
+    statusMessage = error;
+    return {};
+  }
+  const auto id = projectStore.insertBlankAudioCueAt(insertAt);
+  applyNewCueDefaults(id);
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(id);
   statusMessage = cuedeck::u8s(u8"Nova cue Áudio criada (sem ficheiro).");
@@ -982,8 +1073,8 @@ juce::String AppSession::insertWaitCue(juce::String& error, double durationSec)
   const auto id = projectStore.insertWaitCue(scheduler.selectedIndex(), durationSec);
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(id);
-  statusMessage = cuedeck::u8s(u8"Wait inserida (") + juce::String(durationSec, 2)
-                  + cuedeck::u8s(u8" s).");
+  statusMessage = cuedeck::u8s(u8"Wait inserida (")
+                  + cuedeck::ui::formatDurationClock(durationSec) + ").";
   error.clear();
   return id;
 }
@@ -1002,12 +1093,13 @@ bool AppSession::moveCue(const juce::String& cueId, int delta, juce::String& err
     statusMessage = error;
     return false;
   }
+  projectStore.renumberCuesSequential();
   const auto standbyId = scheduler.standbyCue() != nullptr ? scheduler.standbyCue()->id : juce::String();
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(cueId);
   if (standbyId.isNotEmpty())
     scheduler.armStandbyById(standbyId);
-  statusMessage = cuedeck::u8s(u8"Cue reordenada.");
+  statusMessage = cuedeck::u8s(u8"Cue reordenada e renumerada.");
   error.clear();
   return true;
 }
@@ -1026,12 +1118,13 @@ bool AppSession::moveCueToIndex(const juce::String& cueId, int newIndex, juce::S
     statusMessage = error;
     return false;
   }
+  projectStore.renumberCuesSequential();
   const auto standbyId = scheduler.standbyCue() != nullptr ? scheduler.standbyCue()->id : juce::String();
   scheduler.setCues(projectStore.getProject().cues);
   scheduler.selectById(cueId);
   if (standbyId.isNotEmpty())
     scheduler.armStandbyById(standbyId);
-  statusMessage = cuedeck::u8s(u8"Cue reordenada.");
+  statusMessage = cuedeck::u8s(u8"Cue reordenada e renumerada.");
   error.clear();
   return true;
 }
@@ -1056,7 +1149,7 @@ bool AppSession::cycleCueTransition(const juce::String& cueId, juce::String& err
 {
   if (sessionMode == SessionMode::Espetaculo)
   {
-    error = cuedeck::u8s(u8"Em Espetáculo não se altera a transição.");
+    error = cuedeck::u8s(u8"Em Espetáculo não se altera o modo de entrada.");
     statusMessage = error;
     return false;
   }
@@ -1072,7 +1165,16 @@ bool AppSession::cycleCueTransition(const juce::String& cueId, juce::String& err
   for (const auto& c : projectStore.getProject().cues)
     if (c.id == cueId)
       transition = c.transition;
-  statusMessage = cuedeck::u8s(u8"Transição: ") + transition;
+  juce::String entryLabel = transition;
+  if (transition.isEmpty() || transition.equalsIgnoreCase("Manual") || transition.equalsIgnoreCase("GO"))
+    entryLabel = cuedeck::tr("cues.entry.go", u8"GO");
+  else if (transition.equalsIgnoreCase("AutoFollow") || transition.equalsIgnoreCase("Follow")
+           || transition.equalsIgnoreCase("Auto-segue"))
+    entryLabel = cuedeck::tr("cues.entry.follow", u8"Follow");
+  else if (transition.equalsIgnoreCase("AutoContinue") || transition.equalsIgnoreCase("Continue")
+           || transition.equalsIgnoreCase("Auto-continua"))
+    entryLabel = cuedeck::tr("cues.entry.continue", u8"Continue");
+  statusMessage = cuedeck::tr("cues.entry", u8"Entrada") + ": " + entryLabel;
   error.clear();
   return true;
 }
@@ -1583,7 +1685,7 @@ bool AppSession::exportCueSheet(juce::File& outFile, juce::String& error)
   juce::String text;
   text << cuedeck::u8s(u8"# Folha de cues — ") << project.name << "\n";
   text << cuedeck::u8s(u8"# Gerado pelo CueDeck (TSV). Não é o projecto .json.\n");
-  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tCor\tNotas\tTransição\tDuração_s\tMedia\n");
+  text << cuedeck::u8s(u8"Nº\tTipo\tNome\tCor\tNotas\tEntrada\tDuração_s\tMedia\n");
   for (const auto& cue : project.cues)
   {
     auto cell = [](juce::String s)
@@ -1719,7 +1821,8 @@ bool AppSession::playMediaRelative(const juce::String& relativePath,
                                    const juce::String& busId,
                                    const juce::String& voiceLabel,
                                    juce::String& error,
-                                   double gainDb, const juce::String& voiceId)
+                                   double gainDb, const juce::String& voiceId,
+                                   bool loop)
 {
   if (audioEngine.isPanicked())
   {
@@ -1736,7 +1839,9 @@ bool AppSession::playMediaRelative(const juce::String& relativePath,
     return false;
   }
 
-  const bool ok = audioEngine.playFile(path, busId, voiceLabel, gainDb, voiceId, error);
+  cuedeck::audio::PlayRegion region;
+  region.loop = loop;
+  const bool ok = audioEngine.playFile(path, busId, voiceLabel, gainDb, voiceId, region, error);
   if (! ok)
     statusMessage = error;
   return ok;
@@ -1885,6 +1990,271 @@ bool AppSession::importLibraryFiles(const juce::StringArray& paths, juce::String
   error = failures.joinIntoString("\n");
   statusMessage = juce::String(imported) + cuedeck::u8s(u8" ficheiro(s) importado(s) para a biblioteca.");
   return imported > 0;
+}
+
+bool AppSession::importLibraryFolder(const juce::File& folder, juce::String& error)
+{
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A importação está bloqueada em Espetáculo.");
+    return false;
+  }
+  if (! folder.isDirectory())
+  {
+    error = cuedeck::u8s(u8"Pasta inválida.");
+    return false;
+  }
+  const auto paths = cuedeck::media::MediaImporter::collectAudioFilesInFolder(folder);
+  if (paths.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Nenhum ficheiro de áudio suportado nesta pasta.");
+    return false;
+  }
+  return importLibraryFiles(paths, error);
+}
+
+namespace
+{
+juce::String relativeUnderMediaRoot(const juce::File& mediaRootDir, const juce::File& file)
+{
+  if (! mediaRootDir.isDirectory() || ! file.existsAsFile())
+    return {};
+  return file.getRelativePathFrom(mediaRootDir).replaceCharacter('\\', '/');
+}
+
+void retargetCueMediaPaths(cuedeck::persistence::ProjectStore& store,
+                           const juce::String& oldRel,
+                           const juce::String& newRel)
+{
+  if (oldRel.isEmpty() || newRel.isEmpty() || oldRel == newRel)
+    return;
+  for (auto& cue : store.getProjectMutable().cues)
+  {
+    if (cue.mediaPath == oldRel)
+      cue.mediaPath = newRel;
+  }
+}
+}
+
+bool AppSession::renameLibraryMedia(const juce::String& relativePath,
+                                    const juce::String& newBaseName,
+                                    juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  auto name = newBaseName.trim();
+  for (const auto bad : { "/", "\\", ":", "*", "?", "\"", "<", ">", "|" })
+    name = name.removeCharacters(bad);
+  if (name.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Nome inválido.");
+    return false;
+  }
+
+  const auto src = cuedeck::media::MediaLibrary::resolvePath(relativePath);
+  if (! src.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro não encontrado na biblioteca.");
+    return false;
+  }
+  const auto dest = src.getSiblingFile(name + src.getFileExtension());
+  if (dest.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Já existe um ficheiro com esse nome.");
+    return false;
+  }
+  if (! src.moveFileTo(dest))
+  {
+    error = cuedeck::u8s(u8"Falha ao renomear o ficheiro.");
+    return false;
+  }
+
+  const auto newRel = relativeUnderMediaRoot(mediaRoot, dest);
+  retargetCueMediaPaths(projectStore, relativePath, newRel.isNotEmpty() ? newRel : dest.getFullPathName());
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  scheduler.setCues(projectStore.getProject().cues);
+  statusMessage = cuedeck::u8s(u8"Ficheiro renomeado na biblioteca.");
+  return true;
+}
+
+bool AppSession::deleteLibraryMedia(const juce::String& relativePath, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  const auto src = cuedeck::media::MediaLibrary::resolvePath(relativePath);
+  if (! src.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro não encontrado na biblioteca.");
+    return false;
+  }
+  if (! src.deleteFile())
+  {
+    error = cuedeck::u8s(u8"Falha ao apagar o ficheiro.");
+    return false;
+  }
+  for (auto& cue : projectStore.getProjectMutable().cues)
+  {
+    if (cue.mediaPath == relativePath)
+      cue.mediaPath.clear();
+  }
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  scheduler.setCues(projectStore.getProject().cues);
+  statusMessage = cuedeck::u8s(u8"Ficheiro apagado da biblioteca.");
+  return true;
+}
+
+bool AppSession::duplicateLibraryMedia(const juce::String& relativePath, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  const auto src = cuedeck::media::MediaLibrary::resolvePath(relativePath);
+  if (! src.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro não encontrado na biblioteca.");
+    return false;
+  }
+
+  auto dest = src.getSiblingFile(src.getFileNameWithoutExtension() + "_copia" + src.getFileExtension());
+  int n = 2;
+  while (dest.existsAsFile() && n < 100)
+  {
+    dest = src.getSiblingFile(src.getFileNameWithoutExtension() + "_copia" + juce::String(n)
+                              + src.getFileExtension());
+    ++n;
+  }
+  if (! src.copyFileTo(dest))
+  {
+    error = cuedeck::u8s(u8"Falha ao duplicar o ficheiro.");
+    return false;
+  }
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  statusMessage = cuedeck::u8s(u8"Ficheiro duplicado na biblioteca.");
+  return true;
+}
+
+bool AppSession::deleteLibraryMediaBatch(const juce::StringArray& relativePaths, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  int ok = 0;
+  juce::StringArray failures;
+  for (const auto& path : relativePaths)
+  {
+    juce::String oneError;
+    if (deleteLibraryMedia(path, oneError))
+      ++ok;
+    else if (oneError.isNotEmpty())
+      failures.add(juce::File(path).getFileName() + ": " + oneError);
+  }
+  error = failures.joinIntoString("\n");
+  if (ok > 0)
+    statusMessage = juce::String(ok) + cuedeck::u8s(u8" ficheiro(s) apagado(s) da biblioteca.");
+  return ok > 0;
+}
+
+bool AppSession::duplicateLibraryMediaBatch(const juce::StringArray& relativePaths, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  int ok = 0;
+  juce::StringArray failures;
+  for (const auto& path : relativePaths)
+  {
+    juce::String oneError;
+    if (duplicateLibraryMedia(path, oneError))
+      ++ok;
+    else if (oneError.isNotEmpty())
+      failures.add(juce::File(path).getFileName() + ": " + oneError);
+  }
+  error = failures.joinIntoString("\n");
+  if (ok > 0)
+    statusMessage = juce::String(ok) + cuedeck::u8s(u8" ficheiro(s) duplicado(s) na biblioteca.");
+  return ok > 0;
+}
+
+bool AppSession::replaceLibraryMedia(const juce::String& relativePath,
+                                     const juce::File& replacement,
+                                     juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"A biblioteca está bloqueada em Espetáculo.");
+    return false;
+  }
+  if (relativePath.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Nenhum ficheiro seleccionado.");
+    return false;
+  }
+  const auto dest = cuedeck::media::MediaLibrary::resolvePath(relativePath);
+  if (! dest.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro não encontrado na biblioteca.");
+    return false;
+  }
+  if (! replacement.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro de substituição inexistente.");
+    return false;
+  }
+  if (! cuedeck::media::MediaImporter::isSupportedExtension(replacement.getFileExtension()))
+  {
+    error = cuedeck::u8s(u8"Extensão não suportada.");
+    return false;
+  }
+  juce::String probeError;
+  double duration = 0.0;
+  if (! cuedeck::media::MediaLibrary::probeReadable(replacement, duration, probeError))
+  {
+    error = probeError.isNotEmpty() ? probeError
+                                    : cuedeck::u8s(u8"Não foi possível ler o ficheiro de substituição.");
+    return false;
+  }
+
+  // Cópia para um temporário no mesmo directório, depois troca atómica via rename.
+  const auto tmp = dest.getSiblingFile(dest.getFileNameWithoutExtension() + ".replace_tmp"
+                                       + dest.getFileExtension());
+  if (tmp.existsAsFile())
+    tmp.deleteFile();
+  if (! replacement.copyFileTo(tmp))
+  {
+    error = cuedeck::u8s(u8"Falha ao copiar o ficheiro de substituição.");
+    return false;
+  }
+  if (! dest.deleteFile() || ! tmp.moveFileTo(dest))
+  {
+    if (tmp.existsAsFile())
+      tmp.deleteFile();
+    error = cuedeck::u8s(u8"Falha ao substituir o ficheiro na biblioteca.");
+    return false;
+  }
+
+  mediaLibrary.scanDemoFolder(mediaRoot);
+  scheduler.setCues(projectStore.getProject().cues);
+  projectStore.markDirty();
+  statusMessage = cuedeck::u8s(u8"Ficheiro substituído na biblioteca (cues mantêm o caminho).");
+  return true;
 }
 
 bool AppSession::addOutputEffect(const juce::String& busId, const juce::String& path,
@@ -2133,31 +2503,163 @@ bool AppSession::importAudioForSelectedCue(juce::String& error)
   return assignFileToSelectedCue(chooser->getResult(), error);
 }
 
+void AppSession::persistPads()
+{
+  projectStore.getProjectMutable().pads = padBank.getPads();
+  projectStore.markDirty();
+}
+
+void AppSession::applyNewCueDefaults(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return;
+  for (auto& c : projectStore.getProjectMutable().cues)
+  {
+    if (c.id != cueId)
+      continue;
+
+    const auto& prefs = appPreferences;
+    auto transition = prefs.defaultCueTransition.trim();
+    if (! (transition.equalsIgnoreCase("Manual")
+           || transition.equalsIgnoreCase("AutoContinue")
+           || transition.equalsIgnoreCase("AutoFollow")
+           || transition.equalsIgnoreCase("Time")))
+      transition = "Manual";
+
+    c.transition = transition;
+    c.fadeInSec = juce::jmax(0.0, prefs.defaultCueFadeInSec);
+    c.fadeOutSec = juce::jmax(0.0, prefs.defaultCueFadeOutSec);
+    c.fadeSec = c.fadeOutSec;
+    // Volume da cue nova = ganho predefinido (inspector / CueScheduler usam gainDb).
+    c.gainDb = juce::jlimit(-120.0, 24.0, prefs.defaultCueGainDb);
+    c.loop = prefs.defaultCueLoop;
+    projectStore.markDirty();
+    bumpRemoteProjectRevision();
+    return;
+  }
+}
+
+bool AppSession::updatePadGainDb(int padNumber, double gainDb, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se altera o ganho dos pads.");
+    statusMessage = error;
+    return false;
+  }
+  auto* pad = padBank.findByNumberMutable(padNumber);
+  if (pad == nullptr)
+  {
+    error = cuedeck::u8s(u8"Pad inexistente.");
+    statusMessage = error;
+    return false;
+  }
+  pad->gainDb = juce::jlimit(-60.0, 12.0, gainDb);
+  persistPads();
+  bumpRemoteProjectRevision();
+  statusMessage = cuedeck::u8s(u8"Ganho do pad actualizado.");
+  return true;
+}
+
+bool AppSession::triggerPad(int padNumber, juce::String& error)
+{
+  error.clear();
+  const auto* pad = padBank.findByNumber(padNumber);
+  if (pad == nullptr)
+  {
+    error = cuedeck::u8s(u8"Pad inexistente.");
+    return false;
+  }
+  if (pad->mediaPath.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Pad sem media.");
+    return false;
+  }
+  if (audioEngine.isPanicked())
+  {
+    error = cuedeck::u8s(u8"Motor em PANIC; rearme necessário.");
+    return false;
+  }
+
+  const auto voiceId = "pad:" + juce::String(pad->number);
+  using cuedeck::cues::PadMode;
+  if (pad->mode == PadMode::Restart || pad->mode == PadMode::WhileHeld)
+    audioEngine.stopCue(voiceId);
+  else if (pad->mode == PadMode::Toggle)
+  {
+    for (const auto& v : audioEngine.getVoiceSnapshots())
+    {
+      if (v.cueId == voiceId && (v.playing || v.paused))
+      {
+        audioEngine.stopCue(voiceId);
+        return true; // parado — sucesso sem nova reprodução
+      }
+    }
+  }
+
+  return playMediaRelative(pad->mediaPath, pad->busId,
+                           "Pad " + juce::String(pad->number) + cuedeck::u8s(u8" · ") + pad->name,
+                           error, pad->gainDb, voiceId, pad->loop);
+}
+
+void AppSession::releasePad(int padNumber)
+{
+  const auto* pad = padBank.findByNumber(padNumber);
+  if (pad == nullptr || pad->mode != cuedeck::cues::PadMode::WhileHeld)
+    return;
+  audioEngine.stopCue("pad:" + juce::String(pad->number));
+}
+
 bool AppSession::importAudioForPad(int padNumber, juce::String& error)
 {
   juce::String relative;
   if (! chooseAndImport(relative, error))
     return false;
+  return assignLibraryPathToPad(padNumber, relative, error);
+}
+
+bool AppSession::assignLibraryPathToPad(int padNumber,
+                                        const juce::String& relativePath,
+                                        juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se atribui media aos pads.");
+    return false;
+  }
+  if (relativePath.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Caminho de media vazio.");
+    return false;
+  }
+  const auto file = resolveMedia(relativePath);
+  if (! file.existsAsFile())
+  {
+    error = cuedeck::u8s(u8"Ficheiro em falta: ") + relativePath;
+    return false;
+  }
 
   auto pads = padBank.getPads();
   bool found = false;
   for (auto& p : pads)
   {
-    if (p.number == padNumber)
+    if (p.number != padNumber)
+      continue;
+    p.mediaPath = relativePath;
+    p.name = file.getFileNameWithoutExtension();
+    for (const auto& entry : mediaLibrary.getEntries())
     {
-      p.mediaPath = relative;
-      for (const auto& entry : mediaLibrary.getEntries())
+      if (entry.relativePath == relativePath && entry.durationSec > 0.0)
       {
-        if (entry.relativePath == relative && entry.durationSec > 0.0)
-        {
-          p.durationSec = entry.durationSec;
-          break;
-        }
+        p.durationSec = entry.durationSec;
+        break;
       }
-      found = true;
-      statusMessage = "Pad " + juce::String(p.number) + cuedeck::u8s(u8" → ") + juce::File(relative).getFileName();
-      break;
     }
+    found = true;
+    statusMessage = "Pad " + juce::String(p.number) + cuedeck::u8s(u8" → ") + file.getFileName();
+    break;
   }
   if (! found)
   {
@@ -2165,6 +2667,102 @@ bool AppSession::importAudioForPad(int padNumber, juce::String& error)
     return false;
   }
   padBank.setPads(std::move(pads));
+  persistPads();
+  return true;
+}
+
+bool AppSession::clearPadMedia(int padNumber, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se altera media dos pads.");
+    return false;
+  }
+  auto pads = padBank.getPads();
+  bool found = false;
+  for (auto& p : pads)
+  {
+    if (p.number != padNumber)
+      continue;
+    p.mediaPath.clear();
+    found = true;
+    statusMessage = cuedeck::u8s(u8"Media removida do pad ") + juce::String(padNumber);
+    break;
+  }
+  if (! found)
+  {
+    error = cuedeck::u8s(u8"Pad inválido.");
+    return false;
+  }
+  padBank.setPads(std::move(pads));
+  persistPads();
+  return true;
+}
+
+bool AppSession::updatePadMode(int padNumber, cuedeck::cues::PadMode mode, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram os pads.");
+    return false;
+  }
+  auto* p = padBank.findByNumberMutable(padNumber);
+  if (p == nullptr)
+  {
+    error = cuedeck::u8s(u8"Pad inválido.");
+    return false;
+  }
+  p->mode = mode;
+  persistPads();
+  statusMessage = cuedeck::u8s(u8"Modo do pad actualizado.");
+  return true;
+}
+
+bool AppSession::updatePadLoop(int padNumber, bool loop, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram os pads.");
+    return false;
+  }
+  auto* p = padBank.findByNumberMutable(padNumber);
+  if (p == nullptr)
+  {
+    error = cuedeck::u8s(u8"Pad inválido.");
+    return false;
+  }
+  p->loop = loop;
+  persistPads();
+  statusMessage = loop ? cuedeck::u8s(u8"Pad em loop.") : cuedeck::u8s(u8"Pad one-shot.");
+  return true;
+}
+
+bool AppSession::updatePadName(int padNumber, const juce::String& name, juce::String& error)
+{
+  error.clear();
+  if (sessionMode == SessionMode::Espetaculo)
+  {
+    error = cuedeck::u8s(u8"Em Espetáculo não se alteram os pads.");
+    return false;
+  }
+  const auto trimmed = name.trim();
+  if (trimmed.isEmpty())
+  {
+    error = cuedeck::u8s(u8"Nome vazio.");
+    return false;
+  }
+  auto* p = padBank.findByNumberMutable(padNumber);
+  if (p == nullptr)
+  {
+    error = cuedeck::u8s(u8"Pad inválido.");
+    return false;
+  }
+  p->name = trimmed;
+  persistPads();
+  statusMessage = cuedeck::u8s(u8"Nome do pad actualizado.");
   return true;
 }
 
@@ -2483,6 +3081,19 @@ void AppSession::handleMidiMessage(const juce::MidiMessage& message)
     sendGoFeedback(message, hostSec);
 }
 
+void AppSession::ensureRemoteSessionId()
+{
+  if (remoteSessionId.isNotEmpty())
+    return;
+  remoteSessionId = cuedeck::remote::RemoteControlApi::generateAccessToken();
+}
+
+void AppSession::bumpRemoteProjectRevision()
+{
+  ++remoteProjectRevision;
+  ++remoteCatalogRevision;
+}
+
 void AppSession::wireRemoteControlHandlers()
 {
   remoteApi.setStateProvider([this]() -> cuedeck::remote::RemoteStateSnapshot
@@ -2495,6 +3106,38 @@ void AppSession::wireRemoteControlHandlers()
     juce::MessageManager::callAsync([this, snap, done]
     {
       *snap = buildRemoteStateSnapshot();
+      done->signal();
+    });
+    done->wait(2000);
+    return *snap;
+  });
+
+  remoteApi.setCatalogProvider([this](int offset, int limit) -> cuedeck::remote::RemoteCatalogPage
+  {
+    if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+      return buildRemoteCatalogPage(offset, limit);
+
+    auto page = std::make_shared<cuedeck::remote::RemoteCatalogPage>();
+    auto done = std::make_shared<juce::WaitableEvent>();
+    juce::MessageManager::callAsync([this, offset, limit, page, done]
+    {
+      *page = buildRemoteCatalogPage(offset, limit);
+      done->signal();
+    });
+    done->wait(2000);
+    return *page;
+  });
+
+  remoteApi.setProductionProvider([this]() -> cuedeck::remote::RemoteProductionSnapshot
+  {
+    if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+      return buildRemoteProductionSnapshot();
+
+    auto snap = std::make_shared<cuedeck::remote::RemoteProductionSnapshot>();
+    auto done = std::make_shared<juce::WaitableEvent>();
+    juce::MessageManager::callAsync([this, snap, done]
+    {
+      *snap = buildRemoteProductionSnapshot();
       done->signal();
     });
     done->wait(2000);
@@ -2531,20 +3174,39 @@ void AppSession::wireRemoteControlHandlers()
 cuedeck::remote::RemoteStateSnapshot AppSession::buildRemoteStateSnapshot() const
 {
   cuedeck::remote::RemoteStateSnapshot snap;
+  snap.sessionId = remoteSessionId;
+  snap.projectRevision = remoteProjectRevision;
+  snap.standbyRevision = remoteStandbyRevision;
+  snap.catalogRevision = remoteCatalogRevision;
   snap.mode = sessionMode == SessionMode::Espetaculo ? "espetaculo" : "ensaio";
   snap.activeVoices = audioEngine.activeVoiceCount();
   snap.activeClients = remoteServer.activeClientCount();
   snap.panicked = audioEngine.isPanicked();
+  snap.generalPause = remoteGeneralPauseActive;
   snap.status = statusMessage;
-  snap.standbyIndex = scheduler.standbyIndex();
-  if (const auto* cue = scheduler.standbyCue())
-  {
-    snap.standbyId = cue->id;
-    snap.standbyNumber = cue->number;
-    snap.standbyName = cue->name;
-  }
 
   const auto& project = projectStore.getProject();
+  snap.projectName = project.name;
+
+  snap.standby.index = scheduler.standbyIndex();
+  if (const auto* cue = scheduler.standbyCue())
+  {
+    snap.standby.id = cue->id;
+    snap.standby.number = cue->number;
+    snap.standby.name = cue->name;
+    snap.standby.transition = cue->transition;
+    snap.standby.eligible = cue->enabled;
+    if (cue->durationSec > 0.0)
+      snap.standby.durationSec = cue->durationSec;
+  }
+  if (snap.standby.id != lastRemoteStandbyId)
+  {
+    lastRemoteStandbyId = snap.standby.id;
+    // Revisão local mutável: o snapshot reflecte o valor actualizado.
+    const_cast<AppSession*>(this)->remoteStandbyRevision += 1;
+    snap.standbyRevision = remoteStandbyRevision;
+  }
+
   for (const auto& bus : project.buses)
   {
     auto obj = new juce::DynamicObject();
@@ -2575,6 +3237,7 @@ cuedeck::remote::RemoteStateSnapshot AppSession::buildRemoteStateSnapshot() cons
     snap.slots.add(juce::var(obj));
   }
 
+  // Compat: primeiras 40 cues no estado rápido; catálogo completo em api/cues.
   const int cueLimit = juce::jmin(40, (int) project.cues.size());
   for (int i = 0; i < cueLimit; ++i)
   {
@@ -2583,26 +3246,281 @@ cuedeck::remote::RemoteStateSnapshot AppSession::buildRemoteStateSnapshot() cons
     obj->setProperty("id", cue.id);
     obj->setProperty("number", cue.number);
     obj->setProperty("name", cue.name);
+    if (cue.durationSec > 0.0)
+      obj->setProperty("durationSec", cue.durationSec);
+    obj->setProperty("transition", cue.transition);
+    obj->setProperty("eligible", cue.enabled);
     snap.cues.add(juce::var(obj));
   }
 
   for (const auto& voice : audioEngine.getVoiceSnapshots())
   {
     cuedeck::remote::RemoteVoiceState v;
+    v.instanceId = voice.instanceId;
     v.cueId = voice.cueId;
     v.label = voice.label;
     v.elapsedSec = voice.positionSec;
+    v.durationSec = voice.lengthSec;
     v.remainingSec = juce::jmax(0.0, voice.lengthSec - voice.positionSec);
+    v.progress = voice.progress;
     v.playing = voice.playing;
+    v.paused = voice.paused;
+    v.loop = voice.loop;
     snap.voices.push_back(std::move(v));
   }
   snap.showStopwatch = remoteShowStopwatch;
+  for (const auto& pad : padBank.padsForCurrentPage())
+  {
+    auto* o = new juce::DynamicObject();
+    o->setProperty("number", pad.number);
+    o->setProperty("name", pad.name);
+    o->setProperty("hasMedia", pad.mediaPath.isNotEmpty());
+    o->setProperty("mode", cuedeck::cues::padModeToString(pad.mode));
+    o->setProperty("loop", pad.loop);
+    o->setProperty("gainDb", pad.gainDb);
+    o->setProperty("colourHex", pad.colourHex);
+    bool playing = false;
+    const auto voiceId = "pad:" + juce::String(pad.number);
+    for (const auto& voice : audioEngine.getVoiceSnapshots())
+    {
+      if (voice.cueId == voiceId && voice.playing)
+      {
+        playing = true;
+        break;
+      }
+    }
+    o->setProperty("playing", playing);
+    snap.pads.add(juce::var(o));
+  }
+  return snap;
+}
+
+cuedeck::remote::RemoteCatalogPage AppSession::buildRemoteCatalogPage(int offset, int limit) const
+{
+  cuedeck::remote::RemoteCatalogPage page;
+  page.catalogRevision = remoteCatalogRevision;
+  const auto& project = projectStore.getProject();
+  page.total = (int) project.cues.size();
+  page.offset = juce::jlimit(0, page.total, offset);
+  page.limit = juce::jlimit(1, 500, limit);
+  const int end = juce::jmin(page.total, page.offset + page.limit);
+  for (int i = page.offset; i < end; ++i)
+  {
+    const auto& cue = project.cues[(size_t) i];
+    auto obj = new juce::DynamicObject();
+    obj->setProperty("id", cue.id);
+    obj->setProperty("number", cue.number);
+    obj->setProperty("name", cue.name);
+    if (cue.durationSec > 0.0)
+      obj->setProperty("durationSec", cue.durationSec);
+    obj->setProperty("transition", cue.transition);
+    obj->setProperty("eligible", cue.enabled);
+    page.cues.add(juce::var(obj));
+  }
+  return page;
+}
+
+namespace
+{
+juce::String productionCueTypeLabel(const juce::String& type)
+{
+  const auto t = type.trim();
+  if (t.isEmpty() || t.equalsIgnoreCase("Audio") || t.equalsIgnoreCase(cuedeck::u8s(u8"Áudio")))
+    return cuedeck::u8s(u8"Áudio");
+  if (t.equalsIgnoreCase("Wait")) return cuedeck::u8s(u8"Espera");
+  if (t.equalsIgnoreCase("Group")) return cuedeck::u8s(u8"Grupo");
+  if (t.equalsIgnoreCase("Playlist")) return "Playlist";
+  if (t.equalsIgnoreCase("Fade")) return "Fade";
+  if (t.equalsIgnoreCase("Stop")) return cuedeck::u8s(u8"Parar tudo");
+  if (t.equalsIgnoreCase("Pause")) return cuedeck::u8s(u8"Pausar tudo");
+  if (t.equalsIgnoreCase("Resume")) return cuedeck::u8s(u8"Retomar tudo");
+  if (t.equalsIgnoreCase("Snapshot") || t.equalsIgnoreCase("Recall")) return "Snapshot";
+  if (t.equalsIgnoreCase("MidiSend")) return "MIDI";
+  if (t.equalsIgnoreCase("Timecode")) return "TC";
+  if (t.equalsIgnoreCase("Marker") || t.equalsIgnoreCase("Note")) return cuedeck::u8s(u8"Marcador");
+  if (t.equalsIgnoreCase("OscSend")) return "OSC";
+  return t;
+}
+
+bool isManualEntryTransition(const juce::String& key)
+{
+  const auto t = key.trim();
+  return t.isEmpty() || t.equalsIgnoreCase("Manual") || t.equalsIgnoreCase("GO");
+}
+
+bool isAutoFollowEntry(const juce::String& key)
+{
+  return key.equalsIgnoreCase("AutoFollow")
+      || key.equalsIgnoreCase("Auto-Follow")
+      || key.equalsIgnoreCase("Follow");
+}
+}
+
+cuedeck::remote::RemoteProductionSnapshot AppSession::buildRemoteProductionSnapshot() const
+{
+  cuedeck::remote::RemoteProductionSnapshot snap;
+  snap.sessionId = remoteSessionId;
+  snap.projectRevision = remoteProjectRevision;
+  snap.catalogRevision = remoteCatalogRevision;
+  snap.mode = sessionMode == SessionMode::Espetaculo ? "espetaculo" : "ensaio";
+  snap.panicked = audioEngine.isPanicked();
+  snap.generalPause = remoteGeneralPauseActive;
+  snap.status = statusMessage;
+  snap.showStopwatch = remoteShowStopwatch;
+  snap.showStopwatchActive = remoteShowStopwatch.isNotEmpty();
+  snap.pageMessage = appPreferences.productionPageMessage;
+  snap.endingWarnMessage = appPreferences.effectiveProductionEndingWarnText();
+  snap.prefsRevision = remoteProductionPrefsRevision;
+
+  const auto& project = projectStore.getProject();
+  snap.projectName = project.name;
+  snap.totalCues = (int) project.cues.size();
+
+  const auto findCue = [&](const juce::String& id) -> const cuedeck::persistence::CueDefinition*
+  {
+    if (id.isEmpty())
+      return nullptr;
+    for (const auto& cue : project.cues)
+      if (cue.id == id)
+        return &cue;
+    return nullptr;
+  };
+
+  // Cue actual: primeira voz activa; senão a cue seleccionada (foco).
+  const auto voices = audioEngine.getVoiceSnapshots();
+  const cuedeck::audio::VoiceSnapshot* primaryVoice = nullptr;
+  for (const auto& voice : voices)
+  {
+    if (voice.playing || voice.paused)
+    {
+      primaryVoice = &voice;
+      break;
+    }
+  }
+  if (primaryVoice == nullptr && ! voices.empty())
+    primaryVoice = &voices.front();
+
+  if (primaryVoice != nullptr)
+  {
+    snap.current.present = true;
+    snap.current.id = primaryVoice->cueId;
+    snap.current.elapsedSec = primaryVoice->positionSec;
+    snap.current.durationSec = primaryVoice->lengthSec;
+    snap.current.remainingSec = juce::jmax(0.0, primaryVoice->lengthSec - primaryVoice->positionSec);
+    snap.current.playing = primaryVoice->playing;
+    snap.current.paused = primaryVoice->paused;
+    if (const auto* cue = findCue(primaryVoice->cueId))
+    {
+      snap.current.number = cue->number;
+      snap.current.name = cue->name;
+      snap.current.type = productionCueTypeLabel(cue->type);
+      if (snap.current.durationSec < 0.0 && cue->durationSec > 0.0)
+        snap.current.durationSec = cue->durationSec;
+    }
+    else
+    {
+      snap.current.name = primaryVoice->label;
+    }
+  }
+  else if (const auto* selected = scheduler.selectedCue())
+  {
+    snap.current.present = true;
+    snap.current.id = selected->id;
+    snap.current.number = selected->number;
+    snap.current.name = selected->name;
+    snap.current.type = productionCueTypeLabel(selected->type);
+    if (selected->durationSec > 0.0)
+      snap.current.durationSec = selected->durationSec;
+  }
+
+  if (const auto* nextCue = scheduler.standbyCue())
+  {
+    snap.next.present = true;
+    snap.next.id = nextCue->id;
+    snap.next.number = nextCue->number;
+    snap.next.name = nextCue->name;
+    snap.next.type = productionCueTypeLabel(nextCue->type);
+    snap.next.transition = nextCue->transition.isNotEmpty() ? nextCue->transition : "Manual";
+    if (nextCue->durationSec > 0.0)
+      snap.next.durationSec = nextCue->durationSec;
+
+    if (isManualEntryTransition(nextCue->transition))
+    {
+      snap.next.startsMode = "manual";
+    }
+    else
+    {
+      // Contagem: wait TIME armado para esta cue, ou restante da voz actual (Follow).
+      double eta = -1.0;
+      for (const auto& wait : audioEngine.getActiveWaits())
+      {
+        if (wait.cueId == nextCue->id)
+        {
+          eta = wait.remainingSec;
+          break;
+        }
+      }
+      if (eta < 0.0 && ! audioEngine.getActiveWaits().empty())
+        eta = audioEngine.getActiveWaits().front().remainingSec;
+
+      if (eta < 0.0 && isAutoFollowEntry(nextCue->transition) && snap.current.present
+          && snap.current.playing && ! snap.current.paused && snap.current.remainingSec >= 0.0)
+        eta = snap.current.remainingSec;
+
+      if (eta >= 0.0)
+      {
+        snap.next.startsMode = "countdown";
+        snap.next.startsInSec = eta;
+      }
+      else if (nextCue->transition.equalsIgnoreCase("AutoContinue")
+               || nextCue->transition.equalsIgnoreCase("Continue")
+               || nextCue->transition.equalsIgnoreCase("Auto-Continue"))
+      {
+        // Continue dispara no mesmo GO — sem contagem isolada.
+        snap.next.startsMode = "manual";
+      }
+      else
+      {
+        snap.next.startsMode = "unknown";
+      }
+    }
+  }
+
+  for (const auto& cue : project.cues)
+  {
+    auto obj = new juce::DynamicObject();
+    obj->setProperty("id", cue.id);
+    obj->setProperty("number", cue.number);
+    obj->setProperty("name", cue.name);
+    obj->setProperty("type", productionCueTypeLabel(cue.type));
+    if (cue.durationSec > 0.0)
+      obj->setProperty("durationSec", cue.durationSec);
+    obj->setProperty("transition", cue.transition.isNotEmpty() ? cue.transition : "Manual");
+    obj->setProperty("eligible", cue.enabled);
+    snap.cues.add(juce::var(obj));
+  }
   return snap;
 }
 
 juce::String AppSession::handleRemoteCommand(const juce::String& command, const juce::var& payload)
 {
   using cuedeck::control::Command;
+
+  const auto expectedStandbyId = payload.getProperty("expectedStandbyId", {}).toString();
+  if (command == "go" && expectedStandbyId.isNotEmpty())
+  {
+    const auto* standby = scheduler.standbyCue();
+    if (standby == nullptr || standby->id != expectedStandbyId)
+      return cuedeck::u8s(u8"Standby desactualizado — actualiza o estado antes de GO.");
+  }
+  if (payload.hasProperty("expectedStandbyRevision"))
+  {
+    const auto expectedRev = (juce::int64) (int) payload.getProperty("expectedStandbyRevision", 0);
+    if (expectedRev > 0 && expectedRev != remoteStandbyRevision
+        && (command == "go" || command == "prepare_cue"))
+      return cuedeck::u8s(u8"Revisão de standby desactualizada.");
+  }
+
   if (command == "go")
   {
     commands.dispatch(Command::Go);
@@ -2610,16 +3528,32 @@ juce::String AppSession::handleRemoteCommand(const juce::String& command, const 
   }
   if (command == "stop")
   {
+    remoteGeneralPauseActive = false;
+    remoteGeneralPauseCueIds.clear();
     commands.dispatch(Command::StopAll);
     return {};
   }
   if (command == "pause")
   {
-    commands.dispatch(Command::PauseAll);
+    // Pausa selectiva: só vozes a tocar; não reativa pausas manuais anteriores.
+    remoteGeneralPauseCueIds = audioEngine.pauseAllCapturingIds();
+    remoteGeneralPauseActive = ! remoteGeneralPauseCueIds.empty();
+    return {};
+  }
+  if (command == "resume")
+  {
+    if (remoteGeneralPauseActive)
+    {
+      audioEngine.resumeCueIds(remoteGeneralPauseCueIds);
+      remoteGeneralPauseCueIds.clear();
+      remoteGeneralPauseActive = false;
+    }
     return {};
   }
   if (command == "panic")
   {
+    remoteGeneralPauseActive = false;
+    remoteGeneralPauseCueIds.clear();
     commands.dispatch(Command::Panic);
     return {};
   }
@@ -2631,14 +3565,27 @@ juce::String AppSession::handleRemoteCommand(const juce::String& command, const 
     commands.selectCue(cueId);
     return {};
   }
+  if (command == "prepare_cue")
+  {
+    const auto cueId = payload.getProperty("cueId", {}).toString();
+    if (cueId.isEmpty())
+      return cuedeck::u8s(u8"cueId em falta.");
+    if (! scheduler.armStandbyById(cueId))
+      return cuedeck::u8s(u8"Cue inexistente.");
+    ++remoteStandbyRevision;
+    return {};
+  }
   if (command == "set_gain")
   {
     const auto busId = payload.getProperty("busId", {}).toString();
     if (busId.isEmpty())
       return cuedeck::u8s(u8"busId em falta.");
     const double gainDb = (double) payload.getProperty("gainDb", 0.0);
+    if (! std::isfinite(gainDb)
+        || gainDb < cuedeck::remote::RemoteControlApi::kGainMinDb
+        || gainDb > cuedeck::remote::RemoteControlApi::kGainMaxDb)
+      return cuedeck::u8s(u8"Ganho inválido.");
     audioEngine.setBusGainDb(busId, gainDb);
-    // Espelha no projecto para o mixer / persistência reflectirem o valor.
     for (auto& bus : projectStore.getProjectMutable().buses)
     {
       if (bus.id == busId)
@@ -2648,6 +3595,21 @@ juce::String AppSession::handleRemoteCommand(const juce::String& command, const 
       }
     }
     projectStore.markDirty();
+    bumpRemoteProjectRevision();
+    return {};
+  }
+  if (command == "trigger_pad")
+  {
+    const int padNumber = (int) payload.getProperty("padNumber", 0);
+    juce::String err;
+    if (! triggerPad(padNumber, err))
+      return err.isNotEmpty() ? err : cuedeck::u8s(u8"Falha ao disparar pad.");
+    return {};
+  }
+  if (command == "release_pad")
+  {
+    const int padNumber = (int) payload.getProperty("padNumber", 0);
+    releasePad(padNumber);
     return {};
   }
   return cuedeck::u8s(u8"Comando desconhecido: ") + command;
@@ -2664,6 +3626,7 @@ bool AppSession::startRemoteControl(const juce::String& bindAddress, juce::Strin
 
   if (remoteApi.accessToken().isEmpty())
     remoteApi.setAccessToken(cuedeck::remote::RemoteControlApi::generateAccessToken());
+  ensureRemoteSessionId();
 
   wireRemoteControlHandlers();
   if (! remoteServer.start(kRemoteControlPort, address, error))
@@ -2673,8 +3636,11 @@ bool AppSession::startRemoteControl(const juce::String& bindAddress, juce::Strin
   }
   remoteQrUrlCache.clear();
   remoteQrCache = {};
+  productionQrUrlCache.clear();
+  productionQrCache = {};
   statusMessage = cuedeck::u8s(u8"Controlo remoto activo em ") + remoteControlUrl()
-                  + cuedeck::u8s(u8" (link com token secreto).");
+                  + cuedeck::u8s(u8" (link com token secreto). Produção: ")
+                  + productionViewUrl();
   return true;
 }
 
@@ -2683,6 +3649,8 @@ void AppSession::stopRemoteControl()
   remoteServer.stop();
   remoteQrUrlCache.clear();
   remoteQrCache = {};
+  productionQrUrlCache.clear();
+  productionQrCache = {};
   if (statusMessage.containsIgnoreCase("Controlo remoto activo"))
     statusMessage = cuedeck::u8s(u8"Controlo remoto parado.");
 }
@@ -2732,6 +3700,21 @@ juce::String AppSession::remoteControlUrl() const
   return base + path;
 }
 
+juce::String AppSession::productionViewUrl() const
+{
+  if (! remoteServer.isRunning())
+    return {};
+  const auto base = remoteServer.publicUrl();
+  if (base.isEmpty())
+    return {};
+  return base + cuedeck::remote::RemoteControlApi::publicProductionPath();
+}
+
+void AppSession::bumpProductionPrefsRevision() noexcept
+{
+  ++remoteProductionPrefsRevision;
+}
+
 juce::String AppSession::remoteControlStatusText() const
 {
   if (! remoteServer.isRunning())
@@ -2764,6 +3747,22 @@ juce::Image AppSession::remoteControlQrImage() const
   return remoteQrCache;
 }
 
+juce::Image AppSession::productionViewQrImage() const
+{
+  const auto url = productionViewUrl();
+  if (url.isEmpty())
+  {
+    productionQrUrlCache.clear();
+    productionQrCache = {};
+    return {};
+  }
+  if (url == productionQrUrlCache && productionQrCache.isValid())
+    return productionQrCache;
+  productionQrUrlCache = url;
+  productionQrCache = cuedeck::remote::encodeImage(url, 5, 2);
+  return productionQrCache;
+}
+
 int AppSession::remoteControlActiveClientCount() const
 {
   return remoteServer.activeClientCount();
@@ -2794,6 +3793,9 @@ juce::String AppSession::remoteControlAccessToken() const
 void AppSession::regenerateRemoteControlAccessToken()
 {
   remoteApi.setAccessToken(cuedeck::remote::RemoteControlApi::generateAccessToken());
+  remoteSessionId = cuedeck::remote::RemoteControlApi::generateAccessToken();
+  remoteGeneralPauseActive = false;
+  remoteGeneralPauseCueIds.clear();
   remoteQrUrlCache.clear();
   remoteQrCache = {};
   if (isRemoteControlRunning())

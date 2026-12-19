@@ -4,6 +4,8 @@
 #include "app/CrashDump.h"
 #include "app/Localization.h"
 #include "app/UpdateService.h"
+#include "app/Utf8.h"
+#include "diagnostics/DebugTrace.h"
 #include "ui/MainComponent.h"
 #include "ui/LookAndFeelTokens.h"
 
@@ -29,15 +31,28 @@ public:
       return;
     }
 
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "startup.begin",
+        "version=" + getApplicationVersion()
+            + " cmdline=\"" + commandLine + "\""
+            + " os=" + juce::SystemStats::getOperatingSystemName());
+
     // Carregar catálogos i18n antes de qualquer componente UI.
     cuedeck::app::Localization::instance().initialise("pt-PT");
 
     mainWindow = std::make_unique<MainWindow>(getApplicationName());
+
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "startup.ready",
+        cuedeck::u8s(u8"mainWindow criada; UI visível"));
+
     openProjectFromCommandLine(commandLine);
   }
 
   void anotherInstanceStarted(const juce::String& commandLine) override
   {
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "anotherInstanceStarted", commandLine);
     openProjectFromCommandLine(commandLine);
     if (mainWindow != nullptr)
       mainWindow->toFront(true);
@@ -45,13 +60,26 @@ public:
 
   void shutdown() override
   {
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "shutdown.begin",
+        "a libertar MainWindow",
+        true);
     mainWindow = nullptr;
+    cuedeck::diagnostics::DebugTrace::logLifecycle("shutdown.done");
   }
 
   void systemRequestedQuit() override
   {
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "systemRequestedQuit",
+        juce::String("forceQuit=") + (forceQuit ? "true" : "false")
+            + " reason=" + lastQuitReason,
+        true);
+
     if (forceQuit)
     {
+      cuedeck::diagnostics::DebugTrace::logLifecycle(
+          "quit.forced", "a chamar JUCEApplication::quit()");
       quit();
       return;
     }
@@ -62,14 +90,39 @@ public:
       {
         if (! main->requestQuit([this]
             {
+              cuedeck::diagnostics::DebugTrace::logLifecycle(
+                  "quit.confirmed",
+                  cuedeck::u8s(u8"utilizador confirmou no diálogo; forceQuit=true"));
               forceQuit = true;
               systemRequestedQuit();
             }))
+        {
+          cuedeck::diagnostics::DebugTrace::logLifecycle(
+              "quit.deferred",
+              cuedeck::u8s(u8"diálogo assíncrono / actualização a bloquear — ainda não sai"));
           return;
+        }
       }
     }
 
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "quit.immediate", cuedeck::u8s(u8"sem diálogo — a chamar quit()"));
     quit();
+  }
+
+  void suspended() override
+  {
+    cuedeck::diagnostics::DebugTrace::logLifecycle(
+        "app.suspended",
+        "sistema suspendeu a app (sleep / session lock)",
+        true);
+    juce::JUCEApplication::suspended();
+  }
+
+  void resumed() override
+  {
+    cuedeck::diagnostics::DebugTrace::logLifecycle("app.resumed");
+    juce::JUCEApplication::resumed();
   }
 
   int getAppReturnCode()
@@ -99,6 +152,12 @@ public:
 
     void closeButtonPressed() override
     {
+      if (auto* app = dynamic_cast<CueDeckApplication*>(juce::JUCEApplication::getInstance()))
+        app->lastQuitReason = "window_close";
+      cuedeck::diagnostics::DebugTrace::logLifecycle(
+          "window.closeButtonPressed",
+          cuedeck::u8s(u8"botão fechar da janela principal"),
+          true);
       juce::JUCEApplication::getInstance()->systemRequestedQuit();
     }
 
@@ -136,6 +195,7 @@ private:
   std::unique_ptr<MainWindow> mainWindow;
   bool smokeOk = false;
   bool forceQuit = false;
+  juce::String lastQuitReason { "app_cmd" };
 };
 
 START_JUCE_APPLICATION(CueDeckApplication)

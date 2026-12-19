@@ -2,6 +2,8 @@
 #include "app/Utf8.h"
 #include "media/MediaLibrary.h"
 
+#include <cmath>
+
 #if JUCE_WINDOWS
  #include <windows.h>
 #endif
@@ -17,13 +19,14 @@ constexpr int kWarmSamples = 8192;
 int sehReaderRead(juce::AudioFormatReader* reader,
                   float* const* destChannels,
                   int numDestChannels,
+                  juce::int64 startSample,
                   int numSamples) noexcept
 {
   if (reader == nullptr || destChannels == nullptr || numDestChannels <= 0 || numSamples <= 0)
     return 0;
   __try
   {
-    return reader->read(destChannels, numDestChannels, 0, numSamples) ? 1 : 0;
+    return reader->read(destChannels, numDestChannels, startSample, numSamples) ? 1 : 0;
   }
   __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION
               ? EXCEPTION_EXECUTE_HANDLER
@@ -49,7 +52,7 @@ juce::AudioFormatReader* sehCreateReader(juce::AudioFormatManager& formats,
 }
 #endif
 
-void applyWarmDecode(const juce::File& file, PrefetchEntry& result)
+void applyWarmDecode(const juce::File& file, double startSec, PrefetchEntry& result)
 {
   // Format manager local ao job — evita estado partilhado entre threads.
   juce::AudioFormatManager localFormats;
@@ -70,7 +73,13 @@ void applyWarmDecode(const juce::File& file, PrefetchEntry& result)
   }
 
   const int channels = juce::jmax(1, juce::jmin(2, (int) reader->numChannels));
-  const int n = (int) juce::jmin((juce::int64) kWarmSamples, reader->lengthInSamples);
+  const double safeStart = std::isfinite(startSec) ? juce::jmax(0.0, startSec) : 0.0;
+  juce::int64 startSample = (juce::int64) std::llround(safeStart * reader->sampleRate);
+  if (startSample >= reader->lengthInSamples)
+    startSample = juce::jmax((juce::int64) 0, reader->lengthInSamples - 1);
+
+  const int n = (int) juce::jmin((juce::int64) kWarmSamples,
+                                 reader->lengthInSamples - startSample);
   if (n <= 0)
   {
     result.state = PrefetchState::Unavailable;
@@ -82,7 +91,8 @@ void applyWarmDecode(const juce::File& file, PrefetchEntry& result)
   warm.clear();
 
 #if JUCE_WINDOWS
-  const int readOk = sehReaderRead(reader.get(), warm.getArrayOfWritePointers(), channels, n);
+  const int readOk = sehReaderRead(reader.get(), warm.getArrayOfWritePointers(), channels,
+                                   startSample, n);
   if (readOk < 0)
   {
     result.state = PrefetchState::Unavailable;
@@ -96,7 +106,7 @@ void applyWarmDecode(const juce::File& file, PrefetchEntry& result)
     return;
   }
 #else
-  if (! reader->read(warm.getArrayOfWritePointers(), channels, 0, n))
+  if (! reader->read(warm.getArrayOfWritePointers(), channels, startSample, n))
   {
     result.state = PrefetchState::Unavailable;
     result.detail = cuedeck::u8s(u8"erro de decode");
@@ -158,7 +168,10 @@ void AudioPrefetchService::updateStandby(const std::vector<cuedeck::persistence:
 
       PrefetchEntry entry;
       entry.cueId = cue.id;
-      scheduleKey += cue.id + "|" + cue.mediaPath + ";";
+      entry.mediaPath = cue.mediaPath;
+      // Incluir IN na chave: mudança de região invalida o warm no início antigo.
+      scheduleKey += cue.id + "|" + cue.mediaPath + "|"
+                     + juce::String(cue.startSec, 3) + ";";
 
       if (cue.mediaPath.isEmpty())
       {
@@ -175,7 +188,6 @@ void AudioPrefetchService::updateStandby(const std::vector<cuedeck::persistence:
         }
         else
         {
-          // Se já Ready para este cueId+path, manter — não recomeçar decode.
           PrefetchEntry previous;
           {
             const juce::ScopedLock sl(lock);
@@ -183,16 +195,22 @@ void AudioPrefetchService::updateStandby(const std::vector<cuedeck::persistence:
             if (it != byId.end())
               previous = it->second;
           }
-          if (previous.state == PrefetchState::Ready && previous.cueId == cue.id)
+          const bool sameSource = previous.state == PrefetchState::Ready
+                               && previous.cueId == cue.id
+                               && previous.mediaPath == cue.mediaPath;
+          if (sameSource)
           {
             entry = previous;
+            entry.mediaPath = cue.mediaPath;
           }
           else
           {
             entry.state = PrefetchState::Preparing;
             Job job;
             job.cueId = cue.id;
+            job.mediaPath = cue.mediaPath;
             job.file = file;
+            job.startSec = cue.startSec;
             candidateJobs.push_back(std::move(job));
           }
         }
@@ -204,9 +222,12 @@ void AudioPrefetchService::updateStandby(const std::vector<cuedeck::persistence:
 
   {
     const juce::ScopedLock sl(lock);
-    if (scheduleKey == lastScheduleKey && candidateJobs.empty())
+    // Mesmo alvo: NÃO re-enfileirar nem incrementar generation.
+    // Antes, cada tick do timer (~15 Hz) cancelava o job em curso e a standby
+    // ficava presa em «A preparar» / «Pronto» a oscilar — o GO não depende
+    // disto, mas o rótulo confundia o operador.
+    if (scheduleKey == lastScheduleKey)
     {
-      // Mesmo alvo; só refrescar mapa se Ready/Unavailable já conhecido.
       for (auto& kv : nextMap)
       {
         const auto it = byId.find(kv.first);
@@ -222,14 +243,14 @@ void AudioPrefetchService::updateStandby(const std::vector<cuedeck::persistence:
     for (auto& job : candidateJobs)
       job.generation = gen;
 
-    // Preservar Ready já obtido para ids que permanecem.
     for (auto& kv : nextMap)
     {
       if (kv.second.state == PrefetchState::Ready)
         continue;
       const auto it = byId.find(kv.first);
       if (it != byId.end() && it->second.state == PrefetchState::Ready
-          && it->second.cueId == kv.second.cueId)
+          && it->second.cueId == kv.second.cueId
+          && it->second.mediaPath == kv.second.mediaPath)
         kv.second = it->second;
     }
 
@@ -267,7 +288,8 @@ void AudioPrefetchService::run()
 
     PrefetchEntry result;
     result.cueId = job.cueId;
-    applyWarmDecode(job.file, result);
+    result.mediaPath = job.mediaPath;
+    applyWarmDecode(job.file, job.startSec, result);
 
     if (job.generation != generation.load() || threadShouldExit())
       continue;
@@ -291,6 +313,10 @@ juce::String AudioPrefetchService::statusStringFor(const juce::String& cueId) co
 {
   const auto e = statusFor(cueId);
   if (e.cueId.isEmpty())
+    return {};
+  // Ready = silêncio na UI («Preparada · GO»). Só mostrar quando ainda
+  // prepara ou quando o ficheiro falha — o GO não espera pelo prefetch.
+  if (e.state == PrefetchState::Ready)
     return {};
   auto s = stateLabel(e.state);
   if (e.detail.isNotEmpty())

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/Utf8.h"
+#include "ui/TimeFormat.h"
 
 #include <juce_core/juce_core.h>
 
@@ -24,10 +25,7 @@ struct ShowWarnThresholds
 
 inline juce::String formatShowClock(double sec)
 {
-  const int total = juce::jmax(0, (int) std::floor(sec + 0.5));
-  const int m = total / 60;
-  const int s = total % 60;
-  return juce::String::formatted("%d:%02d", m, s);
+  return formatDurationClock(sec);
 }
 
 inline juce::String formatRemainingClock(double sec)

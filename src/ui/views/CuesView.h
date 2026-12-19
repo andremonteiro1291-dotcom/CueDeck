@@ -48,8 +48,6 @@ public:
   void setOutputBuses(const std::vector<cuedeck::persistence::BusDefinition>& buses) { outputBuses = buses; }
   /** Em Espetáculo: título lembra operação de show (edição limitada). */
   void setShowLiveHint(bool liveShow);
-  /** Texto opcional de prefetch na standby (ex. «Pronto»). */
-  void setPrefetchHint(const juce::String& hint);
   /** Scroll até à primeira cue a tocar, sem alterar standby/selecção. */
   void scrollToPlayingCueKeepStandby();
   /** true se alguma voz activa está fora da área visível da lista. */
@@ -60,8 +58,13 @@ public:
   std::function<void(int)> onArmStandby;
   /** Clique em «sem ficheiro» / «ficheiro em falta»: atribuir áudio à cue. */
   std::function<void(int)> onAssignMedia;
-  /** Drop da Biblioteca (`cuedeck-media:…`) sobre uma linha da lista. */
+  /** Drop da Biblioteca sobre uma linha: atribuir ficheiro à cue existente. */
   std::function<void(int cueIndex, const juce::String& relativePath)> onAssignLibraryPath;
+  /**
+   * Drop da Biblioteca entre linhas / zona vazia: criar cue Áudio.
+   * insertAt = índice absoluto na lista de cues do projecto (0…N).
+   */
+  std::function<void(int insertAt, const juce::String& relativePath)> onCreateCueFromLibraryPath;
   /** Delete/Backspace na lista: apaga a cue seleccionada (AppSession decide o bloqueio). */
   std::function<void(int)> onDeleteCue;
   /** Ctrl+D: duplica a cue seleccionada (AppSession decide o bloqueio). */
@@ -137,7 +140,13 @@ private:
   void handleCueReorderDrop(const juce::DragAndDropTarget::SourceDetails& details);
   void handleCueReorderDragMove(const juce::DragAndDropTarget::SourceDetails& details);
   void handleLibraryMediaDrop(const juce::DragAndDropTarget::SourceDetails& details);
+  void handleLibraryMediaDragMove(const juce::DragAndDropTarget::SourceDetails& details);
   void paintCueReorderInsertLine(juce::Graphics& g) const;
+  void paintLibraryAssignHighlight(juce::Graphics& g) const;
+  /** true = atribuir à linha; false = criar (insert). insertAt/assignCueIndex preenchidos. */
+  bool resolveLibraryDropTarget(juce::Point<int> listLocalPos,
+                                int& outAssignCueIndex,
+                                int& outCreateInsertAt) const;
   static bool isLibraryMediaDrag(const juce::String& description);
   static juce::String libraryPathFromDragDescription(const juce::String& description);
   int cueIndexForRow(int visibleRow) const;
@@ -194,6 +203,8 @@ private:
     std::function<void(juce::Graphics&)> onPaintInsertLine;
 
     int dragInsertRow = -1;
+    /** Linha visível a destacar para atribuir media (biblioteca); -1 = nenhum. */
+    int dragAssignRow = -1;
 
     bool isInterestedInDragSource(const juce::DragAndDropTarget::SourceDetails& details) override
     {
@@ -203,6 +214,7 @@ private:
     void itemDropped(const juce::DragAndDropTarget::SourceDetails& details) override
     {
       dragInsertRow = -1;
+      dragAssignRow = -1;
       repaint();
       if (onDropped)
         onDropped(details);
@@ -217,6 +229,7 @@ private:
     void itemDragExit(const juce::DragAndDropTarget::SourceDetails&) override
     {
       dragInsertRow = -1;
+      dragAssignRow = -1;
       repaint();
       if (onDragExit)
         onDragExit();
@@ -240,10 +253,10 @@ private:
   int standbyIndex = -1;
   bool suppressCallback = false;
   bool liveShowHint = false;
-  juce::String prefetchHint;
 
   /** Larguras preferidas (px); Nome usa o resto no layout. */
   int prefTypeW = 68;
+  int prefTransW = 120;
   int prefNameW = 200;
   int prefStateW = 120;
   int prefDurW = 72;

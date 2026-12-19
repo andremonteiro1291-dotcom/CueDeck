@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include "app/Utf8.h"
 
 namespace cuedeck::control
 {
@@ -35,13 +36,13 @@ inline PrimaryClockLossDecision decidePrimaryClockLoss(PrimaryClockLossAction ac
   if (action == PrimaryClockLossAction::StopAll)
   {
     d.stopAll = true;
-    d.statusPt = juce::String::fromUTF8(
+    d.statusPt = cuedeck::u8s(
       u8"Relógio externo perdido: política StopAll — transporte parado. TC interno disponível.");
   }
   else
   {
     d.stopAll = false;
-    d.statusPt = juce::String::fromUTF8(
+    d.statusPt = cuedeck::u8s(
       u8"Relógio externo perdido: política ContinueInternal — a continuar com TC interno.");
   }
   return d;

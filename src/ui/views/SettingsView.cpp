@@ -6,6 +6,8 @@
 #include "ui/UiRefreshGuard.h"
 #include "ui/views/RoutingView.h"
 
+#include <cmath>
+
 namespace cuedeck::ui
 {
 juce::Font SettingsView::segoe(float height, int style)
@@ -215,7 +217,8 @@ SettingsView::SettingsView()
   };
   addAndMakeVisible(exportMidiMapButton);
   autoSaveToggle.setTooltip(cuedeck::u8s(
-    u8"Guarda o .cuedeck automaticamente quando há alterações. Por omissão: só manual."));
+    u8"Auto-save: grava o ficheiro .cuedeck sozinho quando há alterações por gravar. "
+    u8"Não corre em modo Espetáculo. Se estiver desligado, só guarda com Guardar / Ctrl+S."));
   autoSaveToggle.onClick = [this]
   {
     autoSaveIntervalBox.setEnabled(autoSaveToggle.getToggleState());
@@ -223,6 +226,35 @@ SettingsView::SettingsView()
       onAutoSaveEnabledChanged(autoSaveToggle.getToggleState());
   };
   addAndMakeVisible(autoSaveToggle);
+  autoSaveHelpLabel.setText(cuedeck::u8s(
+      u8"Auto-save grava o projecto em fundo; o intervalo aplica-se só com Auto-save ligado."),
+                            juce::dontSendNotification);
+  autoSaveHelpLabel.setFont(segoe(11.0f));
+  autoSaveHelpLabel.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(autoSaveHelpLabel);
+  sectionColoursCaption.setText(cuedeck::u8s(u8"Cores das abas"), juce::dontSendNotification);
+  sectionColoursCaption.setFont(segoe(12.0f, juce::Font::bold));
+  sectionColoursCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(sectionColoursCaption);
+  sectionColoursHelpLabel.setText(cuedeck::u8s(
+      u8"Cada tipo de configuração tem uma cor — clique para escolher (paleta fixa)."),
+                                  juce::dontSendNotification);
+  sectionColoursHelpLabel.setFont(segoe(11.0f));
+  sectionColoursHelpLabel.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(sectionColoursHelpLabel);
+  auto wireChip = [this](juce::TextButton& btn, juce::String& hex, const juce::String& key, const juce::String& label)
+  {
+    applySectionColourChip(btn, hex, label);
+    btn.setTooltip(cuedeck::u8s(u8"Cor da aba «") + label + cuedeck::u8s(u8"» nas Definições"));
+    btn.onClick = [this, &btn, &hex, key] { pickSectionColour(key, hex, btn); };
+    addAndMakeVisible(btn);
+  };
+  wireChip(sectionColourGeralBtn, sectionColourGeralHex, "geral", cuedeck::tr("settings.section.general", u8"Geral"));
+  wireChip(sectionColourAudioBtn, sectionColourAudioHex, "audio", cuedeck::tr("settings.section.audio", u8"Áudio"));
+  wireChip(sectionColourRemotoBtn, sectionColourRemotoHex, "remoto", cuedeck::tr("settings.section.remote", u8"Remoto"));
+  wireChip(sectionColourAtalhosBtn, sectionColourAtalhosHex, "atalhos", cuedeck::tr("settings.section.shortcuts", u8"Atalhos"));
+  wireChip(sectionColourMidiBtn, sectionColourMidiHex, "midi", cuedeck::tr("settings.section.midi", u8"MIDI"));
+  wireChip(sectionColourSyncBtn, sectionColourSyncHex, "sync", cuedeck::tr("settings.section.sync", u8"Sync"));
   autoSaveIntervalCaption.setText(cuedeck::u8s(u8"Intervalo (min)"), juce::dontSendNotification);
   autoSaveIntervalCaption.setFont(segoe(12.0f));
   autoSaveIntervalCaption.setColour(juce::Label::textColourId, textSecondary);
@@ -433,7 +465,7 @@ SettingsView::SettingsView()
   failoverPortBox.setSelectedId(17891, juce::dontSendNotification);
   addAndMakeVisible(failoverPortBox);
   failoverApplyButton.setColour(juce::TextButton::buttonColourId, surface);
-  failoverApplyButton.onClick = [this]
+  auto commitFailover = [this]
   {
     if (! onFailoverApply)
       return;
@@ -444,6 +476,11 @@ SettingsView::SettingsView()
       role = "reserva";
     onFailoverApply(role, failoverHostEditor.getText().trim(), failoverPortBox.getSelectedId());
   };
+  failoverApplyButton.onClick = commitFailover;
+  failoverRoleBox.onChange = commitFailover;
+  failoverPortBox.onChange = commitFailover;
+  failoverHostEditor.onFocusLost = [commitFailover] { commitFailover(); };
+  failoverHostEditor.onReturnKey = [commitFailover] { commitFailover(); };
   addAndMakeVisible(failoverApplyButton);
   failoverTakeoverButton.setColour(juce::TextButton::buttonColourId, surface);
   failoverTakeoverButton.onClick = [this]
@@ -551,6 +588,168 @@ SettingsView::SettingsView()
   remoteQrHintLabel.setText(cuedeck::u8s(u8"Active o servidor para gerar o QR."),
                             juce::dontSendNotification);
   addAndMakeVisible(remoteQrHintLabel);
+
+  productionUrlLabel.setFont(segoe(12.0f));
+  productionUrlLabel.setColour(juce::Label::textColourId, text);
+  productionUrlLabel.setJustificationType(juce::Justification::centredLeft);
+  productionUrlLabel.setMinimumHorizontalScale(0.45f);
+  productionUrlLabel.setText(cuedeck::u8s(u8"Produção (público): —"), juce::dontSendNotification);
+  addAndMakeVisible(productionUrlLabel);
+  productionQrImage.setImagePlacement(juce::RectanglePlacement::centred);
+  addAndMakeVisible(productionQrImage);
+  productionQrHintLabel.setFont(segoe(11.0f));
+  productionQrHintLabel.setColour(juce::Label::textColourId, textSecondary);
+  productionQrHintLabel.setJustificationType(juce::Justification::centredLeft);
+  productionQrHintLabel.setMinimumHorizontalScale(0.55f);
+  productionQrHintLabel.setText(cuedeck::u8s(u8"QR público da vista Produção (sem token)."),
+                                juce::dontSendNotification);
+  addAndMakeVisible(productionQrHintLabel);
+
+  productionPageMsgCaption.setText(cuedeck::u8s(u8"Mensagem na página de produção (nota da equipa)"),
+                                   juce::dontSendNotification);
+  productionPageMsgCaption.setFont(segoe(12.0f, juce::Font::bold));
+  productionPageMsgCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(productionPageMsgCaption);
+  productionPageMsgEditor.setMultiLine(false);
+  productionPageMsgEditor.setReturnKeyStartsNewLine(false);
+  productionPageMsgEditor.setFont(segoe(13.0f));
+  productionPageMsgEditor.setColour(juce::TextEditor::backgroundColourId, surface);
+  productionPageMsgEditor.setColour(juce::TextEditor::outlineColourId, border);
+  productionPageMsgEditor.setColour(juce::TextEditor::textColourId, text);
+  productionPageMsgEditor.setTextToShowWhenEmpty(
+    cuedeck::u8s(u8"Ex.: Ensaio geral · silêncio no FOYER"), textSecondary);
+  addAndMakeVisible(productionPageMsgEditor);
+  productionPageMsgSendBtn.setColour(juce::TextButton::buttonColourId, accent);
+  productionPageMsgSendBtn.setColour(juce::TextButton::textColourOffId, background);
+  productionPageMsgSendBtn.setTooltip(cuedeck::u8s(u8"Enviar nota da equipa para a página de produção"));
+  productionPageMsgSendBtn.onClick = [this]
+  {
+    if (onProductionPageMessageChanged)
+      onProductionPageMessageChanged(productionPageMsgEditor.getText());
+  };
+  addAndMakeVisible(productionPageMsgSendBtn);
+
+  productionEndingWarnCaption.setText(cuedeck::u8s(u8"Aviso de fim de cue (últimos segundos)"),
+                                      juce::dontSendNotification);
+  productionEndingWarnCaption.setFont(segoe(12.0f, juce::Font::bold));
+  productionEndingWarnCaption.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(productionEndingWarnCaption);
+  productionEndingWarnEditor.setMultiLine(false);
+  productionEndingWarnEditor.setReturnKeyStartsNewLine(false);
+  productionEndingWarnEditor.setFont(segoe(13.0f));
+  productionEndingWarnEditor.setColour(juce::TextEditor::backgroundColourId, surface);
+  productionEndingWarnEditor.setColour(juce::TextEditor::outlineColourId, border);
+  productionEndingWarnEditor.setColour(juce::TextEditor::textColourId, text);
+  productionEndingWarnEditor.setTextToShowWhenEmpty(
+    cuedeck::u8s(u8"A terminar · próxima a seguir"), textSecondary);
+  addAndMakeVisible(productionEndingWarnEditor);
+  productionEndingWarnSendBtn.setColour(juce::TextButton::buttonColourId, accent);
+  productionEndingWarnSendBtn.setColour(juce::TextButton::textColourOffId, background);
+  productionEndingWarnSendBtn.setTooltip(cuedeck::u8s(u8"Enviar texto do aviso de fim para a página de produção"));
+  productionEndingWarnSendBtn.onClick = [this]
+  {
+    if (onProductionEndingWarnTextChanged)
+      onProductionEndingWarnTextChanged(productionEndingWarnEditor.getText());
+  };
+  addAndMakeVisible(productionEndingWarnSendBtn);
+
+  auto wireShare = [this](juce::TextButton& copyBtn, juce::TextButton& emailBtn,
+                          juce::TextButton& waBtn, bool production)
+  {
+    for (auto* b : { &copyBtn, &emailBtn, &waBtn })
+    {
+      b->setColour(juce::TextButton::buttonColourId, surface);
+      b->setColour(juce::TextButton::textColourOffId, text);
+      addAndMakeVisible(*b);
+    }
+    copyBtn.onClick = [this, production]
+    {
+      const auto url = production ? productionShareUrlCached : remoteShareUrlCached;
+      if (url.isEmpty())
+        return;
+      juce::SystemClipboard::copyTextToClipboard(url);
+    };
+    emailBtn.onClick = [this, production]
+    {
+      const auto url = production ? productionShareUrlCached : remoteShareUrlCached;
+      if (url.isEmpty())
+        return;
+      const auto subject = juce::URL::addEscapeChars(
+        production ? cuedeck::u8s(u8"CueDeck Produção") : cuedeck::u8s(u8"CueDeck Remoto"), true);
+      const auto body = juce::URL::addEscapeChars(url, true);
+      juce::URL("mailto:?subject=" + subject + "&body=" + body).launchInDefaultBrowser();
+    };
+    waBtn.onClick = [this, production]
+    {
+      const auto url = production ? productionShareUrlCached : remoteShareUrlCached;
+      if (url.isEmpty())
+        return;
+      juce::URL("https://wa.me/?text=" + juce::URL::addEscapeChars(url, true))
+        .launchInDefaultBrowser();
+    };
+  };
+  wireShare(remoteCopyUrlBtn, remoteShareEmailBtn, remoteShareWhatsAppBtn, false);
+  wireShare(productionCopyUrlBtn, productionShareEmailBtn, productionShareWhatsAppBtn, true);
+
+  cueDefaultsCaption.setText(cuedeck::u8s(u8"Pré-definições de cues novas"),
+                             juce::dontSendNotification);
+  cueDefaultsCaption.setFont(segoe(12.0f, juce::Font::bold));
+  cueDefaultsCaption.setColour(juce::Label::textColourId, text);
+  cueDefaultsCaption.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(cueDefaultsCaption);
+  cueDefaultsTransitionCaption.setText(cuedeck::u8s(u8"Método de entrada"), juce::dontSendNotification);
+  cueDefaultsTransitionCaption.setColour(juce::Label::textColourId, textSecondary);
+  cueDefaultsTransitionCaption.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(cueDefaultsTransitionCaption);
+  cueDefaultsTransitionBox.addItem(cuedeck::u8s(u8"Manual"), 1);
+  cueDefaultsTransitionBox.addItem("AutoContinue", 2);
+  cueDefaultsTransitionBox.addItem("AutoFollow", 3);
+  cueDefaultsTransitionBox.addItem("Time", 4);
+  cueDefaultsTransitionBox.setSelectedId(1, juce::dontSendNotification);
+  cueDefaultsTransitionBox.onChange = [this] { commitCueDefaults(); };
+  addAndMakeVisible(cueDefaultsTransitionBox);
+  cueDefaultsFadeInCaption.setText(cuedeck::u8s(u8"Fade in (s)"), juce::dontSendNotification);
+  cueDefaultsFadeInCaption.setColour(juce::Label::textColourId, textSecondary);
+  cueDefaultsFadeInCaption.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(cueDefaultsFadeInCaption);
+  auto styleCueDefaultEditor = [this](juce::TextEditor& ed)
+  {
+    ed.setMultiLine(false);
+    ed.setReturnKeyStartsNewLine(false);
+    ed.setFont(segoe(13.0f));
+    ed.setColour(juce::TextEditor::backgroundColourId, tokens::surface);
+    ed.setColour(juce::TextEditor::outlineColourId, tokens::border);
+    ed.setColour(juce::TextEditor::textColourId, tokens::text);
+    ed.setColour(juce::TextEditor::highlightedTextColourId, tokens::text);
+    ed.setColour(juce::TextEditor::focusedOutlineColourId, tokens::accent);
+    ed.setInputRestrictions(12, "0123456789.,-+");
+    ed.onReturnKey = [this] { commitCueDefaults(); };
+    ed.onFocusLost = [this] { commitCueDefaults(); };
+  };
+  cueDefaultsFadeInEditor.setText("0");
+  styleCueDefaultEditor(cueDefaultsFadeInEditor);
+  addAndMakeVisible(cueDefaultsFadeInEditor);
+  cueDefaultsFadeOutCaption.setText(cuedeck::u8s(u8"Fade out (s)"), juce::dontSendNotification);
+  cueDefaultsFadeOutCaption.setColour(juce::Label::textColourId, textSecondary);
+  cueDefaultsFadeOutCaption.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(cueDefaultsFadeOutCaption);
+  cueDefaultsFadeOutEditor.setText("0");
+  styleCueDefaultEditor(cueDefaultsFadeOutEditor);
+  addAndMakeVisible(cueDefaultsFadeOutEditor);
+  cueDefaultsGainCaption.setText(cuedeck::u8s(u8"Ganho (dB)"), juce::dontSendNotification);
+  cueDefaultsGainCaption.setColour(juce::Label::textColourId, textSecondary);
+  cueDefaultsGainCaption.setInterceptsMouseClicks(false, false);
+  addAndMakeVisible(cueDefaultsGainCaption);
+  cueDefaultsGainEditor.setText("0");
+  styleCueDefaultEditor(cueDefaultsGainEditor);
+  addAndMakeVisible(cueDefaultsGainEditor);
+  cueDefaultsLoopToggle.onClick = [this] { commitCueDefaults(); };
+  addAndMakeVisible(cueDefaultsLoopToggle);
+  cueDefaultsApplyBtn.setColour(juce::TextButton::buttonColourId, accent);
+  cueDefaultsApplyBtn.setColour(juce::TextButton::textColourOffId, background);
+  cueDefaultsApplyBtn.setTooltip(cuedeck::u8s(u8"Grava as pré-definições (também gravam ao alterar cada campo)"));
+  cueDefaultsApplyBtn.onClick = [this] { commitCueDefaults(); };
+  addAndMakeVisible(cueDefaultsApplyBtn);
 
   midiInputCaption.setText(cuedeck::u8s(u8"Entrada MIDI"), juce::dontSendNotification);
   midiInputCaption.setFont(segoe(12.0f));
@@ -748,12 +947,22 @@ SettingsView::SettingsView()
   addAndMakeVisible(testToneCaption);
   testToneStatusLabel.setFont(segoe(12.0f));
   testToneStatusLabel.setColour(juce::Label::textColourId, textSecondary);
-  testToneStatusLabel.setText(cuedeck::u8s(u8"Parado."), juce::dontSendNotification);
+  testToneStatusLabel.setText(cuedeck::u8s(u8"Parado — escolhe um tom e inicia/para manualmente."),
+                              juce::dontSendNotification);
   addAndMakeVisible(testToneStatusLabel);
-  testToneKindBox.addItem(cuedeck::u8s(u8"Seno 1 kHz"), 1);
+  testToneKindBox.addItem(cuedeck::u8s(u8"Senoide"), 1);
   testToneKindBox.addItem(cuedeck::u8s(u8"Ruído rosa"), 2);
+  testToneKindBox.addItem(cuedeck::u8s(u8"White noise"), 3);
+  testToneKindBox.addItem("Soundcheck QDeck", 4);
   testToneKindBox.setSelectedId(1, juce::dontSendNotification);
-  testToneKindBox.setTooltip(cuedeck::u8s(u8"Tipo de sinal — sai no dispositivo master"));
+  testToneKindBox.setTooltip(cuedeck::u8s(
+      u8"Soundcheck QDeck: voz em inglês («left»/«right») em todos os idiomas + 2 s rosa "
+      u8"em cada lado, em ciclo. Iniciar/Parar."));
+  testToneKindBox.onChange = [this]
+  {
+    syncTestToneFreqVisibility();
+    resized();
+  };
   addAndMakeVisible(testToneKindBox);
   testToneGainBox.addItem("-24 dB", 24);
   testToneGainBox.addItem("-18 dB", 18);
@@ -766,8 +975,36 @@ SettingsView::SettingsView()
   testToneChannelBox.addItem(cuedeck::u8s(u8"Só L"), 2);
   testToneChannelBox.addItem(cuedeck::u8s(u8"Só R"), 3);
   testToneChannelBox.setSelectedId(1, juce::dontSendNotification);
-  testToneChannelBox.setTooltip(cuedeck::u8s(u8"Canais do dispositivo master"));
+  testToneChannelBox.setTooltip(cuedeck::u8s(
+      u8"Canais do master (seno / rosa / white). O Soundcheck ignora isto: mensagens L e R em ciclo."));
   addAndMakeVisible(testToneChannelBox);
+  testToneFreqCaption.setText(cuedeck::u8s(u8"Frequência (kHz)"), juce::dontSendNotification);
+  testToneFreqCaption.setFont(segoe(11.0f));
+  testToneFreqCaption.setColour(juce::Label::textColourId, textSecondary);
+  addAndMakeVisible(testToneFreqCaption);
+  // Escala logarítmica (tipo EQ de consola): meio visual = média geométrica √(20 Hz·20 kHz) ≈ 632 Hz.
+  testToneFreqSlider.setRange(0.02, 20.0, 0.001); // kHz ≡ 20 Hz … 20 kHz
+  testToneFreqSlider.setSkewFactorFromMidPoint(std::sqrt(0.02 * 20.0));
+  testToneFreqSlider.setValue(1.0, juce::dontSendNotification);
+  testToneFreqSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+  testToneFreqSlider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
+  testToneFreqSlider.setTooltip(cuedeck::u8s(
+      u8"Frequência da senoide 20 Hz … 20 kHz em escala logarítmica (como EQ de mesa); "
+      u8"atualiza em tempo real enquanto o tom toca."));
+  testToneFreqSlider.onValueChange = [this]
+  {
+    const double kHz = testToneFreqSlider.getValue();
+    testToneFreqValueLabel.setText(juce::String(kHz, 3) + " kHz",
+                                   juce::dontSendNotification);
+    // Em tempo real: o gerador lê frequencyHz_ no próximo bloco de áudio.
+    if (onTestToneFrequencyChanged)
+      onTestToneFrequencyChanged(kHz * 1000.0);
+  };
+  addAndMakeVisible(testToneFreqSlider);
+  testToneFreqValueLabel.setText("1,000 kHz", juce::dontSendNotification);
+  testToneFreqValueLabel.setFont(segoe(12.0f));
+  testToneFreqValueLabel.setColour(juce::Label::textColourId, text);
+  addAndMakeVisible(testToneFreqValueLabel);
   testToneStartButton.setColour(juce::TextButton::buttonColourId, surface);
   testToneStartButton.setColour(juce::TextButton::textColourOffId, text);
   testToneStopButton.setColour(juce::TextButton::buttonColourId, surface);
@@ -778,17 +1015,30 @@ SettingsView::SettingsView()
   {
     if (! onTestToneChanged)
       return;
-    const auto kind = testToneKindBox.getSelectedId() == 2 ? juce::String("pink") : juce::String("sine");
+    juce::String kind = "sine";
+    switch (testToneKindBox.getSelectedId())
+    {
+      case 2: kind = "pink"; break;
+      case 3: kind = "white"; break;
+      case 4: kind = "soundcheck"; break;
+      default: kind = "sine"; break;
+    }
     const double gainDb = -(double) juce::jmax(1, testToneGainBox.getSelectedId());
     juce::String channel = "both";
-    if (testToneChannelBox.getSelectedId() == 2)
-      channel = "left";
-    else if (testToneChannelBox.getSelectedId() == 3)
-      channel = "right";
-    onTestToneChanged(start, kind + "|" + channel, gainDb);
+    // Soundcheck: ciclo L→R fixo — sem escolha de canal.
+    if (kind != "soundcheck")
+    {
+      if (testToneChannelBox.getSelectedId() == 2)
+        channel = "left";
+      else if (testToneChannelBox.getSelectedId() == 3)
+        channel = "right";
+    }
+    const double freqHz = testToneFreqSlider.getValue() * 1000.0;
+    onTestToneChanged(start, kind + "|" + channel, gainDb, freqHz);
   };
   testToneStartButton.onClick = [fireTestTone] { fireTestTone(true); };
   testToneStopButton.onClick = [fireTestTone] { fireTestTone(false); };
+  syncTestToneFreqVisibility();
 
   devicesCaption.setText(cuedeck::u8s(u8"Dispositivos de áudio (até 4)"), juce::dontSendNotification);
   devicesCaption.setFont(segoe(12.0f, juce::Font::bold));
@@ -843,10 +1093,20 @@ SettingsView::SettingsView()
   frameRateBox.setEnabled(false);
   addAndMakeVisible(frameRateBox);
 
-  syncCosmeticNote.setText(cuedeck::u8s(u8"LTC / MTC desativados a pedido do operador."),
+  syncFutureBanner.setText(
+    cuedeck::u8s(u8"O sync de timecode (LTC / MTC / relógio externo) será desenvolvido numa versão futura. "
+                 u8"Esta aba é só informativa — as opções abaixo não estão disponíveis para configuração."),
+    juce::dontSendNotification);
+  syncFutureBanner.setFont(segoe(13.0f));
+  syncFutureBanner.setColour(juce::Label::textColourId, warning);
+  syncFutureBanner.setJustificationType(juce::Justification::centredLeft);
+  syncFutureBanner.setMinimumHorizontalScale(0.7f);
+  addAndMakeVisible(syncFutureBanner);
+
+  syncCosmeticNote.setText(cuedeck::u8s(u8"Pré-visualização desactivada — aguarde a próxima versão."),
                            juce::dontSendNotification);
   syncCosmeticNote.setFont(segoe(11.0f));
-  syncCosmeticNote.setColour(juce::Label::textColourId, warning);
+  syncCosmeticNote.setColour(juce::Label::textColourId, textSecondary);
   syncCosmeticNote.setMinimumHorizontalScale(0.65f);
   addAndMakeVisible(syncCosmeticNote);
 
@@ -884,10 +1144,13 @@ SettingsView::SettingsView()
   cancelButton.setColour(juce::TextButton::textColourOffId, text);
   applyButton.setColour(juce::TextButton::buttonColourId, accent);
   applyButton.setColour(juce::TextButton::textColourOffId, background);
-  cancelButton.setTooltip(cuedeck::u8s(u8"Descartar alterações de dispositivos desta vista"));
-  applyButton.setTooltip(cuedeck::u8s(u8"Aplicar dispositivos/buffer (bloqueado em Espetáculo)"));
-  addAndMakeVisible(cancelButton);
-  addAndMakeVisible(applyButton);
+  // Auto-aplicar / auto-guardar: botões mantidos ocultos (atalho de emergência se reactivados).
+  cancelButton.setTooltip(cuedeck::u8s(u8"Descartar rascunho (legado)"));
+  applyButton.setTooltip(cuedeck::u8s(u8"Aplicar agora (legado — as alterações já gravam sozinhas)"));
+  cancelButton.setVisible(false);
+  applyButton.setVisible(false);
+  addChildComponent(cancelButton);
+  addChildComponent(applyButton);
 
   cancelButton.onClick = [this]
   {
@@ -922,6 +1185,20 @@ SettingsView::SettingsView()
   adopt(exportDiagButton);
   adopt(exportCueSheetButton);
   adopt(exportMidiMapButton);
+  adopt(autoSaveToggle);
+  adopt(autoSaveHelpLabel);
+  adopt(autoSaveIntervalCaption);
+  adopt(autoSaveIntervalBox);
+  adopt(sectionColoursCaption);
+  adopt(sectionColoursHelpLabel);
+  adopt(sectionColourGeralBtn);
+  adopt(sectionColourAudioBtn);
+  adopt(sectionColourRemotoBtn);
+  adopt(sectionColourAtalhosBtn);
+  adopt(sectionColourMidiBtn);
+  adopt(sectionColourSyncBtn);
+  adopt(mediaIngestCaption);
+  adopt(mediaIngestBox);
   adopt(copyProjectPathButton);
   adopt(restoreBackupButton);
   adopt(relinkMediaButton);
@@ -969,6 +1246,32 @@ SettingsView::SettingsView()
   adopt(remoteSecurityNote);
   adopt(remoteQrImage);
   adopt(remoteQrHintLabel);
+  adopt(remoteCopyUrlBtn);
+  adopt(remoteShareEmailBtn);
+  adopt(remoteShareWhatsAppBtn);
+  adopt(productionCopyUrlBtn);
+  adopt(productionShareEmailBtn);
+  adopt(productionShareWhatsAppBtn);
+  adopt(cueDefaultsCaption);
+  adopt(cueDefaultsTransitionCaption);
+  adopt(cueDefaultsTransitionBox);
+  adopt(cueDefaultsFadeInCaption);
+  adopt(cueDefaultsFadeInEditor);
+  adopt(cueDefaultsFadeOutCaption);
+  adopt(cueDefaultsFadeOutEditor);
+  adopt(cueDefaultsGainCaption);
+  adopt(cueDefaultsGainEditor);
+  adopt(cueDefaultsLoopToggle);
+  adopt(cueDefaultsApplyBtn);
+  adopt(productionUrlLabel);
+  adopt(productionQrImage);
+  adopt(productionQrHintLabel);
+  adopt(productionPageMsgCaption);
+  adopt(productionPageMsgEditor);
+  adopt(productionPageMsgSendBtn);
+  adopt(productionEndingWarnCaption);
+  adopt(productionEndingWarnEditor);
+  adopt(productionEndingWarnSendBtn);
   adopt(midiInputCaption);
   adopt(midiInputBox);
   adopt(midiInputStatusLabel);
@@ -998,8 +1301,12 @@ SettingsView::SettingsView()
   adopt(testToneKindBox);
   adopt(testToneGainBox);
   adopt(testToneChannelBox);
+  adopt(testToneFreqCaption);
+  adopt(testToneFreqSlider);
+  adopt(testToneFreqValueLabel);
   adopt(testToneStartButton);
   adopt(testToneStopButton);
+  adopt(syncFutureBanner);
   adopt(syncCaption);
   adopt(syncSourceCaption);
   adopt(syncSourceBox);
@@ -1123,6 +1430,8 @@ void SettingsView::openAudioSection(bool scrollToRoutingOutputs)
 void SettingsView::markDraftDirty()
 {
   draftDirty = true;
+  if (onDraftCommit)
+    onDraftCommit();
 }
 
 void SettingsView::wireDraftDirtyCallbacks()
@@ -1179,12 +1488,6 @@ void SettingsView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(contentBounds.toFloat(), 8.0f, 1.0f);
   }
 
-  // Fundo opaco sob Aplicar/Cancelar para não “flutuar” sobre o Geral.
-  auto footerBg = getLocalBounds().reduced(14).removeFromBottom(48);
-  g.setColour(panel);
-  g.fillRoundedRectangle(footerBg.toFloat(), 8.0f);
-  g.setColour(border);
-  g.drawRoundedRectangle(footerBg.toFloat(), 8.0f, 1.0f);
 }
 
 void SettingsView::resized()
@@ -1198,28 +1501,31 @@ void SettingsView::resized()
   }
   area.removeFromTop(8);
 
-  // Faixa inferior fixa — evita Aplicar/Cancelar a sobrepor botões do Geral.
-  auto footer = area.removeFromBottom(48);
-  cancelButton.setBounds(footer.removeFromRight(110).reduced(0, 6));
-  footer.removeFromRight(8);
-  applyButton.setBounds(footer.removeFromRight(110).reduced(0, 6));
-  cancelButton.toFront(false);
-  applyButton.toFront(false);
-
-  area.removeFromBottom(12);
-
-  navBounds = area.removeFromLeft(160);
-  area.removeFromLeft(12);
+  // Abas horizontais (≤7 numa linha): Geral · Áudio · Remoto · Atalhos · MIDI · Sync.
+  navBounds = area.removeFromTop(40);
+  area.removeFromTop(10);
   contentBounds = area;
   contentViewport.setBounds(contentBounds);
 
   {
-    auto nav = navBounds.reduced(10);
-    for (auto* button : { &geralButton, &audioButton, &midiButton, &remoteNavButton, &syncNavButton,
-                          &atalhosNavButton })
+    auto nav = navBounds.reduced(4, 4);
+    const int gap = 4;
+    juce::Array<juce::TextButton*> primaryTabs;
+    primaryTabs.add(&geralButton);
+    primaryTabs.add(&audioButton);
+    primaryTabs.add(&remoteNavButton);
+    primaryTabs.add(&atalhosNavButton);
+    primaryTabs.add(&midiButton);
+    primaryTabs.add(&syncNavButton);
+    const int n = primaryTabs.size();
+    const int tabW = juce::jmax(56, (nav.getWidth() - gap * (n - 1)) / juce::jmax(1, n));
+    for (int i = 0; i < n; ++i)
     {
-      button->setBounds(nav.removeFromTop(30));
-      nav.removeFromTop(6);
+      auto* button = primaryTabs.getUnchecked(i);
+      button->setVisible(true);
+      button->setBounds(nav.removeFromLeft(tabW));
+      if (i + 1 < n)
+        nav.removeFromLeft(gap);
     }
   }
 
@@ -1242,6 +1548,7 @@ void SettingsView::layoutFormHost()
 
   if (section == Section::Geral)
   {
+    // --- Projecto / idioma ---
     projectNameCaption.setBounds(content.removeFromTop(18));
     content.removeFromTop(4);
     projectNameEditor.setBounds(content.removeFromTop(28));
@@ -1249,12 +1556,47 @@ void SettingsView::layoutFormHost()
     languageCaption.setBounds(content.removeFromTop(18));
     content.removeFromTop(4);
     languageBox.setBounds(content.removeFromTop(28).removeFromLeft(280));
-    content.removeFromTop(10);
+    content.removeFromTop(14);
+
+    // --- Autosave + ficheiros de media (bloco próprio, sem partilhar linha com exportações) ---
+    auto rowAuto = content.removeFromTop(28);
+    autoSaveToggle.setBounds(rowAuto.removeFromLeft(juce::jmin(140, rowAuto.getWidth() / 3)));
+    rowAuto.removeFromLeft(12);
+    autoSaveIntervalCaption.setBounds(rowAuto.removeFromLeft(120));
+    rowAuto.removeFromLeft(8);
+    autoSaveIntervalBox.setBounds(rowAuto.removeFromLeft(88));
+    content.removeFromTop(4);
+    autoSaveHelpLabel.setBounds(content.removeFromTop(20));
+    content.removeFromTop(12);
+    sectionColoursCaption.setBounds(content.removeFromTop(18));
+    content.removeFromTop(2);
+    sectionColoursHelpLabel.setBounds(content.removeFromTop(18));
+    content.removeFromTop(6);
+    auto colourRow1 = content.removeFromTop(28);
+    const int chipW = juce::jmax(72, (colourRow1.getWidth() - 16) / 3);
+    sectionColourGeralBtn.setBounds(colourRow1.removeFromLeft(chipW));
+    colourRow1.removeFromLeft(8);
+    sectionColourAudioBtn.setBounds(colourRow1.removeFromLeft(chipW));
+    colourRow1.removeFromLeft(8);
+    sectionColourRemotoBtn.setBounds(colourRow1.removeFromLeft(chipW));
+    content.removeFromTop(6);
+    auto colourRow2 = content.removeFromTop(28);
+    sectionColourAtalhosBtn.setBounds(colourRow2.removeFromLeft(chipW));
+    colourRow2.removeFromLeft(8);
+    sectionColourMidiBtn.setBounds(colourRow2.removeFromLeft(chipW));
+    colourRow2.removeFromLeft(8);
+    sectionColourSyncBtn.setBounds(colourRow2.removeFromLeft(chipW));
+    content.removeFromTop(12);
+    mediaIngestCaption.setBounds(content.removeFromTop(18));
+    content.removeFromTop(4);
+    mediaIngestBox.setBounds(content.removeFromTop(28).removeFromLeft(juce::jmin(320, usableW)));
+    content.removeFromTop(14);
+
+    // --- Recentes / projecto ---
     recentCaption.setBounds(content.removeFromTop(22));
     content.removeFromTop(6);
     recentBox.setBounds(content.removeFromTop(28));
     content.removeFromTop(8);
-    // Uma fila por par de botões — evita sobreposição em janelas estreitas.
     auto rowA = content.removeFromTop(28);
     openRecentButton.setBounds(rowA.removeFromLeft(140));
     rowA.removeFromLeft(8);
@@ -1271,18 +1613,6 @@ void SettingsView::layoutFormHost()
     content.removeFromTop(8);
     exportMidiMapButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
     content.removeFromTop(8);
-    auto rowAuto = content.removeFromTop(28);
-    autoSaveToggle.setBounds(rowAuto.removeFromLeft(120));
-    rowAuto.removeFromLeft(10);
-    autoSaveIntervalCaption.setBounds(rowAuto.removeFromLeft(110));
-    rowAuto.removeFromLeft(6);
-    autoSaveIntervalBox.setBounds(rowAuto.removeFromLeft(80));
-    content.removeFromTop(8);
-    auto rowIngest = content.removeFromTop(28);
-    mediaIngestCaption.setBounds(rowIngest.removeFromLeft(130));
-    rowIngest.removeFromLeft(6);
-    mediaIngestBox.setBounds(rowIngest.removeFromLeft(260));
-    content.removeFromTop(8);
     copyProjectPathButton.setBounds(content.removeFromTop(28).removeFromLeft(260));
     content.removeFromTop(8);
     restoreBackupButton.setBounds(content.removeFromTop(28).removeFromLeft(220));
@@ -1297,6 +1627,26 @@ void SettingsView::layoutFormHost()
     pruneOrphansButton.setBounds(row3.removeFromLeft(180));
     row3.removeFromLeft(8);
     snapshotCountLabel.setBounds(row3);
+    content.removeFromTop(16);
+    cueDefaultsCaption.setBounds(content.removeFromTop(20));
+    content.removeFromTop(6);
+    cueDefaultsTransitionCaption.setBounds(content.removeFromTop(16));
+    cueDefaultsTransitionBox.setBounds(content.removeFromTop(28).removeFromLeft(220));
+    content.removeFromTop(6);
+    auto fadeRow = content.removeFromTop(28);
+    cueDefaultsFadeInCaption.setBounds(fadeRow.removeFromLeft(90));
+    cueDefaultsFadeInEditor.setBounds(fadeRow.removeFromLeft(72));
+    fadeRow.removeFromLeft(12);
+    cueDefaultsFadeOutCaption.setBounds(fadeRow.removeFromLeft(96));
+    cueDefaultsFadeOutEditor.setBounds(fadeRow.removeFromLeft(72));
+    content.removeFromTop(6);
+    auto gainRow = content.removeFromTop(28);
+    cueDefaultsGainCaption.setBounds(gainRow.removeFromLeft(90));
+    cueDefaultsGainEditor.setBounds(gainRow.removeFromLeft(72));
+    gainRow.removeFromLeft(12);
+    cueDefaultsLoopToggle.setBounds(gainRow.removeFromLeft(180));
+    content.removeFromTop(8);
+    cueDefaultsApplyBtn.setBounds(content.removeFromTop(30).removeFromLeft(200));
   }
   else if (section == Section::Audio)
   {
@@ -1365,15 +1715,28 @@ void SettingsView::layoutFormHost()
     testToneStatusLabel.setBounds(content.removeFromTop(22));
     content.removeFromTop(4);
     auto toneRow = content.removeFromTop(28);
-    testToneKindBox.setBounds(toneRow.removeFromLeft(120));
+    testToneKindBox.setBounds(toneRow.removeFromLeft(juce::jmin(200, usableW / 3)));
     toneRow.removeFromLeft(6);
     testToneGainBox.setBounds(toneRow.removeFromLeft(80));
     toneRow.removeFromLeft(6);
-    testToneChannelBox.setBounds(toneRow.removeFromLeft(110));
+    if (testToneKindBox.getSelectedId() != 4)
+    {
+      testToneChannelBox.setBounds(toneRow.removeFromLeft(110));
+      toneRow.removeFromLeft(6);
+    }
+    testToneStartButton.setBounds(toneRow.removeFromLeft(80));
     toneRow.removeFromLeft(6);
-    testToneStartButton.setBounds(toneRow.removeFromLeft(100));
-    toneRow.removeFromLeft(6);
-    testToneStopButton.setBounds(toneRow.removeFromLeft(90));
+    testToneStopButton.setBounds(toneRow.removeFromLeft(80));
+    if (testToneKindBox.getSelectedId() == 1)
+    {
+      content.removeFromTop(8);
+      testToneFreqCaption.setBounds(content.removeFromTop(16));
+      content.removeFromTop(2);
+      auto freqRow = content.removeFromTop(28);
+      testToneFreqValueLabel.setBounds(freqRow.removeFromRight(88));
+      freqRow.removeFromRight(6);
+      testToneFreqSlider.setBounds(freqRow);
+    }
   }
   else if (section == Section::Midi)
   {
@@ -1454,37 +1817,70 @@ void SettingsView::layoutFormHost()
     auto qrRow = content.removeFromTop(148);
     remoteQrImage.setBounds(qrRow.removeFromLeft(148));
     qrRow.removeFromLeft(8);
-    remoteQrHintLabel.setBounds(qrRow.removeFromTop(48));
+    remoteQrHintLabel.setBounds(qrRow.removeFromTop(40));
+    auto shareRow = qrRow.removeFromTop(28);
+    remoteCopyUrlBtn.setBounds(shareRow.removeFromLeft(100));
+    shareRow.removeFromLeft(6);
+    remoteShareEmailBtn.setBounds(shareRow.removeFromLeft(72));
+    shareRow.removeFromLeft(6);
+    remoteShareWhatsAppBtn.setBounds(shareRow.removeFromLeft(96));
+    content.removeFromTop(8);
+    productionUrlLabel.setBounds(content.removeFromTop(28));
+    content.removeFromTop(4);
+    auto prodQrRow = content.removeFromTop(120);
+    productionQrImage.setBounds(prodQrRow.removeFromLeft(120));
+    prodQrRow.removeFromLeft(8);
+    productionQrHintLabel.setBounds(prodQrRow.removeFromTop(36));
+    auto prodShare = prodQrRow.removeFromTop(28);
+    productionCopyUrlBtn.setBounds(prodShare.removeFromLeft(100));
+    prodShare.removeFromLeft(6);
+    productionShareEmailBtn.setBounds(prodShare.removeFromLeft(72));
+    prodShare.removeFromLeft(6);
+    productionShareWhatsAppBtn.setBounds(prodShare.removeFromLeft(96));
+    content.removeFromTop(8);
+    productionPageMsgCaption.setBounds(content.removeFromTop(18));
+    auto msgRow = content.removeFromTop(30);
+    productionPageMsgSendBtn.setBounds(msgRow.removeFromRight(88));
+    msgRow.removeFromRight(6);
+    productionPageMsgEditor.setBounds(msgRow);
+    content.removeFromTop(6);
+    productionEndingWarnCaption.setBounds(content.removeFromTop(18));
+    auto warnRow = content.removeFromTop(30);
+    productionEndingWarnSendBtn.setBounds(warnRow.removeFromRight(88));
+    warnRow.removeFromRight(6);
+    productionEndingWarnEditor.setBounds(warnRow);
   }
   else if (section == Section::Atalhos)
   {
     shortcutsPanel.setBounds(content.removeFromTop(juce::jmax(320, contentBounds.getHeight() - 80)));
   }
-  else // Sync
+  else // Sync — só informativo (item 11); controlos desactivados.
   {
-    syncBounds = juce::Rectangle<int>(left, content.getY(), usableW, 200);
-    content.removeFromTop(200);
-    auto sync = syncBounds.reduced(0, 0);
-    syncCaption.setBounds(sync.removeFromTop(20));
-    auto syncRow = sync.removeFromTop(28);
+    syncFutureBanner.setBounds(content.removeFromTop(72));
+    content.removeFromTop(12);
+    syncCaption.setBounds(content.removeFromTop(20));
+    content.removeFromTop(4);
+    syncCosmeticNote.setBounds(content.removeFromTop(22));
+    content.removeFromTop(10);
+    // Controlos visíveis mas não configuráveis (desactivados).
+    auto syncRow = content.removeFromTop(28);
     syncSourceCaption.setBounds(syncRow.removeFromLeft(48));
     syncSourceBox.setBounds(syncRow.removeFromLeft(100));
     syncRow.removeFromLeft(16);
     frameRateCaption.setBounds(syncRow.removeFromLeft(100));
     frameRateBox.setBounds(syncRow.removeFromLeft(110));
-    sync.removeFromTop(4);
-    syncCosmeticNote.setBounds(sync.removeFromTop(18));
-    sync.removeFromTop(6);
-    lockStatusLabel.setBounds(sync.removeFromTop(28).removeFromLeft(220));
-    sync.removeFromTop(6);
-    auto lossRow = sync.removeFromTop(28);
+    content.removeFromTop(8);
+    lockStatusLabel.setBounds(content.removeFromTop(28).removeFromLeft(220));
+    content.removeFromTop(6);
+    auto lossRow = content.removeFromTop(28);
     clockLossCaption.setBounds(lossRow.removeFromLeft(110));
     lossRow.removeFromLeft(8);
     clockLossPolicyBox.setBounds(lossRow.removeFromLeft(180));
-    sync.removeFromTop(4);
-    clockLossStatusLabel.setBounds(sync.removeFromTop(22));
-    sync.removeFromTop(8);
-    mtcStatusLabel.setBounds(sync.removeFromTop(22));
+    content.removeFromTop(4);
+    clockLossStatusLabel.setBounds(content.removeFromTop(22));
+    content.removeFromTop(8);
+    mtcStatusLabel.setBounds(content.removeFromTop(22));
+    syncBounds = juce::Rectangle<int>(left, content.getY(), usableW, 1);
   }
 
   const int neededH = juce::jmax(contentBounds.getHeight(), content.getY() + 24);
@@ -1780,7 +2176,9 @@ void SettingsView::setRemoteControlStatus(bool running,
                                           const juce::String& status,
                                           int activeClients,
                                           const juce::StringArray& clientRows,
-                                          const juce::Image& qr)
+                                          const juce::Image& qr,
+                                          const juce::String& productionUrl,
+                                          const juce::Image& productionQr)
 {
   // Não repor o toggle a meio do clique (refreshAll a ~15 Hz).
   cuedeck::ui::refresh::syncToggleFromModel(remoteEnableToggle, running);
@@ -1809,6 +2207,8 @@ void SettingsView::setRemoteControlStatus(bool running,
   if (selectedId > 0)
     cuedeck::ui::refresh::syncComboSelectedId(remoteIpBox, selectedId);
 
+  remoteShareUrlCached = url;
+  productionShareUrlCached = productionUrl;
   const auto urlText = url.isNotEmpty()
                          ? (juce::String("URL: ") + url)
                          : cuedeck::u8s(u8"URL: — (arrancar o servidor)");
@@ -1869,6 +2269,19 @@ void SettingsView::setRemoteControlStatus(bool running,
   // QR só no separador Remoto e só com imagem válida.
   remoteQrImage.setVisible(onRemoto && qr.isValid());
   remoteQrHintLabel.setVisible(onRemoto);
+
+  const auto prodUrlText = productionUrl.isNotEmpty()
+                             ? (cuedeck::u8s(u8"Produção (público): ") + productionUrl)
+                             : cuedeck::u8s(u8"Produção (público): —");
+  if (productionUrlLabel.getText() != prodUrlText)
+    productionUrlLabel.setText(prodUrlText, juce::dontSendNotification);
+  if (productionQr.isValid())
+    productionQrImage.setImage(productionQr);
+  else
+    productionQrImage.setImage({});
+  productionQrImage.setVisible(onRemoto && productionQr.isValid());
+  productionQrHintLabel.setVisible(onRemoto);
+  productionUrlLabel.setVisible(onRemoto);
 }
 
 void SettingsView::setFailoverStatus(const juce::String& status)
@@ -1876,19 +2289,38 @@ void SettingsView::setFailoverStatus(const juce::String& status)
   failoverStatusLabel.setText(status, juce::dontSendNotification);
 }
 
-void SettingsView::setTestToneStatus(bool running, bool allowed)
+void SettingsView::syncTestToneFreqVisibility()
+{
+  const bool sine = testToneKindBox.getSelectedId() == 1;
+  const bool soundcheck = testToneKindBox.getSelectedId() == 4;
+  const bool audio = section == Section::Audio;
+  testToneFreqCaption.setVisible(sine && audio);
+  testToneFreqSlider.setVisible(sine && audio);
+  testToneFreqValueLabel.setVisible(sine && audio);
+  // Soundcheck: sem selector de canal (ciclo L→R automático).
+  testToneChannelBox.setVisible(audio && ! soundcheck);
+}
+
+void SettingsView::setTestToneStatus(bool running, bool allowed, const juce::String& detail)
 {
   testToneStartButton.setEnabled(allowed && ! running);
   testToneStopButton.setEnabled(allowed && running);
   testToneKindBox.setEnabled(allowed && ! running);
   testToneGainBox.setEnabled(allowed && ! running);
-  testToneChannelBox.setEnabled(allowed && ! running);
+  const bool soundcheck = testToneKindBox.getSelectedId() == 4;
+  testToneChannelBox.setEnabled(allowed && ! running && ! soundcheck);
+  testToneFreqSlider.setEnabled(allowed); // kHz em tempo real enquanto toca
+  syncTestToneFreqVisibility();
   if (! allowed)
     testToneStatusLabel.setText(cuedeck::u8s(u8"Indisponível em Espetáculo."), juce::dontSendNotification);
   else if (running)
-    testToneStatusLabel.setText(cuedeck::u8s(u8"A tocar no dispositivo master (com rampa)…"), juce::dontSendNotification);
+    testToneStatusLabel.setText(detail.isNotEmpty()
+                                  ? (cuedeck::u8s(u8"A tocar (loop): ") + detail)
+                                  : cuedeck::u8s(u8"A tocar no master (loop)…"),
+                                juce::dontSendNotification);
   else
-    testToneStatusLabel.setText(cuedeck::u8s(u8"Parado."), juce::dontSendNotification);
+    testToneStatusLabel.setText(cuedeck::u8s(u8"Parado — escolhe um tom e inicia/para manualmente."),
+                                juce::dontSendNotification);
 }
 
 void SettingsView::setMasterRecordingStatus(const juce::String& status, bool recording)
@@ -2011,6 +2443,73 @@ juce::String SettingsView::getSelectedMidiOutputName() const
   return {};
 }
 
+void SettingsView::setProductionPageMessages(const juce::String& pageMessage,
+                                             const juce::String& endingWarnText)
+{
+  if (! productionPageMsgEditor.hasKeyboardFocus(true)
+      && productionPageMsgEditor.getText() != pageMessage)
+    productionPageMsgEditor.setText(pageMessage, false);
+  if (! productionEndingWarnEditor.hasKeyboardFocus(true)
+      && productionEndingWarnEditor.getText() != endingWarnText)
+    productionEndingWarnEditor.setText(endingWarnText, false);
+}
+
+void SettingsView::commitCueDefaults()
+{
+  if (! onCueDefaultsChanged)
+    return;
+
+  auto parseLocaleDouble = [](const juce::String& raw) -> double
+  {
+    auto s = raw.trim().replaceCharacter(',', '.');
+    if (s.isEmpty())
+      return 0.0;
+    return s.getDoubleValue();
+  };
+
+  juce::String tr = "Manual";
+  switch (cueDefaultsTransitionBox.getSelectedId())
+  {
+    case 2: tr = "AutoContinue"; break;
+    case 3: tr = "AutoFollow"; break;
+    case 4: tr = "Time"; break;
+    default: break;
+  }
+  onCueDefaultsChanged(tr,
+                       parseLocaleDouble(cueDefaultsFadeInEditor.getText()),
+                       parseLocaleDouble(cueDefaultsFadeOutEditor.getText()),
+                       parseLocaleDouble(cueDefaultsGainEditor.getText()),
+                       cueDefaultsLoopToggle.getToggleState());
+}
+
+void SettingsView::setCueDefaults(const juce::String& transition, double fadeInSec, double fadeOutSec,
+                                  double gainDb, bool loop)
+{
+  // refreshAll ~15 Hz: não repor combo/toggle/campos a meio da interação (UiRefreshGuard).
+  int id = 1;
+  if (transition.equalsIgnoreCase("AutoContinue")) id = 2;
+  else if (transition.equalsIgnoreCase("AutoFollow")) id = 3;
+  else if (transition.equalsIgnoreCase("Time")) id = 4;
+  cuedeck::ui::refresh::syncComboSelectedId(cueDefaultsTransitionBox, id);
+
+  const auto fadeInText = juce::String(fadeInSec, 2);
+  if (! cuedeck::ui::refresh::isInteracting(cueDefaultsFadeInEditor)
+      && cueDefaultsFadeInEditor.getText() != fadeInText)
+    cueDefaultsFadeInEditor.setText(fadeInText, false);
+
+  const auto fadeOutText = juce::String(fadeOutSec, 2);
+  if (! cuedeck::ui::refresh::isInteracting(cueDefaultsFadeOutEditor)
+      && cueDefaultsFadeOutEditor.getText() != fadeOutText)
+    cueDefaultsFadeOutEditor.setText(fadeOutText, false);
+
+  const auto gainText = juce::String(gainDb, 1);
+  if (! cuedeck::ui::refresh::isInteracting(cueDefaultsGainEditor)
+      && cueDefaultsGainEditor.getText() != gainText)
+    cueDefaultsGainEditor.setText(gainText, false);
+
+  cuedeck::ui::refresh::syncToggleFromModel(cueDefaultsLoopToggle, loop);
+}
+
 void SettingsView::setAutoSaveState(bool enabled, int intervalMinutes)
 {
   autoSaveToggle.setToggleState(enabled, juce::dontSendNotification);
@@ -2045,7 +2544,7 @@ juce::String SettingsView::sectionHintText(Section section)
     case Section::Remoto:
       return cuedeck::u8s(u8"Servidor HTTP local e QR para controlo na rede (telemóvel/tablet).");
     case Section::Sync:
-      return cuedeck::u8s(u8"Timecode e política de perda do relógio (LTC/MTC suspensos neste marco).");
+      return cuedeck::u8s(u8"Sync de timecode numa versão futura — esta aba é só informativa.");
     case Section::Atalhos:
       return cuedeck::u8s(u8"Atalhos de teclado desta máquina. Abrir outro espectáculo não os altera.");
   }
@@ -2063,10 +2562,18 @@ void SettingsView::selectSection(Section next)
   contentViewport.setViewPosition(0, 0);
   styleNavButton(geralButton, section == Section::Geral);
   styleNavButton(audioButton, section == Section::Audio);
-  styleNavButton(midiButton, section == Section::Midi);
   styleNavButton(remoteNavButton, section == Section::Remoto);
-  styleNavButton(syncNavButton, section == Section::Sync);
   styleNavButton(atalhosNavButton, section == Section::Atalhos);
+  styleNavButton(midiButton, section == Section::Midi);
+  styleNavButton(syncNavButton, section == Section::Sync);
+
+  titleLabel.setText(section == Section::Geral ? cuedeck::u8s(u8"Definições — Geral")
+                    : section == Section::Audio ? cuedeck::u8s(u8"Definições — Áudio")
+                    : section == Section::Midi ? cuedeck::u8s(u8"Definições — MIDI")
+                    : section == Section::Remoto ? cuedeck::u8s(u8"Definições — Remoto")
+                    : section == Section::Sync ? cuedeck::u8s(u8"Definições — Sync")
+                    : cuedeck::u8s(u8"Definições — Atalhos"),
+                    juce::dontSendNotification);
 
   // RoutingView só entra no formulário no separador Áudio (evita layout pesado noutros tabs).
   if (section == Section::Audio && routingPanel != nullptr && ! routingPanelAttached)
@@ -2165,9 +2672,18 @@ void SettingsView::updateSectionVisibility()
   exportCueSheetButton.setVisible(geral);
   exportMidiMapButton.setVisible(geral);
   autoSaveToggle.setVisible(geral);
+  autoSaveHelpLabel.setVisible(geral);
   autoSaveIntervalCaption.setVisible(geral);
   autoSaveIntervalBox.setVisible(geral);
   autoSaveIntervalBox.setEnabled(autoSaveToggle.getToggleState());
+  sectionColoursCaption.setVisible(geral);
+  sectionColoursHelpLabel.setVisible(geral);
+  sectionColourGeralBtn.setVisible(geral);
+  sectionColourAudioBtn.setVisible(geral);
+  sectionColourRemotoBtn.setVisible(geral);
+  sectionColourAtalhosBtn.setVisible(geral);
+  sectionColourMidiBtn.setVisible(geral);
+  sectionColourSyncBtn.setVisible(geral);
   mediaIngestCaption.setVisible(geral);
   mediaIngestBox.setVisible(geral);
   copyProjectPathButton.setVisible(geral);
@@ -2212,6 +2728,14 @@ void SettingsView::updateSectionVisibility()
   testToneChannelBox.setVisible(audio);
   testToneStartButton.setVisible(audio);
   testToneStopButton.setVisible(audio);
+  if (audio)
+    syncTestToneFreqVisibility();
+  else
+  {
+    testToneFreqCaption.setVisible(false);
+    testToneFreqSlider.setVisible(false);
+    testToneFreqValueLabel.setVisible(false);
+  }
 
   midiMapNote.setVisible(midi);
   oscStatusLabel.setVisible(midi);
@@ -2250,35 +2774,156 @@ void SettingsView::updateSectionVisibility()
   remoteUnblockButton.setVisible(remoto);
   remoteRegenTokenButton.setVisible(remoto);
   remoteSecurityNote.setVisible(remoto);
+  productionUrlLabel.setVisible(remoto);
+  productionPageMsgCaption.setVisible(remoto);
+  productionPageMsgEditor.setVisible(remoto);
+  productionPageMsgSendBtn.setVisible(remoto);
+  productionEndingWarnCaption.setVisible(remoto);
+  productionEndingWarnEditor.setVisible(remoto);
+  productionEndingWarnSendBtn.setVisible(remoto);
+  remoteCopyUrlBtn.setVisible(remoto);
+  remoteShareEmailBtn.setVisible(remoto);
+  remoteShareWhatsAppBtn.setVisible(remoto);
+  productionCopyUrlBtn.setVisible(remoto);
+  productionShareEmailBtn.setVisible(remoto);
+  productionShareWhatsAppBtn.setVisible(remoto);
+  cueDefaultsCaption.setVisible(geral);
+  cueDefaultsTransitionCaption.setVisible(geral);
+  cueDefaultsTransitionBox.setVisible(geral);
+  cueDefaultsFadeInCaption.setVisible(geral);
+  cueDefaultsFadeInEditor.setVisible(geral);
+  cueDefaultsFadeOutCaption.setVisible(geral);
+  cueDefaultsFadeOutEditor.setVisible(geral);
+  cueDefaultsGainCaption.setVisible(geral);
+  cueDefaultsGainEditor.setVisible(geral);
+  cueDefaultsLoopToggle.setVisible(geral);
+  cueDefaultsApplyBtn.setVisible(geral);
   // Visibilidade fina do QR fica em setRemoteControlStatus (só com imagem válida).
   if (! remoto)
   {
     remoteQrImage.setVisible(false);
     remoteQrHintLabel.setVisible(false);
+    productionQrImage.setVisible(false);
+    productionQrHintLabel.setVisible(false);
   }
   else
   {
     remoteQrHintLabel.setVisible(true);
+    productionQrHintLabel.setVisible(true);
   }
 
+  syncFutureBanner.setVisible(sync);
   syncCaption.setVisible(sync);
   syncSourceCaption.setVisible(sync);
   syncSourceBox.setVisible(sync);
+  syncSourceBox.setEnabled(false);
   frameRateCaption.setVisible(sync);
   frameRateBox.setVisible(sync);
+  frameRateBox.setEnabled(false);
   syncCosmeticNote.setVisible(sync);
   lockStatusLabel.setVisible(sync);
   clockLossCaption.setVisible(sync);
   clockLossPolicyBox.setVisible(sync);
+  clockLossPolicyBox.setEnabled(false);
   clockLossStatusLabel.setVisible(sync);
   mtcStatusLabel.setVisible(sync);
+}
+
+juce::Colour SettingsView::colourFromSectionHex(const juce::String& hex) const
+{
+  auto h = hex.trim().trimCharactersAtStart("#");
+  if (h.length() == 6)
+    return juce::Colour((juce::uint32) (0xff000000u | (juce::uint32) h.getHexValue32()));
+  return tokens::accent;
+}
+
+void SettingsView::applySectionColourChip(juce::TextButton& button, const juce::String& hex, const juce::String& label)
+{
+  const auto c = colourFromSectionHex(hex);
+  button.setButtonText(label);
+  button.setColour(juce::TextButton::buttonColourId, c);
+  button.setColour(juce::TextButton::textColourOffId,
+                   c.getPerceivedBrightness() > 0.55f ? juce::Colours::black : juce::Colours::white);
+}
+
+void SettingsView::pickSectionColour(const juce::String& sectionKey, juce::String& hexStore, juce::TextButton& chip)
+{
+  static const char* kPalette[] = {
+    "39BFD0", "5B8DEF", "54C78A", "E6B45D", "A78BFA", "E85D5D", "A9B5C4", "F0F4F8"
+  };
+  juce::PopupMenu menu;
+  for (int i = 0; i < (int) (sizeof(kPalette) / sizeof(kPalette[0])); ++i)
+    menu.addItem(i + 1, "#" + juce::String(kPalette[i]));
+  menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&chip),
+                     [this, sectionKey, &hexStore, &chip](int result)
+                     {
+                       if (result <= 0)
+                         return;
+                       static const char* kPaletteInner[] = {
+                         "39BFD0", "5B8DEF", "54C78A", "E6B45D", "A78BFA", "E85D5D", "A9B5C4", "F0F4F8"
+                       };
+                       hexStore = kPaletteInner[result - 1];
+                       applySectionColourChip(chip, hexStore, chip.getButtonText());
+                       styleNavButton(geralButton, section == Section::Geral);
+                       styleNavButton(audioButton, section == Section::Audio);
+                       styleNavButton(remoteNavButton, section == Section::Remoto);
+                       styleNavButton(atalhosNavButton, section == Section::Atalhos);
+                       styleNavButton(midiButton, section == Section::Midi);
+                       styleNavButton(syncNavButton, section == Section::Sync);
+                       if (onSectionColourChanged)
+                         onSectionColourChanged(sectionKey, hexStore);
+                     });
+}
+
+void SettingsView::setSectionColours(const juce::String& geral,
+                                     const juce::String& audio,
+                                     const juce::String& remoto,
+                                     const juce::String& atalhos,
+                                     const juce::String& midi,
+                                     const juce::String& sync)
+{
+  sectionColourGeralHex = geral;
+  sectionColourAudioHex = audio;
+  sectionColourRemotoHex = remoto;
+  sectionColourAtalhosHex = atalhos;
+  sectionColourMidiHex = midi;
+  sectionColourSyncHex = sync;
+  applySectionColourChip(sectionColourGeralBtn, sectionColourGeralHex, geralButton.getButtonText());
+  applySectionColourChip(sectionColourAudioBtn, sectionColourAudioHex, audioButton.getButtonText());
+  applySectionColourChip(sectionColourRemotoBtn, sectionColourRemotoHex, remoteNavButton.getButtonText());
+  applySectionColourChip(sectionColourAtalhosBtn, sectionColourAtalhosHex, atalhosNavButton.getButtonText());
+  applySectionColourChip(sectionColourMidiBtn, sectionColourMidiHex, midiButton.getButtonText());
+  applySectionColourChip(sectionColourSyncBtn, sectionColourSyncHex, syncNavButton.getButtonText());
+  styleNavButton(geralButton, section == Section::Geral);
+  styleNavButton(audioButton, section == Section::Audio);
+  styleNavButton(remoteNavButton, section == Section::Remoto);
+  styleNavButton(atalhosNavButton, section == Section::Atalhos);
+  styleNavButton(midiButton, section == Section::Midi);
+  styleNavButton(syncNavButton, section == Section::Sync);
 }
 
 void SettingsView::styleNavButton(juce::TextButton& button, bool active)
 {
   using namespace tokens;
-  button.setColour(juce::TextButton::buttonColourId, active ? accent : surface);
-  button.setColour(juce::TextButton::textColourOffId, active ? background : text);
+  juce::String hex = sectionColourGeralHex;
+  if (&button == &audioButton) hex = sectionColourAudioHex;
+  else if (&button == &remoteNavButton) hex = sectionColourRemotoHex;
+  else if (&button == &atalhosNavButton) hex = sectionColourAtalhosHex;
+  else if (&button == &midiButton) hex = sectionColourMidiHex;
+  else if (&button == &syncNavButton) hex = sectionColourSyncHex;
+  const auto sectionColour = colourFromSectionHex(hex);
+  if (active)
+  {
+    button.setColour(juce::TextButton::buttonColourId, sectionColour);
+    button.setColour(juce::TextButton::textColourOffId,
+                     sectionColour.getPerceivedBrightness() > 0.55f ? juce::Colours::black
+                                                                   : juce::Colours::white);
+  }
+  else
+  {
+    button.setColour(juce::TextButton::buttonColourId, sectionColour.withAlpha(0.28f));
+    button.setColour(juce::TextButton::textColourOffId, text);
+  }
 }
 
 }

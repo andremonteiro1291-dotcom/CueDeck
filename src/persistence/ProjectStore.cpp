@@ -3,6 +3,7 @@
 #include "app/Utf8.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace cuedeck::persistence
 {
@@ -231,7 +232,8 @@ bool ProjectStore::updateCueRegion(const juce::String& cueId,
                                    double fadeInSec,
                                    double fadeOutSec,
                                    bool loop,
-                                   const juce::String& transition)
+                                   const juce::String& transition,
+                                   double entryDelaySec)
 {
   for (auto& c : project.cues)
   {
@@ -245,6 +247,7 @@ bool ProjectStore::updateCueRegion(const juce::String& cueId,
     c.loop = loop;
     if (transition.isNotEmpty())
       c.transition = transition;
+    c.entryDelaySec = juce::jmax(0.0, entryDelaySec);
     dirty = true;
     return true;
   }
@@ -464,6 +467,40 @@ bool ProjectStore::updateCueGainDb(const juce::String& cueId, double gainDb)
   return false;
 }
 
+bool ProjectStore::applyCueNormalizeOffset(const juce::String& cueId, double normalizeOffsetDb)
+{
+  if (cueId.isEmpty() || ! std::isfinite(normalizeOffsetDb))
+    return false;
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    // Trim implícito na cue; NÃO alterar busSends (saídas mostram só ganho manual).
+    c.normalizeOffsetDb = normalizeOffsetDb;
+    c.gainDb = 0.0;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
+bool ProjectStore::clearCueNormalizeOffset(const juce::String& cueId)
+{
+  if (cueId.isEmpty())
+    return false;
+  for (auto& c : project.cues)
+  {
+    if (c.id != cueId)
+      continue;
+    if (std::abs(c.normalizeOffsetDb) < 0.01)
+      return true;
+    c.normalizeOffsetDb = 0.0;
+    dirty = true;
+    return true;
+  }
+  return false;
+}
+
 juce::String ProjectStore::captureBusGainsSnapshot(const juce::String& id, const juce::String& name)
 {
   if (name.isEmpty())
@@ -586,6 +623,14 @@ juce::String ProjectStore::duplicateCue(const juce::String& cueId)
 
 juce::String ProjectStore::insertBlankAudioCue(int afterIndex)
 {
+  int insertAt = (int) project.cues.size();
+  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
+    insertAt = afterIndex + 1;
+  return insertBlankAudioCueAt(insertAt);
+}
+
+juce::String ProjectStore::insertBlankAudioCueAt(int insertAt)
+{
   CueDefinition c;
   c.id = newId();
   c.number = juce::String((int) project.cues.size() + 1).paddedLeft('0', 2);
@@ -595,9 +640,7 @@ juce::String ProjectStore::insertBlankAudioCue(int afterIndex)
   c.colourHex = "39BFD0";
   c.busSends.push_back({ "bus.pa", 0.0 });
 
-  int insertAt = (int) project.cues.size();
-  if (afterIndex >= 0 && afterIndex < (int) project.cues.size())
-    insertAt = afterIndex + 1;
+  insertAt = juce::jlimit(0, (int) project.cues.size(), insertAt);
   project.cues.insert(project.cues.begin() + insertAt, std::move(c));
   dirty = true;
   return project.cues[(size_t) insertAt].id;
@@ -702,11 +745,14 @@ bool ProjectStore::cycleCueTransition(const juce::String& cueId)
     if (c.id != cueId)
       continue;
     const auto t = c.transition.trim();
-    if (t.equalsIgnoreCase("Manual") || t.isEmpty())
+    if (t.equalsIgnoreCase("Manual") || t.isEmpty() || t.equalsIgnoreCase("GO"))
       c.transition = "AutoContinue";
     else if (t.equalsIgnoreCase("AutoContinue") || t.equalsIgnoreCase("Auto-Continue")
-             || t.equalsIgnoreCase("Auto-continua"))
+             || t.equalsIgnoreCase("Auto-continua") || t.equalsIgnoreCase("Continue"))
       c.transition = "AutoFollow";
+    else if (t.equalsIgnoreCase("AutoFollow") || t.equalsIgnoreCase("Auto-Follow")
+             || t.equalsIgnoreCase("Auto-segue") || t.equalsIgnoreCase("Follow"))
+      c.transition = "Time";
     else
       c.transition = "Manual";
     dirty = true;
@@ -948,12 +994,20 @@ bool ProjectStore::updateSelectedCueGainFade(const juce::String& cueId, double g
   {
     if (c.id == cueId)
     {
-      const double delta = gainDb - c.gainDb;
-      c.gainDb = gainDb;
+      // Só o ganho/fade da cue. Não espelhar para busSends — isso anulava
+      // o slider na reprodução (voiceGain + send cancelavam-se).
+      if (c.type.equalsIgnoreCase("Fade"))
+      {
+        c.gainDb = gainDb;
+        for (auto& send : c.busSends)
+          send.gainDb = gainDb;
+      }
+      else
+      {
+        c.gainDb = gainDb;
+      }
       c.fadeSec = fadeSec;
       c.fadeOutSec = fadeSec;
-      for (auto& send : c.busSends)
-        send.gainDb = c.type.equalsIgnoreCase("Fade") ? gainDb : send.gainDb + delta;
       dirty = true;
       return true;
     }
@@ -1042,6 +1096,8 @@ juce::var ProjectStore::toVar() const
     o->setProperty("startSec", c.startSec);
     o->setProperty("endSec", c.endSec);
     o->setProperty("gainDb", c.gainDb);
+    if (std::abs(c.normalizeOffsetDb) >= 0.01)
+      o->setProperty("normalizeOffsetDb", c.normalizeOffsetDb);
     o->setProperty("fadeInSec", c.fadeInSec);
     o->setProperty("fadeOutSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
     o->setProperty("fadeSec", c.fadeOutSec > 0.0 ? c.fadeOutSec : c.fadeSec);
@@ -1049,6 +1105,8 @@ juce::var ProjectStore::toVar() const
     o->setProperty("stopPreviousOnGo", c.stopPreviousOnGo);
     o->setProperty("enabled", c.enabled);
     o->setProperty("transition", c.transition);
+    if (c.entryDelaySec > 0.0)
+      o->setProperty("entryDelaySec", c.entryDelaySec);
     juce::Array<juce::var> sends;
     for (const auto& s : c.busSends)
     {
@@ -1138,6 +1196,10 @@ juce::var ProjectStore::toVar() const
     o->setProperty("durationSec", p.durationSec);
     o->setProperty("outputLabel", p.outputLabel);
     o->setProperty("mode", cuedeck::cues::padModeToString(p.mode));
+    if (p.loop)
+      o->setProperty("loop", true);
+    if (std::abs(p.gainDb) > 1.0e-9)
+      o->setProperty("gainDb", p.gainDb);
     pads.add(juce::var(o));
   }
   if (! pads.isEmpty())
@@ -1302,6 +1364,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.startSec = (double) item.getProperty("startSec", 0.0);
       c.endSec = (double) item.getProperty("endSec", 0.0);
       c.gainDb = (double) item.getProperty("gainDb", 0.0);
+      c.normalizeOffsetDb = (double) item.getProperty("normalizeOffsetDb", 0.0);
       c.fadeSec = (double) item.getProperty("fadeSec", 0.0);
       c.fadeInSec = (double) item.getProperty("fadeInSec", 0.0);
       c.fadeOutSec = (double) item.getProperty("fadeOutSec", c.fadeSec);
@@ -1309,6 +1372,7 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       c.stopPreviousOnGo = (bool) item.getProperty("stopPreviousOnGo", false);
       c.enabled = (bool) item.getProperty("enabled", true);
       c.transition = item.getProperty("transition", "Manual").toString();
+      c.entryDelaySec = juce::jmax(0.0, (double) item.getProperty("entryDelaySec", 0.0));
       if (auto* sends = item["busSends"].getArray())
         for (const auto& s : *sends)
           c.busSends.push_back({ s["busId"].toString(), (double) s["gainDb"] });
@@ -1443,6 +1507,8 @@ bool ProjectStore::fromVar(const juce::var& root, juce::String& error)
       p.durationSec = (double) item.getProperty("durationSec", 10.0);
       p.outputLabel = item.getProperty("outputLabel", "PA").toString();
       p.mode = cuedeck::cues::padModeFromString(item.getProperty("mode", "Restart").toString());
+      p.loop = (bool) item.getProperty("loop", false);
+      p.gainDb = juce::jlimit(-60.0, 12.0, (double) item.getProperty("gainDb", 0.0));
       if (p.id.isEmpty())
         p.id = "pad." + juce::String(p.number);
       next.pads.push_back(std::move(p));

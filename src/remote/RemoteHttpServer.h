@@ -20,6 +20,8 @@ struct HttpRequest
   juce::String contentType;
   juce::String authorization;
   juce::String cookie;
+  juce::String host;
+  juce::String origin;
   juce::String clientIp;
 };
 

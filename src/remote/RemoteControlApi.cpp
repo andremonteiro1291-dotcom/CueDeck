@@ -1,6 +1,16 @@
 #include "remote/RemoteControlApi.h"
+#include "app/Utf8.h"
 
 #include <juce_data_structures/juce_data_structures.h>
+
+#include <cmath>
+
+#if __has_include("RemoteUiData.h")
+ #include "RemoteUiData.h"
+ #define CUEDECK_HAS_REMOTE_UI_DATA 1
+#else
+ #define CUEDECK_HAS_REMOTE_UI_DATA 0
+#endif
 
 namespace cuedeck::remote
 {
@@ -23,11 +33,39 @@ HttpResponse textResponse(int code, const juce::String& body, const juce::String
   r.body = body;
   return r;
 }
+
+juce::String binaryToString(const char* data, int size)
+{
+  if (data == nullptr || size <= 0)
+    return {};
+  return juce::String::fromUTF8(data, size);
+}
+
+int queryInt(const juce::String& query, const juce::String& key, int fallback)
+{
+  auto parts = juce::StringArray::fromTokens(query, "&", "");
+  for (const auto& part : parts)
+  {
+    if (part.startsWith(key + "="))
+      return part.fromFirstOccurrenceOf("=", false, false).getIntValue();
+  }
+  return fallback;
+}
 }
 
 void RemoteControlApi::setStateProvider(StateProvider provider)
 {
   stateProvider = std::move(provider);
+}
+
+void RemoteControlApi::setCatalogProvider(CatalogProvider provider)
+{
+  catalogProvider = std::move(provider);
+}
+
+void RemoteControlApi::setProductionProvider(ProductionProvider provider)
+{
+  productionProvider = std::move(provider);
 }
 
 void RemoteControlApi::setCommandHandler(CommandHandler handler)
@@ -38,6 +76,13 @@ void RemoteControlApi::setCommandHandler(CommandHandler handler)
 void RemoteControlApi::setAccessToken(const juce::String& token)
 {
   accessTokenValue = token.trim();
+  resetCommandDedupe();
+}
+
+void RemoteControlApi::resetCommandDedupe()
+{
+  const juce::ScopedLock lock(dedupeLock);
+  recentCommandIds.clear();
 }
 
 HttpResponse RemoteControlApi::makeDeniedPage()
@@ -51,23 +96,21 @@ HttpResponse RemoteControlApi::makeDeniedPage()
 
 juce::String RemoteControlApi::embeddedDeniedHtml()
 {
-  // Inspiração: tipografia mega 404 com gradient-clip (Piccalilli),
-  // fundo escuro + orb suave (Midnight Gradient / remote_ui),
-  // entrada fade + softFloat (JesseArmenio / Error Pages Lab), prefers-reduced-motion.
-  return juce::String::fromUTF8(R"HTML(<!DOCTYPE html>
+  return cuedeck::u8s(R"HTML(<!DOCTYPE html>
 <html lang="pt">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="referrer" content="no-referrer"/>
   <title>QDec · Acesso</title>
   <style>
     :root {
-      --bg: #12151a;
-      --surface: #1c222b;
-      --text: #e8edf4;
-      --muted: #9aa7b8;
-      --accent: #3d9cf0;
-      --glow: rgba(61, 156, 240, 0.35);
+      --bg: #0B0F15;
+      --surface: #131A24;
+      --text: #F3F6FA;
+      --muted: #A2AFC2;
+      --accent: #52E2D2;
+      --glow: rgba(82, 226, 210, 0.35);
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
@@ -78,30 +121,12 @@ juce::String RemoteControlApi::embeddedDeniedHtml()
       color: var(--text);
       background:
         radial-gradient(900px 480px at 50% -8%, #1a3048 0%, transparent 55%),
-        radial-gradient(700px 420px at 85% 110%, #152033 0%, transparent 50%),
         var(--bg);
       display: grid;
       place-items: center;
       padding: 28px 20px;
-      overflow-x: hidden;
     }
-    .stage {
-      position: relative;
-      width: min(34rem, 100%);
-      text-align: center;
-      isolation: isolate;
-    }
-    .orb {
-      position: absolute;
-      inset: -18% -10% auto;
-      height: 14rem;
-      border-radius: 50%;
-      background: radial-gradient(circle, var(--glow) 0%, transparent 68%);
-      filter: blur(8px);
-      z-index: -1;
-      animation: pulse 5.5s ease-in-out infinite;
-      pointer-events: none;
-    }
+    .stage { position: relative; width: min(34rem, 100%); text-align: center; }
     .code {
       margin: 0;
       font-size: clamp(5.5rem, 22vw, 9.5rem);
@@ -112,22 +137,14 @@ juce::String RemoteControlApi::embeddedDeniedHtml()
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      opacity: 0;
-      animation:
-        riseIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards,
-        softFloat 4.8s ease-in-out 1.1s infinite;
       user-select: none;
     }
     .card {
       margin-top: 1.25rem;
       padding: 1.35rem 1.4rem 1.5rem;
       border-radius: 16px;
-      border: 1px solid #2a3442;
+      border: 1px solid #293342;
       background: color-mix(in srgb, var(--surface) 92%, transparent);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
-      opacity: 0;
-      transform: translateY(12px);
-      animation: fadeUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards;
     }
     .brand {
       display: inline-block;
@@ -137,14 +154,12 @@ juce::String RemoteControlApi::embeddedDeniedHtml()
       letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--accent);
-      text-shadow: 0 0 24px var(--glow);
     }
     h1 {
       margin: 0;
       font-size: clamp(1.15rem, 3.4vw, 1.4rem);
       font-weight: 650;
       line-height: 1.45;
-      letter-spacing: 0.01em;
     }
     .hint {
       margin: 0.85rem 0 0;
@@ -152,29 +167,13 @@ juce::String RemoteControlApi::embeddedDeniedHtml()
       font-size: 0.92rem;
       line-height: 1.5;
     }
-    @keyframes riseIn {
-      from { opacity: 0; transform: translateY(18px) scale(0.98); filter: blur(4px); }
-      to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-    }
-    @keyframes fadeUp {
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes softFloat {
-      0%, 100% { transform: translateY(0); }
-      50%      { transform: translateY(-10px); }
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 0.55; transform: scale(1); }
-      50%      { opacity: 0.9; transform: scale(1.06); }
-    }
     @media (prefers-reduced-motion: reduce) {
-      .orb, .code, .card { animation: none !important; opacity: 1; transform: none; filter: none; }
+      * { animation: none !important; }
     }
   </style>
 </head>
 <body>
   <div class="stage">
-    <div class="orb" aria-hidden="true"></div>
     <p class="code" aria-hidden="true">404</p>
     <div class="card">
       <div class="brand">QDec</div>
@@ -229,216 +228,135 @@ HttpResponse RemoteControlApi::notFound() const
   return makeDeniedPage();
 }
 
+juce::String RemoteControlApi::embeddedUiCss()
+{
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  return binaryToString(cuedeck_remote_ui::remote_css, cuedeck_remote_ui::remote_cssSize);
+#else
+  return {};
+#endif
+}
+
+juce::String RemoteControlApi::embeddedUiJs()
+{
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  return binaryToString(cuedeck_remote_ui::remote_js, cuedeck_remote_ui::remote_jsSize);
+#else
+  return {};
+#endif
+}
+
 juce::String RemoteControlApi::embeddedUiHtml()
 {
-  // Pedidos relativos (api/state) para funcionar sob /r/<token>/.
-  return juce::String::fromUTF8(R"HTML(<!DOCTYPE html>
-<html lang="pt">
-<head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-  <title>CueDeck Remoto</title>
-  <style>
-    :root {
-      --bg: #12151a;
-      --surface: #1c222b;
-      --text: #e8edf4;
-      --muted: #9aa7b8;
-      --go: #2f9e6b;
-      --stop: #c45c4a;
-      --radius: 12px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      background: radial-gradient(1200px 600px at 20% -10%, #1a3048 0%, var(--bg) 55%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 16px;
-    }
-    h1 { font-size: 1.25rem; margin: 0 0 4px; letter-spacing: 0.02em; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
-    .card {
-      background: color-mix(in srgb, var(--surface) 92%, transparent);
-      border: 1px solid #2a3442;
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; }
-    button {
-      appearance: none;
-      border: 0;
-      border-radius: 10px;
-      padding: 16px 18px;
-      font-size: 1.05rem;
-      font-weight: 650;
-      color: #fff;
-      min-width: 96px;
-      flex: 1 1 96px;
-      cursor: pointer;
-    }
-    button:active { transform: scale(0.98); }
-    .go { background: var(--go); }
-    .stop { background: var(--stop); }
-    .pause { background: #4a5a70; }
-    .panic { background: #8b2e2e; }
-    .meta { font-size: 0.92rem; line-height: 1.45; color: var(--muted); }
-    .meta strong { color: var(--text); font-weight: 600; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 8px 0 4px; }
-    input[type=range] { width: 100%; }
-    .bus { margin-bottom: 10px; }
-    .err { color: #f0a0a0; font-size: 0.85rem; min-height: 1.2em; }
-  </style>
-</head>
-<body>
-  <h1>CueDeck</h1>
-  <div class="sub">Controlo remoto · acesso por link secreto</div>
-
-  <div class="card">
-    <div class="row">
-      <button class="go" id="btnGo" type="button">GO</button>
-      <button class="pause" id="btnPause" type="button">Pause</button>
-      <button class="stop" id="btnStop" type="button">Stop</button>
-      <button class="panic" id="btnPanic" type="button">Panic</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="meta" id="standby">Standby: —</div>
-    <div class="meta" id="mode">Modo: —</div>
-    <div class="meta" id="voices">Vozes: —</div>
-    <div class="meta" id="voiceList"></div>
-    <div class="meta" id="stopwatch">Cronómetro: —</div>
-    <div class="meta" id="clients">Clientes: —</div>
-    <div class="meta" id="status">Estado: —</div>
-    <div class="err" id="err"></div>
-  </div>
-
-  <div class="card">
-    <div class="meta"><strong>Volumes</strong></div>
-    <div id="buses"></div>
-  </div>
-
-  <div class="card">
-    <div class="meta"><strong>Saídas / slots</strong></div>
-    <div class="meta" id="slots">—</div>
-  </div>
-
-  <script>
-    const errEl = document.getElementById('err');
-    function setErr(msg) { errEl.textContent = msg || ''; }
-
-    async function postCommand(command, extra) {
-      setErr('');
-      try {
-        const body = Object.assign({ command: command }, extra || {});
-        const res = await fetch('api/command', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) setErr(data.error || ('Erro ' + res.status));
-        else if (data.error) setErr(data.error);
-        await refreshState();
-      } catch (e) {
-        setErr('Falha de rede: ' + (e && e.message ? e.message : e));
-      }
-    }
-
-    document.getElementById('btnGo').onclick = () => postCommand('go');
-    document.getElementById('btnPause').onclick = () => postCommand('pause');
-    document.getElementById('btnStop').onclick = () => postCommand('stop');
-    document.getElementById('btnPanic').onclick = () => postCommand('panic');
-
-    function renderBuses(buses) {
-      const host = document.getElementById('buses');
-      host.innerHTML = '';
-      (buses || []).forEach(bus => {
-        const wrap = document.createElement('div');
-        wrap.className = 'bus';
-        const label = document.createElement('label');
-        label.textContent = (bus.name || bus.id) + ' (' + (bus.gainDb != null ? Number(bus.gainDb).toFixed(1) : '0') + ' dB)';
-        const range = document.createElement('input');
-        range.type = 'range';
-        range.min = '-60';
-        range.max = '12';
-        range.step = '0.5';
-        range.value = bus.gainDb != null ? bus.gainDb : 0;
-        range.oninput = () => { label.textContent = (bus.name || bus.id) + ' (' + Number(range.value).toFixed(1) + ' dB)'; };
-        range.onchange = () => postCommand('set_gain', { busId: bus.id, gainDb: Number(range.value) });
-        wrap.appendChild(label);
-        wrap.appendChild(range);
-        host.appendChild(wrap);
-      });
-      if (!(buses || []).length) host.textContent = 'Sem buses.';
-    }
-
-    async function refreshState() {
-      try {
-        const res = await fetch('api/state', { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const s = await res.json();
-        const standby = s.standby || {};
-        document.getElementById('standby').innerHTML =
-          '<strong>Standby:</strong> ' +
-          ([standby.number, standby.name].filter(Boolean).join(' — ') || '—');
-        document.getElementById('mode').innerHTML =
-          '<strong>Modo:</strong> ' + (s.mode || '—') +
-          (s.panicked ? ' · <span style="color:#f0a0a0">PANIC</span>' : '');
-        const voiceRows = s.voices || [];
-        document.getElementById('voices').innerHTML =
-          '<strong>Vozes:</strong> ' + (s.activeVoices != null ? s.activeVoices : voiceRows.length);
-        const fmt = (sec) => {
-          const n = Number(sec);
-          if (!isFinite(n) || n < 0) return '—';
-          const m = Math.floor(n / 60);
-          const s2 = Math.floor(n % 60);
-          return m + ':' + String(s2).padStart(2, '0');
-        };
-        document.getElementById('voiceList').innerHTML = voiceRows.length
-          ? voiceRows.map(v => {
-              const name = v.label || v.cueId || '—';
-              const state = v.playing ? '' : ' (pausa)';
-              return '<div>· ' + name + state
-                + ' · ' + fmt(v.elapsedSec) + ' / rest. ' + fmt(v.remainingSec) + '</div>';
-            }).join('')
-          : '<div style="opacity:0.7">Nenhuma voz activa.</div>';
-        document.getElementById('stopwatch').innerHTML =
-          '<strong>Cronómetro do espectáculo:</strong> '
-          + (s.showStopwatch ? s.showStopwatch : '—');
-        document.getElementById('clients').innerHTML =
-          '<strong>Clientes:</strong> ' + (s.activeClients != null ? s.activeClients : '—');
-        document.getElementById('status').innerHTML =
-          '<strong>Estado:</strong> ' + (s.status || '—');
-        renderBuses(s.buses);
-        const slots = (s.slots || []).map(sl => {
-          const flags = [
-            sl.master ? 'master' : null,
-            sl.open ? 'aberto' : 'fechado',
-            sl.enabled ? 'activo' : 'inactivo'
-          ].filter(Boolean).join(', ');
-          return (sl.deviceName || sl.id) + ' (' + flags + ')';
-        });
-        document.getElementById('slots').textContent = slots.length ? slots.join(' · ') : '—';
-        setErr('');
-      } catch (e) {
-        setErr('Estado indisponível: ' + (e && e.message ? e.message : e));
-      }
-    }
-
-    refreshState();
-    setInterval(refreshState, 1000);
-  </script>
-</body>
-</html>
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  const auto html = binaryToString(cuedeck_remote_ui::index_html, cuedeck_remote_ui::index_htmlSize);
+  if (html.isNotEmpty())
+    return html;
+#endif
+  // Fallback mínimo se BinaryData não estiver ligado (ex. teste isolado).
+  return cuedeck::u8s(u8R"HTML(<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8"/><title>CueDeck Remoto</title>
+<link rel="stylesheet" href="remote.css"/></head>
+<body><p>CueDeck Remoto</p><script src="remote.js"></script></body></html>
 )HTML");
+}
+
+juce::String RemoteControlApi::embeddedProductionCss()
+{
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  return binaryToString(cuedeck_remote_ui::production_css, cuedeck_remote_ui::production_cssSize);
+#else
+  return {};
+#endif
+}
+
+juce::String RemoteControlApi::embeddedProductionJs()
+{
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  return binaryToString(cuedeck_remote_ui::production_js, cuedeck_remote_ui::production_jsSize);
+#else
+  return {};
+#endif
+}
+
+juce::String RemoteControlApi::embeddedProductionHtml()
+{
+#if CUEDECK_HAS_REMOTE_UI_DATA
+  const auto html = binaryToString(cuedeck_remote_ui::production_html,
+                                   cuedeck_remote_ui::production_htmlSize);
+  if (html.isNotEmpty())
+    return html;
+#endif
+  return cuedeck::u8s(u8R"HTML(<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8"/><title>CueDeck Produção</title>
+<link rel="stylesheet" href="production.css"/></head>
+<body><p>CueDeck Produção</p><script src="production.js"></script></body></html>
+)HTML");
+}
+
+HttpResponse RemoteControlApi::handleAsset(const juce::String& restLower) const
+{
+  if (restLower == "remote.css")
+  {
+    const auto css = embeddedUiCss();
+    if (css.isEmpty())
+      return notFound();
+    return textResponse(200, css, "text/css; charset=utf-8");
+  }
+  if (restLower == "remote.js")
+  {
+    const auto js = embeddedUiJs();
+    if (js.isEmpty())
+      return notFound();
+    return textResponse(200, js, "application/javascript; charset=utf-8");
+  }
+  if (restLower == "production.css")
+  {
+    const auto css = embeddedProductionCss();
+    if (css.isEmpty())
+      return notFound();
+    return textResponse(200, css, "text/css; charset=utf-8");
+  }
+  if (restLower == "production.js")
+  {
+    const auto js = embeddedProductionJs();
+    if (js.isEmpty())
+      return notFound();
+    return textResponse(200, js, "application/javascript; charset=utf-8");
+  }
+  return notFound();
 }
 
 HttpResponse RemoteControlApi::handle(const HttpRequest& request) const
 {
+  // Vista de produção: pública (sem token) — QR banal para monitores de equipa.
+  {
+    auto path = request.path.trim();
+    while (path.endsWithChar('/') && path.length() > 1)
+      path = path.dropLastCharacters(1);
+    const auto pathLower = path.toLowerCase();
+    const bool isProdPage = pathLower == "/production" || pathLower == "/production.html";
+    const bool isProdCss = pathLower == "/production.css";
+    const bool isProdJs = pathLower == "/production.js";
+    const bool isProdApi = pathLower == "/api/production";
+    if (isProdPage || isProdCss || isProdJs || isProdApi)
+    {
+      if (request.method == "OPTIONS")
+      {
+        HttpResponse r;
+        r.statusCode = 204;
+        return r;
+      }
+      if (request.method != "GET" && request.method != "HEAD")
+        return notFound();
+      if (isProdPage)
+        return textResponse(200, embeddedProductionHtml(), "text/html; charset=utf-8");
+      if (isProdCss || isProdJs)
+        return handleAsset(pathLower.substring(1));
+      return handleProduction();
+    }
+  }
+
   const auto restOpt = stripTokenPrefix(request.path, accessTokenValue);
   if (! restOpt.has_value())
     return notFound();
@@ -448,9 +366,16 @@ HttpResponse RemoteControlApi::handle(const HttpRequest& request) const
 
   if (rest.isEmpty() || restLower == "index.html")
   {
-    if (request.method != "GET")
+    if (request.method != "GET" && request.method != "HEAD")
       return notFound();
     return textResponse(200, embeddedUiHtml(), "text/html; charset=utf-8");
+  }
+
+  if (restLower == "remote.css" || restLower == "remote.js")
+  {
+    if (request.method != "GET" && request.method != "HEAD")
+      return notFound();
+    return handleAsset(restLower);
   }
 
   if (restLower == "api/state")
@@ -460,16 +385,30 @@ HttpResponse RemoteControlApi::handle(const HttpRequest& request) const
     return handleState();
   }
 
+  if (restLower.startsWith("api/cues"))
+  {
+    if (request.method != "GET")
+      return notFound();
+    return handleCatalog(request.query);
+  }
+
   if (restLower == "api/command")
   {
     if (request.method != "POST")
       return notFound();
+    if (request.body.length() > kMaxBodyBytes)
+    {
+      auto err = new juce::DynamicObject();
+      err->setProperty("ok", false);
+      err->setProperty("error", cuedeck::u8s(u8"Pedido demasiado grande."));
+      return jsonResponse(413, juce::var(err));
+    }
     return handleCommand(request.body);
   }
 
-  // OPTIONS sob o prefixo autenticado (CORS preflight).
   if (request.method == "OPTIONS"
-      && (restLower == "api/state" || restLower == "api/command" || rest.isEmpty()))
+      && (restLower == "api/state" || restLower == "api/command"
+          || restLower.startsWith("api/cues") || rest.isEmpty()))
   {
     HttpResponse r;
     r.statusCode = 204;
@@ -484,23 +423,34 @@ HttpResponse RemoteControlApi::handleState() const
   if (! stateProvider)
   {
     auto err = new juce::DynamicObject();
-    err->setProperty("error", "Estado indisponível.");
+    err->setProperty("error", cuedeck::u8s(u8"Estado indisponível."));
     return jsonResponse(503, juce::var(err));
   }
 
   const auto snap = stateProvider();
   auto root = new juce::DynamicObject();
+  root->setProperty("protocolVersion", snap.protocolVersion);
+  root->setProperty("sessionId", snap.sessionId);
+  root->setProperty("projectRevision", (int) snap.projectRevision);
+  root->setProperty("standbyRevision", (int) snap.standbyRevision);
+  root->setProperty("catalogRevision", (int) snap.catalogRevision);
+  root->setProperty("projectName", snap.projectName);
   root->setProperty("mode", snap.mode);
   root->setProperty("activeVoices", snap.activeVoices);
   root->setProperty("activeClients", snap.activeClients);
   root->setProperty("panicked", snap.panicked);
+  root->setProperty("generalPause", snap.generalPause);
   root->setProperty("status", snap.status);
 
   auto standby = new juce::DynamicObject();
-  standby->setProperty("id", snap.standbyId);
-  standby->setProperty("number", snap.standbyNumber);
-  standby->setProperty("name", snap.standbyName);
-  standby->setProperty("index", snap.standbyIndex);
+  standby->setProperty("id", snap.standby.id);
+  standby->setProperty("number", snap.standby.number);
+  standby->setProperty("name", snap.standby.name);
+  standby->setProperty("index", snap.standby.index);
+  if (snap.standby.durationSec >= 0.0)
+    standby->setProperty("durationSec", snap.standby.durationSec);
+  standby->setProperty("eligible", snap.standby.eligible);
+  standby->setProperty("transition", snap.standby.transition);
   root->setProperty("standby", juce::var(standby));
 
   root->setProperty("buses", juce::var(snap.buses));
@@ -511,17 +461,123 @@ HttpResponse RemoteControlApi::handleState() const
   for (const auto& v : snap.voices)
   {
     auto* o = new juce::DynamicObject();
+    o->setProperty("instanceId", v.instanceId);
     o->setProperty("cueId", v.cueId);
     o->setProperty("label", v.label);
     o->setProperty("elapsedSec", v.elapsedSec);
     o->setProperty("remainingSec", v.remainingSec);
+    if (v.durationSec >= 0.0)
+      o->setProperty("durationSec", v.durationSec);
+    o->setProperty("progress", v.progress);
+    o->setProperty("regionStartSec", v.regionStartSec);
+    o->setProperty("regionEndSec", v.regionEndSec);
     o->setProperty("playing", v.playing);
+    o->setProperty("paused", v.paused);
+    o->setProperty("loop", v.loop);
     voices.add(juce::var(o));
   }
   root->setProperty("voices", juce::var(voices));
+  root->setProperty("pads", juce::var(snap.pads));
   if (snap.showStopwatch.isNotEmpty())
     root->setProperty("showStopwatch", snap.showStopwatch);
   return jsonResponse(200, juce::var(root));
+}
+
+HttpResponse RemoteControlApi::handleProduction() const
+{
+  if (! productionProvider)
+  {
+    auto err = new juce::DynamicObject();
+    err->setProperty("error", cuedeck::u8s(u8"Vista de produção indisponível."));
+    return jsonResponse(503, juce::var(err));
+  }
+
+  const auto snap = productionProvider();
+  auto root = new juce::DynamicObject();
+  root->setProperty("protocolVersion", snap.protocolVersion);
+  root->setProperty("sessionId", snap.sessionId);
+  root->setProperty("projectRevision", (int) snap.projectRevision);
+  root->setProperty("catalogRevision", (int) snap.catalogRevision);
+  root->setProperty("projectName", snap.projectName);
+  root->setProperty("mode", snap.mode);
+  root->setProperty("status", snap.status);
+  root->setProperty("panicked", snap.panicked);
+  root->setProperty("generalPause", snap.generalPause);
+  root->setProperty("totalCues", snap.totalCues);
+  root->setProperty("showStopwatch", snap.showStopwatch);
+  root->setProperty("showStopwatchActive", snap.showStopwatchActive);
+  root->setProperty("pageMessage", snap.pageMessage);
+  root->setProperty("endingWarnMessage", snap.endingWarnMessage);
+  root->setProperty("prefsRevision", (int) snap.prefsRevision);
+
+  auto* current = new juce::DynamicObject();
+  current->setProperty("present", snap.current.present);
+  current->setProperty("id", snap.current.id);
+  current->setProperty("number", snap.current.number);
+  current->setProperty("name", snap.current.name);
+  current->setProperty("type", snap.current.type);
+  current->setProperty("elapsedSec", snap.current.elapsedSec);
+  current->setProperty("remainingSec", snap.current.remainingSec);
+  if (snap.current.durationSec >= 0.0)
+    current->setProperty("durationSec", snap.current.durationSec);
+  current->setProperty("playing", snap.current.playing);
+  current->setProperty("paused", snap.current.paused);
+  root->setProperty("current", juce::var(current));
+
+  auto* next = new juce::DynamicObject();
+  next->setProperty("present", snap.next.present);
+  next->setProperty("id", snap.next.id);
+  next->setProperty("number", snap.next.number);
+  next->setProperty("name", snap.next.name);
+  next->setProperty("type", snap.next.type);
+  next->setProperty("transition", snap.next.transition);
+  if (snap.next.durationSec >= 0.0)
+    next->setProperty("durationSec", snap.next.durationSec);
+  next->setProperty("startsMode", snap.next.startsMode);
+  if (snap.next.startsMode == "countdown" && snap.next.startsInSec >= 0.0)
+    next->setProperty("startsInSec", snap.next.startsInSec);
+  root->setProperty("next", juce::var(next));
+
+  root->setProperty("cues", juce::var(snap.cues));
+  return jsonResponse(200, juce::var(root));
+}
+
+HttpResponse RemoteControlApi::handleCatalog(const juce::String& query) const
+{
+  if (! catalogProvider)
+  {
+    auto err = new juce::DynamicObject();
+    err->setProperty("error", cuedeck::u8s(u8"Catálogo indisponível."));
+    return jsonResponse(503, juce::var(err));
+  }
+
+  int offset = juce::jmax(0, queryInt(query, "offset", 0));
+  int limit = juce::jlimit(1, 500, queryInt(query, "limit", 100));
+  const auto page = catalogProvider(offset, limit);
+
+  auto root = new juce::DynamicObject();
+  root->setProperty("catalogRevision", (int) page.catalogRevision);
+  root->setProperty("offset", page.offset);
+  root->setProperty("limit", page.limit);
+  root->setProperty("total", page.total);
+  root->setProperty("cues", juce::var(page.cues));
+  return jsonResponse(200, juce::var(root));
+}
+
+bool RemoteControlApi::rememberCommandId(const juce::String& commandId) const
+{
+  if (commandId.isEmpty())
+    return false;
+
+  const juce::ScopedLock lock(dedupeLock);
+  for (const auto& id : recentCommandIds)
+    if (id == commandId)
+      return true;
+
+  recentCommandIds.push_back(commandId);
+  while ((int) recentCommandIds.size() > kMaxCommandIdMemory)
+    recentCommandIds.pop_front();
+  return false;
 }
 
 HttpResponse RemoteControlApi::handleCommand(const juce::String& body) const
@@ -530,7 +586,8 @@ HttpResponse RemoteControlApi::handleCommand(const juce::String& body) const
   if (! parsed.isObject())
   {
     auto err = new juce::DynamicObject();
-    err->setProperty("error", "JSON inválido.");
+    err->setProperty("ok", false);
+    err->setProperty("error", cuedeck::u8s(u8"JSON inválido."));
     return jsonResponse(400, juce::var(err));
   }
 
@@ -538,14 +595,52 @@ HttpResponse RemoteControlApi::handleCommand(const juce::String& body) const
   if (command.isEmpty())
   {
     auto err = new juce::DynamicObject();
+    err->setProperty("ok", false);
     err->setProperty("error", "Campo command em falta.");
     return jsonResponse(400, juce::var(err));
+  }
+
+  const auto commandId = parsed.getProperty("commandId", {}).toString().trim();
+  if (commandId.isNotEmpty() && rememberCommandId(commandId))
+  {
+    auto ok = new juce::DynamicObject();
+    ok->setProperty("ok", true);
+    ok->setProperty("duplicate", true);
+    return jsonResponse(200, juce::var(ok));
+  }
+
+  if (command == "set_gain")
+  {
+    if (! parsed.hasProperty("gainDb"))
+    {
+      auto err = new juce::DynamicObject();
+      err->setProperty("ok", false);
+      err->setProperty("error", cuedeck::u8s(u8"gainDb em falta."));
+      return jsonResponse(400, juce::var(err));
+    }
+    const auto gainVar = parsed.getProperty("gainDb", juce::var());
+    if (gainVar.isString() || gainVar.isVoid() || gainVar.isUndefined())
+    {
+      auto err = new juce::DynamicObject();
+      err->setProperty("ok", false);
+      err->setProperty("error", cuedeck::u8s(u8"gainDb inválido."));
+      return jsonResponse(400, juce::var(err));
+    }
+    const double gainDb = (double) gainVar;
+    if (! std::isfinite(gainDb) || gainDb < kGainMinDb || gainDb > kGainMaxDb)
+    {
+      auto err = new juce::DynamicObject();
+      err->setProperty("ok", false);
+      err->setProperty("error", cuedeck::u8s(u8"Ganho fora dos limites (−60 … +12 dB)."));
+      return jsonResponse(400, juce::var(err));
+    }
   }
 
   if (! commandHandler)
   {
     auto err = new juce::DynamicObject();
-    err->setProperty("error", "Comandos indisponíveis.");
+    err->setProperty("ok", false);
+    err->setProperty("error", cuedeck::u8s(u8"Comandos indisponíveis."));
     return jsonResponse(503, juce::var(err));
   }
 

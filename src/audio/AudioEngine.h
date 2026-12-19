@@ -72,8 +72,8 @@ struct BusMeter
 };
 
 /** Região de reprodução de uma cue. Valores por omissão tocam o ficheiro inteiro, sem fade.
-    endSec == 0 toca até ao fim do ficheiro. fadeOutSec só desce até ao silêncio no fim
-    quando não há loop e endSec > startSec. */
+    Contrato: ver audio/PlayRegionLimits.h — endSec == 0 → EOF; endSec > 0 limita
+    (mín. 50 ms se end <= start). fadeOutSec só no fim sem loop com end explícito. */
 struct PlayRegion
 {
   double startSec = 0.0;
@@ -179,6 +179,7 @@ public:
   /** Conta a duração de uma Wait na audio thread. durationSec <= 0 dispara já o fim natural.
       Stop e Panic cancelam sem disparar. */
   void armWait(const juce::String& cueId, double durationSec);
+  void cancelWait(const juce::String& cueId);
   void cancelAllWaits();
   bool applyDeviceSetup(int sampleRate,
                         int bufferSize,

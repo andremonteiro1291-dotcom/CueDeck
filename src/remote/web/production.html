@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="referrer" content="no-referrer"/>
+  <meta name="color-scheme" content="dark"/>
+  <title>CueDeck · Produção</title>
+  <link rel="stylesheet" href="/production.css"/>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="top">
+      <div class="brand" aria-label="CueDeck Produção">
+        <span class="logo" aria-hidden="true"></span>
+        <strong class="wordmark">Cue<em>Deck</em></strong>
+        <span class="tag">PRODUÇÃO</span>
+      </div>
+      <div id="connPill" class="conn" role="status">● …</div>
+    </header>
+
+    <div class="meta-row">
+      <div class="meta-left">
+        <strong id="projectName">—</strong>
+        <span id="modeBadge" class="badge">—</span>
+      </div>
+      <div class="show-clock" aria-label="Cronómetro de espetáculo">
+        <span class="show-clock-label">Cronómetro</span>
+        <div id="stopwatch" class="stopwatch is-idle" aria-live="polite">0:00</div>
+      </div>
+    </div>
+
+    <aside id="pageMessage" class="page-message" hidden role="status" aria-live="polite"></aside>
+    <aside id="endingWarnBanner" class="ending-banner" hidden role="alert" aria-live="assertive"></aside>
+
+    <section class="now-next" aria-label="Estado ao vivo">
+      <article class="card current" id="cardCurrent">
+        <h2>Cue actual</h2>
+        <p id="currentLabel" class="cue-title">—</p>
+        <p id="currentTimes" class="cue-times">—</p>
+      </article>
+      <article class="card next" id="cardNext">
+        <h2>Próxima cue</h2>
+        <p id="nextLabel" class="cue-title">—</p>
+        <p id="nextEta" class="cue-eta">—</p>
+      </article>
+    </section>
+
+    <section class="list-wrap" aria-label="Lista de cues">
+      <h2 class="list-heading">Lista <span id="cueCount" class="muted"></span></h2>
+      <div id="cueList" class="cue-list" role="list"></div>
+    </section>
+
+    <footer class="foot">
+      <span id="footStatus" class="foot-status">A ligar…</span>
+      <span class="foot-note">Só leitura · sem controlos</span>
+    </footer>
+  </div>
+  <script src="/production.js" defer></script>
+</body>
+</html>

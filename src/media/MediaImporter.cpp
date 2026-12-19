@@ -136,4 +136,20 @@ bool MediaImporter::importFile(const juce::File& source,
   error.clear();
   return true;
 }
+
+juce::StringArray MediaImporter::collectAudioFilesInFolder(const juce::File& folder)
+{
+  juce::StringArray out;
+  if (! folder.isDirectory())
+    return out;
+
+  for (const auto& entry : juce::RangedDirectoryIterator(folder, true, "*", juce::File::findFiles))
+  {
+    const auto file = entry.getFile();
+    if (isSupportedExtension(file.getFileExtension()))
+      out.add(file.getFullPathName());
+  }
+  out.sort(true);
+  return out;
+}
 }

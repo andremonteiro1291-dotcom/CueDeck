@@ -88,7 +88,7 @@ void TransportBar::VoiceRow::apply(const cuedeck::audio::VoiceSnapshot& v,
   else if (level == RemainingWarnLevel::Warn10)
     mark = "* ";
   else if (level == RemainingWarnLevel::Warn30)
-    mark = "· ";
+    mark = cuedeck::u8s(u8"· ");
   nameLabel.setText(mark + v.label, juce::dontSendNotification);
   const double rem = juce::jmax(0.0, v.lengthSec - v.positionSec);
   juce::String time = formatShowClock(v.positionSec) + " / " + formatRemainingClock(rem);

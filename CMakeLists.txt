@@ -1,6 +1,6 @@
 ﻿cmake_minimum_required(VERSION 3.28)
 
-# Versão a partir de git describe (tag vX.Y.Z + commits). Fallback 0.9.0.
+# Versão a partir de git describe (tag vX.Y.Z + commits). Fallback 0.9.4.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CueDeckGitVersion.cmake")
 
 project(CueDeck VERSION ${CUEDECK_VERSION_BASE} LANGUAGES C CXX)
@@ -16,7 +16,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # ---------------------------------------------------------------------------
 # Encoding (MSVC): evitar mojibake em acentos pt-PT.
-# Microsoft Learn: /utf-8 ? /source-charset:utf-8 /execution-charset:utf-8
+# Microsoft Learn: /utf-8 = /source-charset:utf-8 /execution-charset:utf-8
 # (+ /validate-charset). Fontes UTF-8 sem BOM; literais UI com u8"…" + cuedeck::u8s.
 # Ver scripts/Test-CueDeckEncoding.ps1 (CI / pré-release).
 # ---------------------------------------------------------------------------
@@ -42,6 +42,34 @@ if(CUEDECK_FETCH_JUCE)
     GIT_SHALLOW TRUE
   )
   FetchContent_MakeAvailable(JUCE)
+endif()
+
+# libebur128 (MIT) — EBU R128 / ITU-R BS.1770 offline (Analisar áudio).
+# Compilamos só ebur128.c (evita cmake_minimum_required antigo do upstream).
+FetchContent_Declare(
+  libebur128
+  GIT_REPOSITORY https://github.com/jiixyj/libebur128.git
+  GIT_TAG v1.2.6
+  GIT_SHALLOW TRUE
+)
+# CMP0169: Preferimos Populate + add_library próprio (CMake upstream da lib é antigo).
+if(POLICY CMP0169)
+  cmake_policy(SET CMP0169 OLD)
+endif()
+FetchContent_GetProperties(libebur128)
+if(NOT libebur128_POPULATED)
+  FetchContent_Populate(libebur128)
+endif()
+if(NOT TARGET ebur128)
+  add_library(ebur128 STATIC "${libebur128_SOURCE_DIR}/ebur128/ebur128.c")
+  target_include_directories(ebur128
+    PUBLIC "${libebur128_SOURCE_DIR}/ebur128"
+    PRIVATE "${libebur128_SOURCE_DIR}/ebur128/queue")
+  # Sem queue.h do sistema em MSVC — usar cópia interna da lib.
+  target_compile_definitions(ebur128 PRIVATE ENABLE_INTERNAL_QUEUE_H _USE_MATH_DEFINES)
+  set_target_properties(ebur128 PROPERTIES
+    C_STANDARD 99
+    POSITION_INDEPENDENT_CODE ON)
 endif()
 
 juce_add_gui_app(CueDeck
@@ -70,6 +98,26 @@ juce_add_binary_data(CueDeckLocales
     locales/es-ES.json
     locales/fr-FR.json
     locales/de-DE.json
+)
+
+juce_add_binary_data(CueDeckTestTones
+  NAMESPACE cuedeck_testtones
+  HEADER_NAME TestTonesData.h
+  SOURCES
+    assets/test_tones/soundcheck_enUS_l.wav
+    assets/test_tones/soundcheck_enUS_r.wav
+)
+
+juce_add_binary_data(CueDeckRemoteUi
+  NAMESPACE cuedeck_remote_ui
+  HEADER_NAME RemoteUiData.h
+  SOURCES
+    src/remote/web/index.html
+    src/remote/web/remote.css
+    src/remote/web/remote.js
+    src/remote/web/production.html
+    src/remote/web/production.css
+    src/remote/web/production.js
 )
 
 juce_generate_juce_header(CueDeck)
@@ -124,6 +172,8 @@ target_sources(CueDeck PRIVATE
   src/ui/views/SettingsView.h
   src/ui/views/AudioEditWindow.cpp
   src/ui/views/AudioEditWindow.h
+  src/ui/views/WaveformRegionWindow.cpp
+  src/ui/views/WaveformRegionWindow.h
   src/ui/views/StartupWelcomePanel.cpp
   src/ui/views/StartupWelcomePanel.h
   src/persistence/ProjectStore.cpp
@@ -307,8 +357,11 @@ target_compile_definitions(CueDeck PRIVATE
 target_link_libraries(CueDeck PRIVATE
   CueDeckBrand
   CueDeckLocales
+  CueDeckTestTones
+  CueDeckRemoteUi
   CueDeckFrequalizerData
   ff_meters
+  ebur128
   juce::juce_opengl
   juce::juce_gui_extra
   juce::juce_audio_utils
@@ -323,6 +376,12 @@ target_link_libraries(CueDeck PRIVATE
   juce::juce_graphics
   juce::juce_gui_basics
 )
+
+# Headers públicos do libebur128 (FetchContent).
+if(TARGET ebur128)
+  target_include_directories(CueDeck PRIVATE
+    "${libebur128_SOURCE_DIR}/ebur128")
+endif()
 
 # ZL Audio (AGPLv3): VST3 oficiais empacotados junto do EXE (DSP + editor originais).
 # Binários: third_party/zl_bundled. Fonte AGPL: repositórios GitHub ZL-Audio (mesmas versões).
@@ -841,6 +900,24 @@ if(CUEDECK_BUILD_TESTS)
     target_compile_options(cuedeck_audio_prefetch_test PRIVATE /utf-8)
   endif()
 
+  # Contrato IN/OUT + TimeFormat (décimos) — evita regressão «toca até ao EOF».
+  add_executable(cuedeck_play_region_limits_test tests/unit/play_region_limits_test.cpp)
+  target_include_directories(cuedeck_play_region_limits_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_play_region_limits_test PRIVATE juce::juce_core)
+  add_test(NAME play_region_limits COMMAND cuedeck_play_region_limits_test)
+  if(MSVC)
+    target_compile_options(cuedeck_play_region_limits_test PRIVATE /utf-8)
+  endif()
+
+  # Entrada TIME: atraso 0 ≡ Continue (política do dispatcher).
+  add_executable(cuedeck_cue_entry_time_test tests/unit/cue_entry_time_test.cpp)
+  target_include_directories(cuedeck_cue_entry_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(cuedeck_cue_entry_time_test PRIVATE juce::juce_core)
+  add_test(NAME cue_entry_time COMMAND cuedeck_cue_entry_time_test)
+  if(MSVC)
+    target_compile_options(cuedeck_cue_entry_time_test PRIVATE /utf-8)
+  endif()
+
   juce_add_console_app(cuedeck_scheduler_eligible_test PRODUCT_NAME "cuedeck_scheduler_eligible_test")
   target_sources(cuedeck_scheduler_eligible_test PRIVATE
     tests/unit/scheduler_eligible_test.cpp
@@ -1022,6 +1099,7 @@ if(CUEDECK_BUILD_TESTS)
     JUCE_USE_CURL=0
   )
   target_link_libraries(cuedeck_remote_token_test PRIVATE
+    CueDeckRemoteUi
     juce::juce_core
     juce::juce_events
     juce::juce_data_structures
@@ -1082,9 +1160,12 @@ if(CUEDECK_BUILD_TESTS)
     src/ui/SideNav.cpp
     src/ui/views/CuesView.cpp
     src/ui/views/CueInspector.cpp
+    src/ui/views/WaveformRegionWindow.cpp
     src/ui/views/PadsView.cpp
     src/cues/PadBank.cpp
     src/audio/AudioEngine.cpp
+    src/audio/LiveLoudnessMeter.cpp
+    src/audio/TestToneGenerator.cpp
     src/audio/DeviceSlotEndpoint.cpp
     src/audio/PluginChain.cpp
     src/plugins/Vst3Processor.cpp
@@ -1127,6 +1208,7 @@ if(CUEDECK_BUILD_TESTS)
     juce::juce_gui_extra
     CueDeckFrequalizerData
     CueDeckLocales
+    CueDeckTestTones
   )
   add_test(NAME output_routing COMMAND cuedeck_output_routing_test)
   add_test(NAME cue_interaction COMMAND cuedeck_output_routing_test --ui)

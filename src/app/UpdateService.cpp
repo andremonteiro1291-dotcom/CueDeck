@@ -316,7 +316,7 @@ bool UpdateService::launchPreparedHelper(const juce::File& helperScript, bool re
       + (restartAfter ? "1" : "0");
 
   logStep(cuedeck::u8s(u8"A lançar instalador MSI destacado (reinício=")
-          + (restartAfter ? "sim" : "não") + ")…");
+          + (restartAfter ? "sim" : cuedeck::u8s(u8"não")) + cuedeck::u8s(u8")…"));
 
   if (! juce::Process::openDocument("cmd.exe", args))
   {

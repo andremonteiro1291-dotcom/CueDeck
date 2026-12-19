@@ -1,94 +1,73 @@
 #include "cues/CueScheduler.h"
 #include "persistence/ProjectStore.h"
 
+#include <cmath>
 #include <iostream>
-#include <vector>
 
-// Wait no CueScheduler, sem AudioEngine.
-// durationSec < 0: não avança. Manual e AutoContinue avançam.
-// AutoFollow não avança (o motor conta as amostras).
-
-namespace
+// Entrada: o go() avança sempre a standby. Continue/Follow da *próxima*
+// resolvem-se no CommandDispatcher (não no scheduler).
+static int fail(const char* msg)
 {
-int fail(const char* message)
-{
-  std::cerr << message << '\n';
+  std::cerr << msg << "\n";
   return 1;
 }
 
-cuedeck::persistence::CueDefinition makeWait(const char* id,
-                                             const char* number,
-                                             double durationSec,
-                                             const juce::String& transition)
+static cuedeck::persistence::CueDefinition makeWait(const juce::String& id,
+                                                    const juce::String& number,
+                                                    double durationSec,
+                                                    const juce::String& transition)
 {
   cuedeck::persistence::CueDefinition cue;
   cue.id = id;
   cue.number = number;
-  cue.name = "Espera";
+  cue.name = number;
   cue.type = "Wait";
   cue.durationSec = durationSec;
   cue.transition = transition;
+  cue.enabled = true;
   return cue;
-}
-
-cuedeck::persistence::CueDefinition makeAudio(const char* id, const char* number)
-{
-  cuedeck::persistence::CueDefinition cue;
-  cue.id = id;
-  cue.number = number;
-  cue.name = "Audio";
-  cue.type = "Audio";
-  cue.mediaPath = "assets/demo/a.wav";
-  cue.transition = "Manual";
-  cue.busSends.push_back({ "bus.pa", 0.0 });
-  return cue;
-}
 }
 
 int main()
 {
-  auto negative = makeWait("wait-neg", "W0", -1.0, "Manual");
-  auto afterNeg = makeAudio("after-neg", "01");
-  cuedeck::cues::CueScheduler negScheduler;
-  negScheduler.setCues({ negative, afterNeg });
-  negScheduler.armStandby(0);
-  if (negScheduler.go().has_value())
-    return fail("Wait negativa não deve devolver PlayRequest");
-  if (negScheduler.standbyIndex() != 0)
-    return fail("Wait negativa não deve avançar a standby");
+  cuedeck::cues::CueScheduler scheduler;
 
-  auto manual = makeWait("wait-manual", "W1", 2.0, "Manual");
-  auto afterManual = makeAudio("after-manual", "02");
-  cuedeck::cues::CueScheduler manualScheduler;
-  manualScheduler.setCues({ manual, afterManual });
-  manualScheduler.armStandby(0);
-  auto manualGo = manualScheduler.go();
+  auto manual = makeWait("wait-manual", "W1", 1.0, "Manual");
+  auto next = makeWait("wait-next", "W2", 1.0, "Manual");
+  next.type = "Audio";
+  next.mediaPath = "x.wav";
+  scheduler.setCues({ manual, next });
+
+  auto manualGo = scheduler.go();
   if (! manualGo.has_value() || manualGo->transition != "Manual")
     return fail("Wait Manual deveria devolver PlayRequest Manual");
-  if (manualScheduler.standbyIndex() != 1)
-    return fail("Wait Manual deveria avançar a standby");
+  if (scheduler.standbyIndex() != 1)
+    return fail("Wait deve avançar a standby (entrada da próxima decide Continue/Follow)");
 
-  auto follow = makeWait("wait-follow", "W2", 2.0, "AutoFollow");
-  auto afterFollow = makeAudio("after-follow", "03");
-  cuedeck::cues::CueScheduler followScheduler;
-  followScheduler.setCues({ follow, afterFollow });
-  followScheduler.armStandby(0);
-  auto followGo = followScheduler.go();
-  if (! followGo.has_value() || followGo->transition != "AutoFollow")
-    return fail("Wait AutoFollow deveria devolver PlayRequest AutoFollow");
-  if (followScheduler.standbyIndex() != 0)
-    return fail("Wait AutoFollow não deve avançar a standby no go()");
+  scheduler.setCues({ makeWait("wait-follow", "W1", 2.0, "AutoFollow"), next });
+  auto followGo = scheduler.go();
+  if (! followGo.has_value())
+    return fail("Wait com entrada Follow deveria devolver PlayRequest");
+  // A entrada Follow nesta Wait afecta como *ela* foi armada, não se o go avança.
+  if (scheduler.standbyIndex() != 1)
+    return fail("Wait (qualquer entrada) avança a standby no go()");
 
-  auto zeroFollow = makeWait("wait-zero", "W3", 0.0, "AutoFollow");
-  auto afterZero = makeAudio("after-zero", "04");
-  cuedeck::cues::CueScheduler zeroScheduler;
-  zeroScheduler.setCues({ zeroFollow, afterZero });
-  zeroScheduler.armStandby(0);
-  auto zeroGo = zeroScheduler.go();
-  if (! zeroGo.has_value())
-    return fail("Wait 0 AutoFollow deveria devolver PlayRequest");
-  if (zeroScheduler.standbyIndex() != 0)
-    return fail("Wait 0 AutoFollow também deixa a standby no motor");
+  // TIME na *próxima*: o scheduler só avança a standby; o atraso é do dispatcher.
+  auto timed = next;
+  timed.id = "audio-time";
+  timed.transition = "Time";
+  timed.entryDelaySec = 2.5;
+  scheduler.setCues({ makeWait("wait-before-time", "W1", 1.0, "Manual"), timed });
+  auto beforeTime = scheduler.go();
+  if (! beforeTime.has_value())
+    return fail("GO antes de TIME deveria devolver PlayRequest");
+  if (scheduler.standbyIndex() != 1)
+    return fail("Após GO, standby deve ser a cue TIME (dispatcher arma o atraso)");
+  if (scheduler.standbyCue() == nullptr
+      || ! scheduler.standbyCue()->transition.equalsIgnoreCase("Time")
+      || std::abs(scheduler.standbyCue()->entryDelaySec - 2.5) > 1.0e-9)
+    return fail("Standby TIME deve preservar transition + entryDelaySec");
 
+  std::cout << "scheduler_wait_test OK\n";
   return 0;
 }

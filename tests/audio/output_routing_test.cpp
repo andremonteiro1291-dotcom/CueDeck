@@ -12,7 +12,14 @@ namespace cuedeck::audio
 {
 struct AudioEngineTestAccess
 {
-  static void initialise(AudioEngine& engine) { engine.primaryDeviceOpen.store(true); }
+  /** Simula aboutToStart: sem scratchReady o callback devolve silêncio (protecção RT). */
+  static void initialise(AudioEngine& engine)
+  {
+    engine.ensureScratchCapacity(512, 48000);
+    engine.currentSampleRate = 48000;
+    engine.currentBlockSize = 256;
+    engine.primaryDeviceOpen.store(true);
+  }
   static void render(AudioEngine& engine, juce::AudioBuffer<float>& output)
   {
     engine.audioDeviceIOCallbackWithContext(nullptr, 0, output.getArrayOfWritePointers(),
@@ -177,9 +184,16 @@ int runOutputRoutingTests()
   dispatcher.dispatch(cuedeck::control::Command::Go);
   cuedeck::audio::AudioEngineTestAccess::render(engine, output);
   voices = engine.getVoiceSnapshots();
-  // One voice with busSends to two buses = 1 voice, 4 output channels
+  // Fixture renderSineWav usa ganho 0.2; voice −6 dB × send −6 dB → pico ≈ 0.0502.
   if (voices.size() != 1 || voices[0].cueId != "first"
-      || output.getMagnitude(0, 256) < 0.09f || output.getMagnitude(0, 256) > 0.25f) return 12;
+      || output.getMagnitude(0, 256) < 0.04f || output.getMagnitude(0, 256) > 0.07f)
+  {
+    std::cerr << "return12 voices=" << voices.size()
+              << " cueId=" << (voices.empty() ? juce::String("-") : voices[0].cueId)
+              << " mag0=" << output.getMagnitude(0, 256)
+              << " err=" << dispatcher.getLastError() << "\n";
+    return 12;
+  }
   for (int sample = 0; sample < 256; ++sample)
     if (std::abs(output.getSample(2, sample) - output.getSample(0, sample) * ratio) > 1.0e-5f) return 13;
   dispatcher.stopCue("first");

@@ -672,7 +672,7 @@ std::vector<PreflightItem> PreflightService::evaluate(const cuedeck::persistence
   {
     DBG("CueDeck Preflight item ["
         << (item.severity == PreflightSeverity::Block ? "BLOCK" : "WARN")
-        << "] " << item.code << " — " << item.message);
+        << "] " << item.code << cuedeck::u8s(u8" — ") << item.message);
   }
   return items;
 }

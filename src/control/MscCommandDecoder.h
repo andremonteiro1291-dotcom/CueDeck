@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/Utf8.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <optional>
@@ -41,6 +43,6 @@ public:
   juce::String statusText() const;
 
 private:
-  mutable juce::String lastStatus { "MSC: à espera de SysEx Sound (sintético)." };
+  mutable juce::String lastStatus { cuedeck::u8s(u8"MSC: à espera de SysEx Sound (sintético).") };
 };
 }

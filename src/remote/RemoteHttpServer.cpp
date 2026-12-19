@@ -338,6 +338,10 @@ bool RemoteHttpServer::parseRequest(const juce::String& raw, HttpRequest& out)
       out.authorization = lines[i].fromFirstOccurrenceOf(":", false, false).trim();
     else if (lines[i].startsWithIgnoreCase("Cookie:"))
       out.cookie = lines[i].fromFirstOccurrenceOf(":", false, false).trim();
+    else if (lines[i].startsWithIgnoreCase("Host:"))
+      out.host = lines[i].fromFirstOccurrenceOf(":", false, false).trim();
+    else if (lines[i].startsWithIgnoreCase("Origin:"))
+      out.origin = lines[i].fromFirstOccurrenceOf(":", false, false).trim();
   }
 
   const int declared = contentLengthOf(headerBlock);
@@ -359,15 +363,15 @@ void RemoteHttpServer::writeResponse(juce::StreamingSocket& client, const HttpRe
              : response.statusCode == 403 ? "Forbidden"
              : response.statusCode == 404 ? "Not Found"
              : response.statusCode == 405 ? "Method Not Allowed"
+             : response.statusCode == 413 ? "Payload Too Large"
              : "Error")
          << "\r\n"
          << "Content-Type: " << response.contentType << "\r\n"
          << "Content-Length: " << bodyBytes << "\r\n"
          << "Connection: close\r\n"
          << "Cache-Control: no-store\r\n"
-         << "Access-Control-Allow-Origin: *\r\n"
-         << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-         << "Access-Control-Allow-Headers: Content-Type\r\n"
+         << "Referrer-Policy: no-referrer\r\n"
+         << "X-Content-Type-Options: nosniff\r\n"
          << "\r\n";
 
   const auto headerUtf8 = header.toRawUTF8();

@@ -1,0 +1,619 @@
+/* Vista Produção — só leitura, fluido (telemóvel → tablet → monitor → TV). */
+:root {
+  --bg: #0B0F15;
+  --surface: #131A24;
+  --border: #293342;
+  --text: #F3F6FA;
+  --muted: #A2AFC2;
+  --accent: #52E2D2;
+  --warn: #FFC474;
+  --current: #54C78A;
+  --next: #52E2D2;
+  /* Avisos de fim: alinhados ao remoto (--warn/--panic) e à TransportBar (âmbar→vermelho). */
+  --ending-amber: #FFC474;
+  --ending-amber-soft: color-mix(in srgb, #FFC474 28%, transparent);
+  --ending-amber-mid: color-mix(in srgb, #FFC474 48%, transparent);
+  --ending-red: #FF858C;
+  --ending-red-soft: color-mix(in srgb, #FF858C 32%, transparent);
+  --ending-red-mid: color-mix(in srgb, #FF858C 52%, transparent);
+  --radius: clamp(10px, 1.2vw, 18px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --pad: clamp(0.75rem, 1.8vw, 2rem);
+  --gap: clamp(0.55rem, 1.2vw, 1.25rem);
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fs-xs: clamp(0.7rem, 0.55rem + 0.55vw, 0.95rem);
+  --fs-sm: clamp(0.8rem, 0.65rem + 0.65vw, 1.05rem);
+  --fs-md: clamp(0.95rem, 0.8rem + 0.85vw, 1.25rem);
+  --fs-lg: clamp(1.15rem, 0.9rem + 1.4vw, 2rem);
+  --fs-xl: clamp(1.35rem, 1rem + 1.8vw, 2.6rem);
+  --fs-clock: clamp(1.5rem, 1.1rem + 2.4vw, 3.4rem);
+  --app-max: min(100%, 92rem);
+  --cols-cues: 1;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  height: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.app {
+  width: 100%;
+  max-width: var(--app-max);
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding:
+    calc(var(--pad) * 0.35 + var(--safe-top))
+    calc(var(--pad) + var(--safe-right))
+    calc(var(--pad) + var(--safe-bottom))
+    calc(var(--pad) + var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  overflow-x: hidden;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: clamp(2.75rem, 6vh, 4.25rem);
+  padding-bottom: calc(var(--gap) * 0.6);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.45rem, 1vw, 0.85rem);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.logo {
+  --dot: clamp(5px, 0.7vw, 9px);
+  width: calc(var(--dot) * 3 + 6px);
+  height: calc(var(--dot) * 3 + 6px);
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, var(--dot));
+  gap: 3px;
+}
+.logo::before {
+  content: "";
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow:
+    calc(var(--dot) + 3px) 0 0 var(--accent),
+    calc((var(--dot) + 3px) * 2) 0 0 color-mix(in srgb, var(--accent) 42%, transparent),
+    0 calc(var(--dot) + 3px) 0 color-mix(in srgb, var(--accent) 70%, transparent),
+    calc(var(--dot) + 3px) calc(var(--dot) + 3px) 0 var(--accent),
+    calc((var(--dot) + 3px) * 2) calc(var(--dot) + 3px) 0 color-mix(in srgb, var(--accent) 42%, transparent),
+    0 calc((var(--dot) + 3px) * 2) 0 color-mix(in srgb, var(--accent) 42%, transparent),
+    calc(var(--dot) + 3px) calc((var(--dot) + 3px) * 2) 0 color-mix(in srgb, var(--accent) 70%, transparent),
+    calc((var(--dot) + 3px) * 2) calc((var(--dot) + 3px) * 2) 0 var(--accent);
+}
+
+.wordmark {
+  font-size: var(--fs-lg);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wordmark em { font-style: normal; color: var(--accent); }
+
+.tag {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2em 0.65em;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.conn {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.conn.ok { color: var(--current); }
+.conn.bad { color: var(--warn); }
+
+.meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.meta-left {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.4rem, 1vw, 0.85rem);
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.meta-left strong {
+  font-size: var(--fs-lg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 0.5em;
+  padding: 0.15em 0.55em;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.show-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: clamp(0.35rem, 0.9vw, 0.7rem) clamp(0.55rem, 1.2vw, 1rem);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+}
+
+.show-clock-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stopwatch {
+  font-size: var(--fs-clock);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.stopwatch.is-idle {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+.stopwatch.is-live {
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .show-clock {
+    width: 100%;
+    align-items: stretch;
+    text-align: left;
+  }
+  .stopwatch { font-size: clamp(1.75rem, 8vw, 2.6rem); }
+}
+
+/* Nota / título da equipa (Definições → Remoto → Mensagem na página de produção). */
+.page-message {
+  margin: 0;
+  min-width: 0;
+  padding: clamp(0.65rem, 1.4vw, 1.1rem) clamp(0.85rem, 1.8vw, 1.4rem);
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface));
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: center;
+}
+
+.page-message[hidden],
+.ending-banner[hidden] {
+  display: none !important;
+}
+
+/* Aviso de fim configurável — visível nos últimos ~10 s (fases 10 / 6 / 3). */
+.ending-banner {
+  margin: 0;
+  min-width: 0;
+  padding: clamp(0.7rem, 1.5vw, 1.2rem) clamp(0.9rem, 2vw, 1.5rem);
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--ending-amber) 70%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ending-amber) 18%, var(--surface)), var(--surface));
+  color: var(--ending-amber);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-shadow: inset 3px 0 0 var(--ending-amber);
+}
+
+.ending-banner.ending-warn-5 {
+  border-color: color-mix(in srgb, var(--ending-red) 80%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ending-red) 18%, var(--surface)), var(--surface));
+  color: var(--ending-red);
+  box-shadow: inset 3px 0 0 var(--ending-red);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ending-banner.ending-warn-30 {
+    animation: cuedeck-ending-amber 1.8s ease-in-out infinite;
+  }
+  .ending-banner.ending-warn-10 {
+    animation: cuedeck-ending-amber-fast 1.15s ease-in-out infinite;
+  }
+  .ending-banner.ending-warn-5 {
+    animation: cuedeck-ending-red 0.9s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ending-banner {
+    animation: none !important;
+  }
+}
+
+.now-next {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--gap);
+  min-width: 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(0.75rem, 1.5vw, 1.35rem);
+  min-width: 0;
+  min-height: clamp(5.5rem, 14vh, 9rem);
+  overflow: hidden;
+}
+
+.card h2 {
+  margin: 0 0 0.45em;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card.current { border-color: color-mix(in srgb, var(--current) 55%, var(--border)); }
+.card.next { border-color: color-mix(in srgb, var(--next) 55%, var(--border)); }
+
+/*
+ * Aviso de fim de cue (broadcast / stage monitor):
+ * - Overture BigClock: âmbar com pulso lento → vermelho com pulso mais rápido
+ * - StageTime / CueDeck Stage: semáforo verde→âmbar→vermelho; flash só no extremo
+ * - CueDeck app / remoto: limiares 30 / 10 / 5 s (ShowCounters)
+ * - Esta página: aviso a partir de ~10 s (fases 10 / 6 / 3 → classes warn-30/10/5)
+ * - WCAG 2.3.1: ≤3 flashes/s; pulso suave (opacidade/borda), sem strobe vermelho saturado
+ * Ritmos: ~0,55 Hz (âmbar), ~0,85 Hz (fase média), ~1,1 Hz (fase vermelha).
+ */
+.card.current.ending-warn,
+.cue-row.is-current.ending-warn {
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.card.current.ending-warn-30 {
+  border-color: color-mix(in srgb, var(--ending-amber) 70%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ending-amber) 14%, var(--surface)), var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-amber);
+}
+.card.current.ending-warn-10 {
+  border-color: color-mix(in srgb, var(--ending-amber) 85%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ending-amber) 22%, var(--surface)), var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-amber);
+}
+.card.current.ending-warn-5 {
+  border-color: color-mix(in srgb, var(--ending-red) 80%, var(--border));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ending-red) 20%, var(--surface)), var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-red);
+}
+
+.cue-row.is-current.ending-warn-30 {
+  border-color: color-mix(in srgb, var(--ending-amber) 70%, var(--border));
+  background: color-mix(in srgb, var(--ending-amber) 12%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-amber);
+}
+.cue-row.is-current.ending-warn-10 {
+  border-color: color-mix(in srgb, var(--ending-amber) 85%, var(--border));
+  background: color-mix(in srgb, var(--ending-amber) 18%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-amber);
+}
+.cue-row.is-current.ending-warn-5 {
+  border-color: color-mix(in srgb, var(--ending-red) 80%, var(--border));
+  background: color-mix(in srgb, var(--ending-red) 16%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--ending-red);
+}
+
+.cue-times.ending-warn { color: var(--ending-amber); font-weight: 700; }
+.cue-times.ending-warn-5 { color: var(--ending-red); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card.current.ending-warn-30,
+  .cue-row.is-current.ending-warn-30 {
+    animation: cuedeck-ending-amber 1.8s ease-in-out infinite;
+  }
+  .card.current.ending-warn-10,
+  .cue-row.is-current.ending-warn-10 {
+    animation: cuedeck-ending-amber-fast 1.15s ease-in-out infinite;
+  }
+  .card.current.ending-warn-5,
+  .cue-row.is-current.ending-warn-5 {
+    animation: cuedeck-ending-red 0.9s ease-in-out infinite;
+  }
+}
+
+@keyframes cuedeck-ending-amber {
+  0%, 100% {
+    box-shadow: inset 3px 0 0 var(--ending-amber), 0 0 0 0 transparent;
+    border-color: color-mix(in srgb, var(--ending-amber) 55%, var(--border));
+  }
+  50% {
+    box-shadow: inset 3px 0 0 var(--ending-amber), 0 0 18px 0 var(--ending-amber-soft);
+    border-color: color-mix(in srgb, var(--ending-amber) 90%, var(--border));
+  }
+}
+
+@keyframes cuedeck-ending-amber-fast {
+  0%, 100% {
+    box-shadow: inset 3px 0 0 var(--ending-amber), 0 0 0 0 transparent;
+    border-color: color-mix(in srgb, var(--ending-amber) 65%, var(--border));
+  }
+  50% {
+    box-shadow: inset 3px 0 0 var(--ending-amber), 0 0 22px 0 var(--ending-amber-mid);
+    border-color: var(--ending-amber);
+  }
+}
+
+@keyframes cuedeck-ending-red {
+  0%, 100% {
+    box-shadow: inset 3px 0 0 var(--ending-red), 0 0 0 0 transparent;
+    border-color: color-mix(in srgb, var(--ending-red) 60%, var(--border));
+  }
+  50% {
+    box-shadow: inset 3px 0 0 var(--ending-red), 0 0 24px 0 var(--ending-red-mid);
+    border-color: var(--ending-red);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.current.ending-warn,
+  .cue-row.is-current.ending-warn {
+    animation: none !important;
+  }
+}
+
+.cue-title {
+  margin: 0 0 0.4em;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cue-times,
+.cue-eta {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.cue-eta.countdown {
+  color: var(--warn);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+}
+
+.list-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.list-heading {
+  margin: 0.15rem 0 0.55rem;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.muted { color: var(--muted); font-weight: 500; }
+
+.cue-list {
+  display: grid;
+  grid-template-columns: repeat(var(--cols-cues), minmax(0, 1fr));
+  gap: clamp(0.4rem, 0.9vw, 0.75rem);
+  min-width: 0;
+  padding-bottom: 0.25rem;
+}
+
+.cue-row {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, 18%) minmax(0, 1fr) auto;
+  gap: clamp(0.4rem, 1vw, 0.75rem);
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.75);
+  padding: clamp(0.55rem, 1vw, 0.9rem) clamp(0.65rem, 1.1vw, 1rem);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cue-row.is-current {
+  border-color: color-mix(in srgb, var(--current) 70%, var(--border));
+  box-shadow: inset 3px 0 0 var(--current);
+}
+.cue-row.is-next {
+  border-color: color-mix(in srgb, var(--next) 70%, var(--border));
+  box-shadow: inset 3px 0 0 var(--next);
+}
+.cue-row.is-disabled { opacity: 0.45; }
+
+.cue-num {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cue-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+
+.cue-dur {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  justify-self: end;
+}
+
+.foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  padding-top: calc(var(--gap) * 0.75);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  min-width: 0;
+}
+
+.foot-status,
+.foot-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.foot-note { opacity: 0.85; }
+
+/* --- Telemóvel (empilha tudo, 1 coluna) --- */
+@media (max-width: 640px) {
+  :root { --cols-cues: 1; }
+
+  .tag { display: none; }
+
+  .stopwatch {
+    width: 100%;
+    order: 3;
+  }
+
+  .meta-row { flex-direction: column; align-items: stretch; }
+
+  .cue-row {
+    grid-template-columns: minmax(2.25rem, 22%) minmax(0, 1fr);
+    grid-template-areas:
+      "num name"
+      "dur dur";
+  }
+  .cue-num { grid-area: num; }
+  .cue-name { grid-area: name; }
+  .cue-dur {
+    grid-area: dur;
+    justify-self: start;
+    margin-top: 0.15rem;
+  }
+}
+
+/* --- Tablet --- */
+@media (min-width: 641px) {
+  :root { --cols-cues: 1; }
+  .now-next { grid-template-columns: 1fr 1fr; }
+}
+
+@media (min-width: 900px) {
+  :root { --cols-cues: 2; }
+}
+
+/* --- Monitor --- */
+@media (min-width: 1200px) {
+  :root { --cols-cues: 2; }
+  .now-next { grid-template-columns: 1fr 1fr; }
+}
+
+/* --- Monitor grande / TV --- */
+@media (min-width: 1600px) {
+  :root {
+    --cols-cues: 3;
+    --app-max: min(100%, 110rem);
+  }
+
+  .card { min-height: clamp(7rem, 16vh, 11rem); }
+}
+
+@media (min-width: 2200px) {
+  :root { --cols-cues: 4; }
+}
+
+/* TV / ecrã largo e baixo: mais densidade horizontal, tipografia um pouco maior. */
+@media (min-width: 1280px) and (min-height: 700px) {
+  .cue-title { line-height: 1.15; }
+}
+
+/* Landscape telemóvel: manter 1 coluna na lista, actual/próxima lado a lado se couber. */
+@media (max-width: 900px) and (orientation: landscape) {
+  .now-next { grid-template-columns: 1fr 1fr; }
+  :root { --cols-cues: 1; }
+  .card { min-height: clamp(4.5rem, 22vh, 7rem); }
+}

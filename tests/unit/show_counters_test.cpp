@@ -5,9 +5,15 @@
 int main()
 {
   using namespace cuedeck::ui;
-  if (formatShowClock(84.4) != "1:24")
+  // Décimos obrigatórios quando ≠ 0 (TimeFormat / IN-OUT); inteiros sem sufixo.
+  if (formatShowClock(84.4) != "1:24.4")
   {
     std::cerr << "format_failed " << formatShowClock(84.4) << "\n";
+    return 1;
+  }
+  if (formatShowClock(84.0) != "1:24")
+  {
+    std::cerr << "format_failed_whole " << formatShowClock(84.0) << "\n";
     return 1;
   }
   ShowWarnThresholds t;

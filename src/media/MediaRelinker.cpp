@@ -27,7 +27,7 @@ RelinkResult relinkMissingAudioByFileName(cuedeck::persistence::Project& project
     if (! isSafeFileName(sanitizeFileName(fileName)))
     {
       ++result.stillMissing;
-      result.notes.add(cue.number + ": nome inseguro, não religado.");
+      result.notes.add(cue.number + cuedeck::u8s(u8": nome inseguro, não religado."));
       continue;
     }
 

@@ -12,7 +12,7 @@
 
 namespace cuedeck::ui
 {
-/** Configurações: separadores Geral / Áudio / MIDI / Remoto / Sync + Aplicar/Cancelar. */
+/** Configurações: abas horizontais Geral / Áudio / Remoto / Atalhos / MIDI / Sync. */
 class SettingsView final : public juce::Component
 {
 public:
@@ -24,12 +24,16 @@ public:
 
   std::function<void(int sampleRate, int bufferSize)> onApply;
   std::function<void()> onCancel;
+  /** Áudio/MIDI/dispositivos: pedido de commit imediato (auto-aplicar + guardar). */
+  std::function<void()> onDraftCommit;
   std::function<void()> onStartMasterRecording;
   std::function<void()> onStopMasterRecording;
   std::function<void()> onCancelMasterRecording;
-  /** Tom de teste (só Ensaio): kind = "sine"|"pink", gainDb, start=true/false. */
-  std::function<void(bool start, const juce::String& kind, double gainDb)> onTestToneChanged;
-  void setTestToneStatus(bool running, bool allowed);
+  /** Tom de teste (só Ensaio): kind = sine|pink|white|soundcheck; frequencyHz só para seno. */
+  std::function<void(bool start, const juce::String& kind, double gainDb, double frequencyHz)> onTestToneChanged;
+  /** Frequência da senoide em Hz — aplicada em tempo real enquanto o tom toca. */
+  std::function<void(double frequencyHz)> onTestToneFrequencyChanged;
+  void setTestToneStatus(bool running, bool allowed, const juce::String& detail = {});
   std::function<void(int commandId)> onMidiLearnStart; // 1=Go 2=Stop 3=Panic 4=Pause
   std::function<void()> onMidiLearnCancel;
   std::function<void(bool enabled)> onMidiClockOutToggle;
@@ -43,8 +47,16 @@ public:
   std::function<void(bool enabled)> onAutoSaveEnabledChanged;
   std::function<void(int minutes)> onAutoSaveIntervalChanged;
   std::function<void(const juce::String& mode)> onMediaIngestModeChanged;
+  /** key: geral|audio|remoto|atalhos|midi|sync — hex RRGGBB. */
+  std::function<void(const juce::String& sectionKey, const juce::String& colourHex)> onSectionColourChanged;
   void setAutoSaveState(bool enabled, int intervalMinutes);
   void setMediaIngestMode(const juce::String& mode);
+  void setSectionColours(const juce::String& geral,
+                         const juce::String& audio,
+                         const juce::String& remoto,
+                         const juce::String& atalhos,
+                         const juce::String& midi,
+                         const juce::String& sync);
   std::function<void()> onCopyProjectPath;
   std::function<void()> onRestoreBackup;
   std::function<void()> onRelinkMedia;
@@ -126,6 +138,18 @@ public:
   /** Reserva 2.º PC: role = off|principal|reserva, host, porto. */
   std::function<void(const juce::String& role, const juce::String& host, int port)> onFailoverApply;
   std::function<void()> onFailoverTakeover;
+  /** Nota / título e aviso de fim na página de produção (AppPreferences) — só no «Enviar». */
+  std::function<void(const juce::String& text)> onProductionPageMessageChanged;
+  std::function<void(const juce::String& text)> onProductionEndingWarnTextChanged;
+  /** Pré-definições de cues novas (AppPreferences). */
+  std::function<void(const juce::String& transition, double fadeInSec, double fadeOutSec,
+                     double gainDb, bool loop)> onCueDefaultsChanged;
+  void setProductionPageMessages(const juce::String& pageMessage,
+                                 const juce::String& endingWarnText);
+  void setCueDefaults(const juce::String& transition, double fadeInSec, double fadeOutSec,
+                      double gainDb, bool loop);
+  /** Lê os controlos de pré-definições e chama onCueDefaultsChanged (gravação imediata). */
+  void commitCueDefaults();
   void setFailoverStatus(const juce::String& status);
   void setRemoteControlStatus(bool running,
                               const juce::StringArray& networkAddresses,
@@ -134,7 +158,9 @@ public:
                               const juce::String& status,
                               int activeClients,
                               const juce::StringArray& clientRows,
-                              const juce::Image& qr);
+                              const juce::Image& qr,
+                              const juce::String& productionUrl = {},
+                              const juce::Image& productionQr = {});
 
   int getDraftSampleRate() const;
   int getDraftBufferSize() const;
@@ -180,6 +206,8 @@ private:
   juce::TextButton syncNavButton;
   juce::TextButton atalhosNavButton;
   ShortcutsSettingsPanel shortcutsPanel;
+  /** Aviso Sync (item 11): timecode numa versão futura. */
+  juce::Label syncFutureBanner;
   juce::Label sectionHintLabel;
   juce::Label projectNameCaption;
   juce::TextEditor projectNameEditor;
@@ -202,8 +230,23 @@ private:
   juce::TextButton resetDemoButton { cuedeck::u8s(u8"Carregar demo") };
   juce::TextButton resetBlankButton { cuedeck::u8s(u8"Projecto vazio") };
   juce::ToggleButton autoSaveToggle { cuedeck::u8s(u8"Auto-save") };
+  juce::Label autoSaveHelpLabel;
   juce::Label autoSaveIntervalCaption;
   juce::ComboBox autoSaveIntervalBox;
+  juce::Label sectionColoursCaption;
+  juce::Label sectionColoursHelpLabel;
+  juce::TextButton sectionColourGeralBtn;
+  juce::TextButton sectionColourAudioBtn;
+  juce::TextButton sectionColourRemotoBtn;
+  juce::TextButton sectionColourAtalhosBtn;
+  juce::TextButton sectionColourMidiBtn;
+  juce::TextButton sectionColourSyncBtn;
+  juce::String sectionColourGeralHex { "39BFD0" };
+  juce::String sectionColourAudioHex { "5B8DEF" };
+  juce::String sectionColourRemotoHex { "54C78A" };
+  juce::String sectionColourAtalhosHex { "E6B45D" };
+  juce::String sectionColourMidiHex { "A78BFA" };
+  juce::String sectionColourSyncHex { "A9B5C4" };
   juce::Label mediaIngestCaption;
   juce::ComboBox mediaIngestBox;
   juce::Label snapshotCountLabel;
@@ -259,6 +302,34 @@ private:
   juce::Label remoteSecurityNote;
   juce::ImageComponent remoteQrImage;
   juce::Label remoteQrHintLabel;
+  juce::Label productionUrlLabel;
+  juce::ImageComponent productionQrImage;
+  juce::Label productionQrHintLabel;
+  juce::Label productionPageMsgCaption;
+  juce::TextEditor productionPageMsgEditor;
+  juce::TextButton productionPageMsgSendBtn { cuedeck::u8s(u8"Enviar") };
+  juce::Label productionEndingWarnCaption;
+  juce::TextEditor productionEndingWarnEditor;
+  juce::TextButton productionEndingWarnSendBtn { cuedeck::u8s(u8"Enviar") };
+  juce::TextButton remoteCopyUrlBtn { cuedeck::u8s(u8"Copiar link") };
+  juce::TextButton remoteShareEmailBtn { cuedeck::u8s(u8"Email") };
+  juce::TextButton remoteShareWhatsAppBtn { cuedeck::u8s(u8"WhatsApp") };
+  juce::TextButton productionCopyUrlBtn { cuedeck::u8s(u8"Copiar link") };
+  juce::TextButton productionShareEmailBtn { cuedeck::u8s(u8"Email") };
+  juce::TextButton productionShareWhatsAppBtn { cuedeck::u8s(u8"WhatsApp") };
+  juce::Label cueDefaultsCaption;
+  juce::Label cueDefaultsTransitionCaption;
+  juce::ComboBox cueDefaultsTransitionBox;
+  juce::Label cueDefaultsFadeInCaption;
+  juce::TextEditor cueDefaultsFadeInEditor;
+  juce::Label cueDefaultsFadeOutCaption;
+  juce::TextEditor cueDefaultsFadeOutEditor;
+  juce::Label cueDefaultsGainCaption;
+  juce::TextEditor cueDefaultsGainEditor;
+  juce::ToggleButton cueDefaultsLoopToggle { cuedeck::u8s(u8"Loop por omissão") };
+  juce::TextButton cueDefaultsApplyBtn { cuedeck::u8s(u8"Guardar pré-definições") };
+  juce::String remoteShareUrlCached;
+  juce::String productionShareUrlCached;
   juce::Label midiInputCaption;
   juce::ComboBox midiInputBox;
   juce::StringArray midiInputIds;
@@ -295,8 +366,12 @@ private:
   juce::ComboBox testToneKindBox;
   juce::ComboBox testToneGainBox;
   juce::ComboBox testToneChannelBox;
-  juce::TextButton testToneStartButton { cuedeck::u8s(u8"Iniciar tom") };
-  juce::TextButton testToneStopButton { cuedeck::u8s(u8"Parar tom") };
+  juce::Label testToneFreqCaption;
+  juce::Slider testToneFreqSlider; // kHz (0,02 … 20)
+  juce::Label testToneFreqValueLabel;
+  juce::TextButton testToneStartButton { cuedeck::u8s(u8"Iniciar") };
+  juce::TextButton testToneStopButton { cuedeck::u8s(u8"Parar") };
+  void syncTestToneFreqVisibility();
 
   juce::Label syncCaption;
   juce::Label syncSourceCaption;
@@ -320,6 +395,9 @@ private:
   void updateSectionVisibility();
   void updateSectionHint();
   void styleNavButton(juce::TextButton& button, bool active);
+  void applySectionColourChip(juce::TextButton& button, const juce::String& hex, const juce::String& label);
+  void pickSectionColour(const juce::String& sectionKey, juce::String& hexStore, juce::TextButton& chip);
+  juce::Colour colourFromSectionHex(const juce::String& hex) const;
   static juce::String sectionHintText(Section section);
   void rebuildSlotDeviceMenus();
   void syncMasterExclusive(int masterIndex);

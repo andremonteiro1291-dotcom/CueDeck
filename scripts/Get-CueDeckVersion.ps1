@@ -6,7 +6,7 @@
 .DESCRIPTION
   Preferência: ficheiros gerados em build/ (cuedeck_version_*.txt).
   Senão: `git describe --tags --long --match v[0-9]*`.
-  Fallback: 0.9.0.
+  Fallback: 0.9.4.
 
   Saída (por omissão): versão completa (ex. 0.9.0 ou 0.9.0+3).
   -BaseOnly: só major.minor.patch (WiX ProductVersion).
@@ -60,5 +60,5 @@ if ($git) {
   }
 }
 
-if ($BaseOnly) { return "0.9.0" }
-return "0.9.0"
+if ($BaseOnly) { return "0.9.4" }
+return "0.9.4"

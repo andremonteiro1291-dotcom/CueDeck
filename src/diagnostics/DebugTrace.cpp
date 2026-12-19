@@ -2,6 +2,9 @@
 #include "app/AppPaths.h"
 #include "app/Utf8.h"
 
+#include <cstdio>
+#include <cstring>
+
 namespace cuedeck::diagnostics
 {
 DebugTrace& DebugTrace::instance()
@@ -46,6 +49,22 @@ void DebugTrace::log(DebugCategory category, const juce::String& naturalLanguage
   instance().append(category, naturalLanguageMessage);
 }
 
+void DebugTrace::logLifecycle(const juce::String& phase,
+                              const juce::String& detail,
+                              bool withBacktrace)
+{
+  juce::String message = "LIFECYCLE | " + phase;
+  if (detail.isNotEmpty())
+    message << " | " << detail;
+  if (withBacktrace)
+  {
+    const auto stack = juce::SystemStats::getStackBacktrace();
+    if (stack.isNotEmpty())
+      message << "\n  stack:\n" << stack;
+  }
+  instance().append(DebugCategory::System, message);
+}
+
 void DebugTrace::append(DebugCategory category, const juce::String& message)
 {
   DebugEvent event;
@@ -60,14 +79,37 @@ void DebugTrace::append(DebugCategory category, const juce::String& message)
       events.pop_front();
   }
 
-  // Espelho em ficheiro (padrão Bitwig engine.log / host log) — pasta criada sob pedido.
+  // Espelho em ficheiro com fflush (padrão Bitwig engine.log) — sobrevive a fechos limpos.
   {
-    const auto file = cuedeck::app::AppPaths::logsDirectory().getChildFile("debug_console.log");
+    const auto logsDir = cuedeck::app::AppPaths::logsDirectory();
+    logsDir.createDirectory();
     const auto t = juce::Time(event.millisSinceEpoch);
-    const auto line = juce::String::formatted("%02d:%02d:%02d",
-                                              t.getHours(), t.getMinutes(), t.getSeconds())
-                      + "  [" + categoryLabel(category) + "]  " + message + "\n";
-    file.appendText(line, false, false);
+    const auto stamp = juce::String::formatted("%04d-%02d-%02d %02d:%02d:%02d.%03d",
+                                               t.getYear(), t.getMonth() + 1, t.getDayOfMonth(),
+                                               t.getHours(), t.getMinutes(), t.getSeconds(),
+                                               t.getMilliseconds());
+    const auto line = stamp + "  [" + categoryLabel(category) + "]  " + message + "\n";
+
+    auto appendFlushed = [&](const juce::File& file)
+    {
+     #if JUCE_WINDOWS
+      FILE* f = _wfopen(file.getFullPathName().toWideCharPointer(), L"ab");
+     #else
+      FILE* f = std::fopen(file.getFullPathName().toRawUTF8(), "ab");
+     #endif
+      if (f == nullptr)
+        return;
+      const auto* utf8 = line.toRawUTF8();
+      const auto n = (size_t) std::strlen(utf8);
+      if (n > 0)
+        std::fwrite(utf8, 1, n, f);
+      std::fflush(f);
+      std::fclose(f);
+    };
+
+    appendFlushed(logsDir.getChildFile("debug_console.log"));
+    if (message.contains("LIFECYCLE"))
+      appendFlushed(logsDir.getChildFile("lifecycle.log"));
   }
 
   if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "app/Utf8.h"
 
 #include "persistence/ProjectStore.h"
 #include "plugins/PluginCatalog.h"
@@ -87,8 +88,8 @@ private:
   juce::TextButton removeButton { "Remover" };
   juce::TextButton openButton { "Abrir" };
   juce::TextButton bypassButton { "Bypass" };
-  juce::TextButton upButton { "↑" };
-  juce::TextButton downButton { "↓" };
+  juce::TextButton upButton { cuedeck::u8s(u8"↑") };
+  juce::TextButton downButton { cuedeck::u8s(u8"↓") };
   juce::TextButton floatButton { "Destacar" };
 
   std::vector<int> filteredCatalogue;

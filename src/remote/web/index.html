@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="referrer" content="no-referrer"/>
+  <meta name="color-scheme" content="dark"/>
+  <title>CueDeck Remoto</title>
+  <link rel="stylesheet" href="remote.css"/>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="top">
+      <div class="brand" aria-label="CueDeck">
+        <span class="logo" aria-hidden="true"></span>
+        <strong class="wordmark">Cue<em>Deck</em></strong>
+        <span class="remote-tag">REMOTE</span>
+      </div>
+      <nav class="tabs desktop-tabs" id="tabsDesktop" aria-label="Secções"></nav>
+      <div id="connPill" class="conn" role="status">● …</div>
+    </header>
+
+    <div id="lostBanner" class="lost" hidden>
+      Ligação perdida · Comandos bloqueados
+      <span>Verifica o PC. O áudio poderá continuar.</span>
+    </div>
+
+    <div class="meta-row">
+      <div class="meta-left">
+        <strong id="projectName">—</strong>
+        <span id="modeBadge" class="badge">—</span>
+      </div>
+      <div id="stopwatch" class="stopwatch" aria-live="off">—</div>
+    </div>
+
+    <main id="main" class="main"></main>
+
+    <footer class="foot">
+      <span id="footStatus" class="foot-status">A ligar…</span>
+      <button type="button" id="btnPanic" class="panic" aria-label="Pânico">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 20H2Z"/><path d="M12 9v4M12 16v.2" fill="none"/></svg>
+        PÂNICO
+      </button>
+    </footer>
+
+    <nav class="bottom-tabs" id="tabsMobile" aria-label="Secções"></nav>
+  </div>
+  <script src="remote.js" defer></script>
+</body>
+</html>

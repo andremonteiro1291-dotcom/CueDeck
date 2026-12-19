@@ -1,10 +1,15 @@
-﻿#pragma once
+#pragma once
+
+#include "app/Utf8.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "persistence/ProjectStore.h"
+#include "ui/CueEntryMode.h"
+#include "ui/views/WaveformRegionWindow.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -28,6 +33,8 @@ public:
 
   /** Actualiza o inspector; nullptr limpa o painel. */
   void setCue(const cuedeck::persistence::CueDefinition* cue);
+  /** Playhead na onda da cue seleccionada (posição no ficheiro). */
+  void setPlayhead(double positionSec, bool visible);
   /** Em Espetáculo: cabeçalho lembra edição limitada (bloqueios no AppSession). */
   void setShowLockedHint(bool locked);
 
@@ -48,6 +55,8 @@ public:
   /** Notas de ensaio/show. Bloqueio Espetáculo no AppSession/UI. */
   std::function<void(const juce::String& cueId, const juce::String& notes)> onNotesChanged;
   std::function<void(const juce::String& cueId, double gainDb, double fadeSec)> onGainFadeChanged;
+  /** Início do arrasto do ganho/fade — para um único snapshot de undo. */
+  std::function<void(const juce::String& cueId)> onGainFadeGestureBegin;
   std::function<void(const juce::File& file)> onFileDropped;
   /** Caminho relativo/absoluto arrastado da Biblioteca. */
   std::function<void(const juce::String& path)> onLibraryPathDropped;
@@ -55,14 +64,15 @@ public:
   std::function<void()> onRequestAssignMedia;
 
   /** Região de reprodução. endSec 0 = até ao fim.
-      transition: Manual, AutoContinue ou AutoFollow. */
+      transition (entrada): Manual=GO, AutoContinue, AutoFollow, Time (+ entryDelaySec). */
   std::function<void(const juce::String& cueId,
                      double startSec,
                      double endSec,
                      double fadeInSec,
                      double fadeOutSec,
                      bool loop,
-                     const juce::String& transition)> onRegionChanged;
+                     const juce::String& transition,
+                     double entryDelaySec)> onRegionChanged;
 
   /** Grupo: lista completa de ids dos filhos, por esta ordem. */
   std::function<void(const juce::String& groupId, const std::vector<juce::String>& childIds)> onGroupChildrenChanged;
@@ -88,8 +98,15 @@ public:
   std::function<void(const juce::String& cueId, double timeSec)> onRehearseFromMark;
   /** Analisar loudness (estimativa) da media da cue. */
   std::function<void()> onAnalyseLoudness;
+  /** Remove o offset de normalização (preserva gainDb). */
+  std::function<void(const juce::String& cueId)> onClearNormalizeOffset;
   /** Bypass da cadeia de plugins da cue. */
   std::function<void(const juce::String& cueId, bool bypassAll)> onCueEqBypassChanged;
+
+  /** Estado do fluxo Analisar/Normalizar (visível no separador Áudio). */
+  void setAnalyseStatus(const juce::String& text, bool busy = false);
+  /** Actualiza o badge «Normalizado · trim …» a partir de current. */
+  void updateNormalizeTrimLabel();
 
   /** Catálogo para mostrar número e nome dos filhos. */
   void setCatalogue(const std::vector<cuedeck::persistence::CueDefinition>& cues);
@@ -114,7 +131,8 @@ private:
   bool showLocked = false;
   /** Picos reais do ficheiro da cue. A leitura corre fora da thread de mensagens. */
   class WaveformPanel final : public juce::Component,
-                              private juce::Thread
+                              private juce::Thread,
+                              private juce::Timer
   {
   public:
     WaveformPanel();
@@ -126,14 +144,33 @@ private:
      * startSec/endSec marcam a região; endSec 0 é até ao fim.
      */
     void setMedia(const juce::String& mediaPath, double startSec, double endSec, bool hasCue);
+    /** Actualiza só a região visível (sem recarregar picos). */
+    void setRegion(double newStartSec, double newEndSec);
+    /** Posição de reprodução na onda (segundos no ficheiro); <0 esconde o playhead. */
+    void setPlayheadSec(double positionSec, bool visible);
+    void setEditable(bool canEdit) noexcept { editable = canEdit; }
+    /** True enquanto o utilizador arrasta IN/OUT — o refresh não pode repor a região. */
+    bool isRegionDragInProgress() const noexcept { return regionDragHeld; }
 
     void paint(juce::Graphics& g) override;
     void mouseDoubleClick(const juce::MouseEvent& event) override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
+    void mouseMove(const juce::MouseEvent& event) override;
 
     std::function<void()> onActivateMissingFile;
+    /** Arrasto de início/fim na onda; finished=true no mouseUp. */
+    std::function<void(double startSec, double endSec, bool finished)> onRegionEdited;
 
   private:
     void run() override;
+    void timerCallback() override;
+    juce::Rectangle<float> waveBounds() const;
+    double secondsAtX(float x) const;
+    float xAtSeconds(double sec) const;
+    enum class DragKind { none, start, end };
+    DragKind hitTestHandle(float x) const;
 
     juce::CriticalSection lock;
     juce::WaitableEvent workAvailable;
@@ -146,9 +183,15 @@ private:
     double fileDurationSec = 0.0;
     double startSec = 0.0;
     double endSec = 0.0;
+    double playheadSec = -1.0;
+    float loadProgress = 0.0f; // 0..1 durante o decode dos picos
+    bool playheadVisible = false;
     bool active = false;
     bool missing = false;
     bool loading = false;
+    bool editable = true;
+    DragKind dragKind = DragKind::none;
+    bool regionDragHeld = false;
     juce::String loadedPath;
   };
 
@@ -207,7 +250,10 @@ private:
   };
 
   void emitGainFade();
-  void emitRegion();
+  /** Persiste a região. Se preciseStart/End forem dados, usam-se esses valores
+   *  (onda / janela expandida) em vez do texto dos editores — e não dependem de
+   *  `current` já ter sido actualizado (senão o early-return «unchanged» engolia o save). */
+  void emitRegion(const double* preciseStart = nullptr, const double* preciseEnd = nullptr);
   void commitCueName();
   void commitCueNumber();
   void commitCueNotes();
@@ -240,6 +286,9 @@ private:
   juce::Label mediaLabel;
   CommitEditor mediaPathEditor;
   WaveformPanel waveform;
+  juce::TextButton expandWaveformButton;
+  std::unique_ptr<WaveformRegionWindow> regionWindow;
+  void openExpandedWaveform();
   juce::Label regionLabel;
   juce::Label startLabel;
   SecondsField startEditor;
@@ -255,20 +304,28 @@ private:
   juce::Slider fadeSlider;
   juce::Label fadeValueLabel;
   juce::ToggleButton loopToggle { "Loop" };
+  juce::Label loopHelpLabel;
   juce::ToggleButton stopPreviousToggle;
   juce::ToggleButton enabledToggle;
   juce::TextButton editAudioButton;
   juce::TextButton analyseAudioButton;
+  juce::Label analyseStatusLabel;
   juce::ToggleButton cueEqBypassToggle;
   juce::Label rehearsalLabel;
   juce::ComboBox rehearsalCombo;
   juce::TextButton addRehearsalButton;
   juce::TextButton rehearseFromButton;
   juce::Label transitionLabel;
-  juce::ComboBox transitionCombo;
+  cue_entry::ComboBox transitionCombo;
+  juce::Label transitionHelpLabel;
+  juce::Label entryDelayLabel;
+  SecondsField entryDelayEditor;
   juce::Label gainLabel;
   juce::Slider gainSlider;
   juce::Label gainValueLabel;
+  /** Rótulo «Trim −6.0 dB» quando há offset de normalização. */
+  juce::Label normalizeTrimLabel;
+  juce::TextButton clearNormalizeButton;
   juce::Label outputLabel;
   juce::Label sendsLabel;
   juce::Label groupModeLabel;

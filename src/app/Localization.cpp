@@ -14,6 +14,7 @@ juce::String namedResourceAsUtf8(const char* resourceName)
   int size = 0;
   if (auto* data = cuedeck_locales::getNamedResource(resourceName, size))
     if (size > 0)
+      // BinaryData não é necessariamente NUL-terminated: passar tamanho.
       return juce::String::fromUTF8(reinterpret_cast<const char*>(data), size);
   return {};
 }
@@ -62,7 +63,7 @@ void Localization::loadEmbeddedCatalogues()
     juce::String error;
     if (! loadCatalogueFromJson(text, cat, error))
     {
-      DBG("CueDeck i18n: falha a carregar " << resourceName << " — " << error);
+      DBG("CueDeck i18n: falha a carregar " << resourceName << cuedeck::u8s(u8" — ") << error);
       continue;
     }
     catalogues[cat.info.code] = std::move(cat);
@@ -84,7 +85,7 @@ void Localization::loadExternalOverrides(const juce::File& localesDir)
     juce::String error;
     if (! loadCatalogueFromJson(text, cat, error))
     {
-      DBG("CueDeck i18n: override inválido " << entry.getFile().getFileName() << " — " << error);
+      DBG(cuedeck::u8s(u8"CueDeck i18n: override inválido ") << entry.getFile().getFileName() << " — " << error);
       continue;
     }
     catalogues[cat.info.code] = std::move(cat);
@@ -97,7 +98,7 @@ bool Localization::loadCatalogueFromJson(const juce::String& jsonText, Catalogue
   auto* root = parsed.getDynamicObject();
   if (root == nullptr)
   {
-    error = "JSON inválido";
+    error = cuedeck::u8s(u8"JSON inválido");
     return false;
   }
 

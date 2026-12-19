@@ -130,7 +130,7 @@ bool DeviceSlotEndpoint::open(const juce::String& deviceName,
   feedFlag.store(true, std::memory_order_release);
 
   const int openedRate = (int) device->getCurrentSampleRate();
-  juce::String note = openedName + " @ " + juce::String(openedRate) + " Hz · "
+  juce::String note = openedName + " @ " + juce::String(openedRate) + cuedeck::u8s(u8" Hz · ")
                       + juce::String(channels) + cuedeck::u8s(u8" ch. Satélite (FIFO/ASRC); sem sync à amostra.");
   if (openedRate != sampleRate)
     note += cuedeck::u8s(u8" Taxa pedida ") + juce::String(sampleRate)

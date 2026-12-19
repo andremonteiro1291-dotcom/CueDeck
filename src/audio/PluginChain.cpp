@@ -191,7 +191,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
       if (! processor->load(bundle.getFullPathName(), entry.displayName, sampleRate, blockSize, error))
       {
         DebugTrace::log(DebugCategory::PluginChain,
-                        cuedeck::u8s(u8"Falha ao carregar ZL «") + label + "»: "
+                        cuedeck::u8s(u8"Falha ao carregar ZL «") + label + cuedeck::u8s(u8"»: ")
                           + (error.isNotEmpty() ? error : cuedeck::u8s(u8"sem detalhe.")));
         return false;
       }
@@ -204,7 +204,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
           error = stateError.isNotEmpty() ? stateError
                                           : cuedeck::u8s(u8"Estado do plugin ZL inválido.");
           DebugTrace::log(DebugCategory::PluginChain,
-                          cuedeck::u8s(u8"Falha ao restaurar estado ZL «") + label + "»: " + error);
+                          cuedeck::u8s(u8"Falha ao restaurar estado ZL «") + label + cuedeck::u8s(u8"»: ") + error);
           return false;
         }
       }
@@ -219,7 +219,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
     {
       error = cuedeck::u8s(u8"Efeito interno desconhecido: ") + entry.displayName;
       DebugTrace::log(DebugCategory::PluginChain,
-                      cuedeck::u8s(u8"Falha ao criar efeito interno «") + label + "».");
+                      cuedeck::u8s(u8"Falha ao criar efeito interno «") + label + cuedeck::u8s(u8"»."));
       return false;
     }
     entry.builtin->setRateAndBufferSizeDetails(sampleRate, blockSize);
@@ -231,7 +231,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
       entry.builtin.reset();
       DebugTrace::log(DebugCategory::PluginChain,
                       cuedeck::u8s(u8"Falha ao restaurar estado do efeito «") + label
-                        + "»: " + stateError);
+                        + cuedeck::u8s(u8"»: ") + stateError);
       return false;
     }
     DebugTrace::log(DebugCategory::PluginChain,
@@ -245,7 +245,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
   if (! processor->load(entry.pluginId, entry.displayName, sampleRate, blockSize, error))
   {
     DebugTrace::log(DebugCategory::PluginChain,
-                    cuedeck::u8s(u8"Falha ao carregar «") + label + "»: "
+                    cuedeck::u8s(u8"Falha ao carregar «") + label + cuedeck::u8s(u8"»: ")
                       + (error.isNotEmpty() ? error : cuedeck::u8s(u8"sem detalhe.")));
     return false;
   }
@@ -255,7 +255,7 @@ bool PluginChain::loadEntryInstance(PluginEntry& entry, double sampleRate, int b
   {
     error = stateError;
     DebugTrace::log(DebugCategory::PluginChain,
-                    cuedeck::u8s(u8"Falha ao restaurar estado de «") + label + "»: " + stateError);
+                    cuedeck::u8s(u8"Falha ao restaurar estado de «") + label + cuedeck::u8s(u8"»: ") + stateError);
     return false;
   }
   entry.vst3 = std::move(processor);
@@ -414,7 +414,7 @@ bool PluginChain::showPluginEditor(int index, juce::String& error)
         error = lastError.isNotEmpty() ? lastError
                                        : cuedeck::u8s(u8"A instância do efeito não está carregada.");
       DebugTrace::log(DebugCategory::PluginChain,
-                      cuedeck::u8s(u8"Abrir editor: falha ao carregar «") + label + "»: " + error);
+                      cuedeck::u8s(u8"Abrir editor: falha ao carregar «") + label + cuedeck::u8s(u8"»: ") + error);
       return false;
     }
     if (entry.vst3 != nullptr)
@@ -432,7 +432,7 @@ bool PluginChain::showPluginEditor(int index, juce::String& error)
     const bool ok = entry.vst3->showEditor(error);
     DebugTrace::log(DebugCategory::PluginChain,
                     ok ? (cuedeck::u8s(u8"Editor VST3 de «") + label + cuedeck::u8s(u8"» aberto."))
-                       : (cuedeck::u8s(u8"Abrir editor VST3 «") + label + "»: "
+                       : (cuedeck::u8s(u8"Abrir editor VST3 «") + label + cuedeck::u8s(u8"»: ")
                           + (error.isNotEmpty() ? error : cuedeck::u8s(u8"falha."))));
     return ok;
   }
@@ -441,7 +441,7 @@ bool PluginChain::showPluginEditor(int index, juce::String& error)
     const bool ok = showBuiltinEditor(entry, index, error);
     DebugTrace::log(DebugCategory::PluginChain,
                     ok ? (cuedeck::u8s(u8"Editor interno de «") + label + cuedeck::u8s(u8"» aberto."))
-                       : (cuedeck::u8s(u8"Abrir editor interno «") + label + "»: "
+                       : (cuedeck::u8s(u8"Abrir editor interno «") + label + cuedeck::u8s(u8"»: ")
                           + (error.isNotEmpty() ? error : cuedeck::u8s(u8"falha."))));
     return ok;
   }
@@ -449,7 +449,7 @@ bool PluginChain::showPluginEditor(int index, juce::String& error)
   error = lastError.isNotEmpty() ? lastError
                                  : cuedeck::u8s(u8"A instância do efeito não está carregada.");
   DebugTrace::log(DebugCategory::PluginChain,
-                  cuedeck::u8s(u8"Abrir editor: sem instância para «") + label + "».");
+                  cuedeck::u8s(u8"Abrir editor: sem instância para «") + label + cuedeck::u8s(u8"»."));
   return false;
 }
 

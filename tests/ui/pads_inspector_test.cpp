@@ -16,7 +16,7 @@ struct PadsInspectorTestAccess
       ++padTriggers;
     };
 
-    if (pads.getPadCount() != 12) return false;
+    if (pads.getPadCount() != 9) return false;
 
     cuedeck::cues::PadBank bank;
     bank.setPads({
@@ -29,7 +29,7 @@ struct PadsInspectorTestAccess
     });
     pads.refresh(bank, {});
 
-    if (pads.getPadCount() != 12) return false;
+    if (pads.getPadCount() != 9) return false;
     if (padTriggers != 0) return false;
 
     const auto& visible = pads.getVisiblePads();

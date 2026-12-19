@@ -64,7 +64,13 @@ struct CueDefinition
   double durationSec = 30.0;
   double startSec = 0.0;
   double endSec = 0.0;
+  /** Trim do utilizador (slider). Omissão 0. */
   double gainDb = 0.0;
+  /**
+   * Offset de normalização LUFS (não destrutivo). Omissão 0 / ausente no JSON.
+   * Ganho efectivo no GO = gainDb + normalizeOffsetDb.
+   */
+  double normalizeOffsetDb = 0.0;
   double fadeInSec = 0.0;
   double fadeOutSec = 0.0;
   double fadeSec = 0.0;
@@ -77,6 +83,8 @@ struct CueDefinition
   /** false = saltada na navegação standby e no GO. Ausente no JSON = true. */
   bool enabled = true;
   juce::String transition { "Manual" };
+  /** Atraso de entrada para transition=Time (Continue com espera). Omissão 0 = Continue. */
+  double entryDelaySec = 0.0;
   std::vector<BusSend> busSends;
   /** Cadeia VST3 persistida nesta cue (host inserts; processamento por cue ainda não aplicado). */
   PluginChain pluginChain;
@@ -171,6 +179,8 @@ struct UiWindowState
   bool inspectorOpen = true;
   bool mixerOpen = false;
   int libraryWidth = 240;
+  /** Biblioteca empilhada (layout estreito). */
+  int libraryHeight = 200;
   int inspectorWidth = 360;
   int mixerHeight = 236;
   int windowX = -1;
@@ -263,7 +273,8 @@ public:
                        double fadeInSec,
                        double fadeOutSec,
                        bool loop,
-                       const juce::String& transition);
+                       const juce::String& transition,
+                       double entryDelaySec = 0.0);
   bool updateCueOutput(const juce::String& cueId, const juce::String& busId);
 
   /** Actualiza o nome do cue e marca o projecto como modificado.
@@ -305,6 +316,13 @@ public:
 
   /** Actualiza ganho da cue (ex. normalização LUFS estimada). */
   bool updateCueGainDb(const juce::String& cueId, double gainDb);
+  /**
+   * Aplica normalização não destrutiva: grava offset LUFS e põe gainDb a 0.
+   * Não altera busSends (saídas / envios ficam independentes).
+   */
+  bool applyCueNormalizeOffset(const juce::String& cueId, double normalizeOffsetDb);
+  /** Remove só o offset de normalização; preserva o gainDb (trim do utilizador). */
+  bool clearCueNormalizeOffset(const juce::String& cueId);
 
   /**
    * Captura ou actualiza um snapshot com os gains actuais dos buses.
@@ -326,6 +344,8 @@ public:
 
   /** Insere cue Áudio vazia após a seleccionada (ou no fim). Devolve o novo id. */
   juce::String insertBlankAudioCue(int afterIndex);
+  /** Insere cue Áudio vazia no índice absoluto (0…size). */
+  juce::String insertBlankAudioCueAt(int insertAt);
   /** Insere Wait com duração em segundos (mínimo 0). Devolve o novo id. */
   juce::String insertWaitCue(int afterIndex, double durationSec);
 

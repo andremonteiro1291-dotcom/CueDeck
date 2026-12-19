@@ -45,7 +45,7 @@ bool writeDiagnosticReport(const juce::File& outFile,
   text << "- VST3: " << (snap.vstProbeStatus.isNotEmpty()
                            ? snap.vstProbeStatus
                            : cuedeck::u8s(u8"(sem probe)")) << "\n";
-  text << "- Perda de relógio: " << (snap.clockLossStatus.isNotEmpty()
+  text << cuedeck::u8s(u8"- Perda de relógio: ") << (snap.clockLossStatus.isNotEmpty()
                                         ? snap.clockLossStatus
                                         : cuedeck::u8s(u8"(nenhuma)")) << "\n\n";
   text << "## Preflight\n\n";

@@ -183,7 +183,7 @@ void RoutingView::setSlotHardware(const std::vector<SlotHardwareInfo>& slots)
     if (slot.isMaster)
       part += cuedeck::u8s(u8" · master");
     if (slot.open)
-      part += " · " + juce::String(slot.channelCount) + cuedeck::u8s(u8" ch");
+      part += cuedeck::u8s(u8" · ") + juce::String(slot.channelCount) + cuedeck::u8s(u8" ch");
     else
       part += cuedeck::u8s(u8" · fechado");
     parts.add(part);
@@ -192,7 +192,7 @@ void RoutingView::setSlotHardware(const std::vector<SlotHardwareInfo>& slots)
   }
   hardwareInfoLabel.setText(parts.isEmpty()
                               ? cuedeck::u8s(u8"Slots: nenhum aberto — configure em Definições.")
-                              : parts.joinIntoString(" · "),
+                              : parts.joinIntoString(cuedeck::u8s(u8" · ")),
                             juce::dontSendNotification);
   rebuildEndpointBox();
   updateChannelLimits();
@@ -526,8 +526,8 @@ void RoutingView::updateChannelLimits()
   {
     const int leftIdx = juce::jlimit(0, names.size() - 1, (int) leftChannel.getValue() - 1);
     const int rightIdx = juce::jlimit(0, names.size() - 1, (int) rightChannel.getValue() - 1);
-    leftChannel.setTextValueSuffix(" · " + names[leftIdx]);
-    rightChannel.setTextValueSuffix(" · " + names[rightIdx]);
+    leftChannel.setTextValueSuffix(cuedeck::u8s(u8" · ") + names[leftIdx]);
+    rightChannel.setTextValueSuffix(cuedeck::u8s(u8" · ") + names[rightIdx]);
   }
   else
   {
@@ -540,7 +540,7 @@ void RoutingView::updateChannelLimits()
     if (const auto* s = selectedSlot(); s != nullptr && s->channelNames.size() > 0)
     {
       const int idx = juce::jlimit(0, s->channelNames.size() - 1, (int) leftChannel.getValue() - 1);
-      leftChannel.setTextValueSuffix(" · " + s->channelNames[idx]);
+      leftChannel.setTextValueSuffix(cuedeck::u8s(u8" · ") + s->channelNames[idx]);
     }
   };
   rightChannel.onValueChange = [this]
@@ -548,7 +548,7 @@ void RoutingView::updateChannelLimits()
     if (const auto* s = selectedSlot(); s != nullptr && s->channelNames.size() > 0)
     {
       const int idx = juce::jlimit(0, s->channelNames.size() - 1, (int) rightChannel.getValue() - 1);
-      rightChannel.setTextValueSuffix(" · " + s->channelNames[idx]);
+      rightChannel.setTextValueSuffix(cuedeck::u8s(u8" · ") + s->channelNames[idx]);
     }
   };
 }
