@@ -11,7 +11,10 @@ Plano de correção: [plan.md](plan.md).
 - **Schema de projecto:** inalterado (schema 2).
 - **Dependências:** sem alterações (JUCE 9.0.5, libebur128 v1.2.6, ZL, Frequalizer, ff_meters, qrcodegen).
 - **Failover P0:** fontes em `src/failover/` versionadas; ainda **não** ligadas ao CMake nem ao EXE.
-- **Validação:** encoding + build Release + `ctest` completo + MSI/portátil — resultados neste checkpoint após a corrida.
+- **Encoding:** `Test-CueDeckEncoding.ps1` OK (205 ficheiros).
+- **Build Release:** `BUILD_EXIT=0`; `CueDeck.exe` 9 961 984 bytes (12:04:50); versão CMake `0.9.4`.
+- **CTest:** **53/53** PASSED (`ctest --preset windows-msvc-release --output-on-failure`, exit 0).
+- **Pacotes:** `dist/CueDeck-0.9.4-x64.msi` (14 229 504 bytes) e `dist/CueDeck-0.9.4-windows-x64-portable.zip` (22 067 290 bytes).
 
 ## Checkpoint — 2026-12-18 (lote · ponto 9 pads + pré-definições cues)
 

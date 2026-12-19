@@ -6,6 +6,7 @@ Plano de correção: [plan.md](plan.md).
 ## Checkpoint — 2026-12-19 (release v0.9.4)
 
 - Pedido de publicação GitHub da **0.9.4** com o trabalho local desde `v0.9.3`.
+- Encoding OK; Release `BUILD_EXIT=0`; CTest **53/53**; MSI + zip portátil gerados.
 - Detalhe da validação em `docs/PROGRESS.md`.
 
 ## Checkpoint — 2026-12-18 (Release · pacote produção + remoto)
